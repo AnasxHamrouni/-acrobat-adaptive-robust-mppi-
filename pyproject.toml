@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "acrobat-bench"
+version = "0.1.0"
+description = "Safe, reproducible actuator characterization for the Acrobat (Acrobot-style) robot."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Hamrouni Anas" }]
+keywords = ["acrobat", "acrobot", "can", "socketcan", "lk-tech", "characterization"]
+dependencies = [
+    "python-can>=4.3",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+]
+
+[project.scripts]
+acrobat-health-check = "acrobat.cli.health_check:main"
+acrobat-encoder-noise = "acrobat.cli.encoder_noise:main"
+acrobat-estop = "acrobat.cli.estop:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

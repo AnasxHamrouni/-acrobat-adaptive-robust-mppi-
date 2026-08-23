@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+.python-version
+
+# Tests / coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated bench data and plots (keep directory via data/.gitkeep)
+data/**
+!data/.gitkeep
+plots/
+*.png
+*.pdf
+*.svg
+*.csv
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,321 @@
+"""SocketCAN / python-can motor session.
+
+Importing this module does not open a bus. Constructing ``MotorCAN`` does not
+open a bus either. Frames are sent only after ``connect()`` / ``with MotorCAN``.
+
+Safety rules enforced here:
+
+* Default ``armed=False``. Enable ``0x88`` is refused unless armed.
+* Incremental ``0xA8`` and other motion/config commands are refused even when
+  armed. This release has no motion CLI.
+* Stop ``0x81`` is always allowed and is sent on context-manager exit when
+  ``safety.send_stop_on_exit`` is true (live sessions only).
+* Dry-run never opens a bus and never transmits.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from types import TracebackType
+from typing import Type
+
+import can
+
+from acrobat.config import BenchConfig
+from acrobat.exceptions import (
+    BlockedCommandError,
+    CommunicationError,
+    DryRunError,
+    MotionNotImplementedError,
+    MotorNotArmedError,
+)
+from acrobat.protocol import (
+    BLOCKED_COMMANDS,
+    CMD_ENABLE,
+    CMD_INCREMENTAL_ANGLE,
+    CMD_READ_ENCODER,
+    CMD_READ_SINGLE_TURN,
+    CMD_READ_STATE1,
+    CMD_READ_STATE2,
+    CMD_STOP,
+    DLC,
+    EncoderReading,
+    SingleTurnAngle,
+    State1,
+    State2,
+    build_enable,
+    build_read_encoder,
+    build_read_single_turn,
+    build_read_state1,
+    build_read_state2,
+    build_stop,
+    parse_encoder,
+    parse_single_turn,
+    parse_state1,
+    parse_state2,
+    payload_hex,
+)
+from acrobat.safety import require_armed, warn_and_countdown
+
+logger = logging.getLogger(__name__)
+
+_READ_COMMANDS = frozenset(
+    {
+        CMD_STOP,
+        CMD_READ_ENCODER,
+        CMD_READ_SINGLE_TURN,
+        CMD_READ_STATE1,
+        CMD_READ_STATE2,
+    }
+)
+
+
+class MotorCAN:
+    """One-motor SocketCAN session for the Acrobat bench.
+
+    Parameters
+    ----------
+    config:
+        Validated bench configuration (interface, IDs, timeouts, safety).
+    armed:
+        Must be True to send enable ``0x88``. Read-only CLIs leave this False.
+    dry_run:
+        If True, no bus is opened and no frames are sent.
+    """
+
+    def __init__(
+        self,
+        config: BenchConfig,
+        *,
+        armed: bool = False,
+        dry_run: bool = False,
+    ) -> None:
+        self.config = config
+        self.armed = armed
+        self.dry_run = dry_run
+        self._bus: can.BusABC | None = None
+        self._enabled = False
+        self._stop_on_exit = config.safety.send_stop_on_exit
+
+    @property
+    def command_id(self) -> int:
+        return self.config.motor.command_id
+
+    @property
+    def response_id(self) -> int:
+        return self.config.motor.response_id
+
+    @property
+    def connected(self) -> bool:
+        return self._bus is not None
+
+    def connect(self) -> None:
+        """Open the configured CAN interface. Does not send any frame."""
+
+        if self.dry_run:
+            logger.info("Dry-run: skipping CAN connect")
+            return
+        if self._bus is not None:
+            return
+        filters = [
+            {
+                "can_id": self.response_id,
+                "can_mask": 0x7FF,
+                "extended": False,
+            }
+        ]
+        try:
+            self._bus = can.Bus(
+                interface=self.config.can.interface,
+                channel=self.config.can.channel,
+                bitrate=self.config.can.bitrate,
+                receive_own_messages=self.config.can.receive_own_messages,
+                can_filters=filters,
+            )
+        except Exception as exc:  # python-can raises interface-specific errors
+            raise CommunicationError(
+                f"Failed to open {self.config.can.interface} "
+                f"{self.config.can.channel}: {exc}"
+            ) from exc
+        logger.info(
+            "Opened %s %s bitrate=%s command=0x%03X response=0x%03X",
+            self.config.can.interface,
+            self.config.can.channel,
+            self.config.can.bitrate,
+            self.command_id,
+            self.response_id,
+        )
+
+    def disconnect(self) -> None:
+        if self._bus is None:
+            return
+        try:
+            self._bus.shutdown()
+        finally:
+            self._bus = None
+
+    def __enter__(self) -> MotorCAN:
+        self.connect()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        try:
+            if self._stop_on_exit and not self.dry_run:
+                try:
+                    self.stop()
+                except Exception:
+                    logger.exception("Failed to send stop 0x81 during cleanup")
+        finally:
+            self.disconnect()
+
+    def stop(self) -> None:
+        """Send motor stop ``0x81``. Always allowed, including unarmed sessions."""
+
+        self._send(build_stop(), expect_reply=False)
+
+    def enable(self, *, countdown: bool = True) -> None:
+        """Send motor-on ``0x88``. Requires an armed session; prints a countdown."""
+
+        require_armed(self.armed, action="send enable 0x88")
+        if countdown:
+            warn_and_countdown(
+                self.config.safety.motion_countdown_s,
+                message=(
+                    f"About to send ENABLE 0x88 to command ID "
+                    f"0x{self.command_id:03X} ({self.config.motor.name})."
+                ),
+            )
+        self._send(build_enable(), expect_reply=False)
+        self._enabled = True
+
+    def read_encoder(self) -> EncoderReading:
+        """Query encoder feedback ``0x90``."""
+
+        payload = self._transact(build_read_encoder())
+        return parse_encoder(payload)
+
+    def read_state1(self) -> State1:
+        """Query motor state 1 ``0x9A`` (voltage, error byte)."""
+
+        payload = self._transact(build_read_state1())
+        return parse_state1(payload)
+
+    def read_state2(self) -> State2:
+        """Query motor state 2 ``0x9C``. Current/speed fields are uncalibrated."""
+
+        payload = self._transact(build_read_state2())
+        return parse_state2(payload)
+
+    def read_single_turn(self) -> SingleTurnAngle:
+        """Query single-turn angle ``0x94``."""
+
+        payload = self._transact(build_read_single_turn())
+        return parse_single_turn(payload)
+
+    def send_payload(self, payload: bytes, *, expect_reply: bool = False) -> bytes | None:
+        """Low-level transmit with the allow-list applied.
+
+        Incremental ``0xA8`` is rejected: motion is not implemented in this
+        release even if the session is armed.
+        """
+
+        return self._send(bytes(payload), expect_reply=expect_reply)
+
+    def _transact(self, payload: bytes) -> bytes:
+        reply = self._send(payload, expect_reply=True)
+        if reply is None:
+            raise CommunicationError("Expected a reply payload but received none")
+        return reply
+
+    def _send(self, payload: bytes, *, expect_reply: bool) -> bytes | None:
+        if len(payload) != DLC:
+            raise BlockedCommandError(f"Payload DLC must be {DLC}, got {len(payload)}")
+        command = payload[0]
+        self._assert_command_allowed(command)
+
+        if self.dry_run:
+            logger.info(
+                "Dry-run: would send id=0x%03X data=%s",
+                self.command_id,
+                payload_hex(payload),
+            )
+            if expect_reply:
+                raise DryRunError(
+                    "Dry-run cannot receive motor replies; omit --dry-run on the Pi"
+                )
+            return None
+
+        if self._bus is None:
+            raise CommunicationError("CAN bus is not connected; call connect() first")
+
+        message = can.Message(
+            arbitration_id=self.command_id,
+            data=payload,
+            is_extended_id=False,
+        )
+        self._flush_rx()
+        try:
+            self._bus.send(message, timeout=self.config.can.timeout_s)
+        except can.CanError as exc:
+            raise CommunicationError(f"CAN send failed: {exc}") from exc
+
+        if not expect_reply:
+            return None
+        return self._recv_matching(command)
+
+    def _assert_command_allowed(self, command: int) -> None:
+        if command in BLOCKED_COMMANDS:
+            raise BlockedCommandError(
+                f"Command 0x{command:02X} is blocked (PID/ROM/open-loop/motion)"
+            )
+        if command == CMD_INCREMENTAL_ANGLE:
+            raise MotionNotImplementedError(
+                "Incremental command 0xA8 is packed in acrobat.protocol but "
+                "MotorCAN will not transmit it until a dedicated armed motion "
+                "CLI exists"
+            )
+        if command == CMD_ENABLE and not self.armed:
+            raise MotorNotArmedError(
+                "Refusing to send enable 0x88: MotorCAN is not armed"
+            )
+        if command not in _READ_COMMANDS and command != CMD_ENABLE:
+            raise BlockedCommandError(
+                f"Command 0x{command:02X} is not in the MotorCAN allow-list"
+            )
+
+    def _flush_rx(self) -> None:
+        assert self._bus is not None
+        while True:
+            leftover = self._bus.recv(timeout=0)
+            if leftover is None:
+                return
+
+    def _recv_matching(self, command: int) -> bytes:
+        assert self._bus is not None
+        deadline = time.monotonic() + self.config.can.timeout_s
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise CommunicationError(
+                    f"Timed out waiting for reply 0x{command:02X} from "
+                    f"0x{self.response_id:03X} on {self.config.can.channel}"
+                )
+            message = self._bus.recv(timeout=remaining)
+            if message is None:
+                continue
+            if message.is_error_frame or message.is_remote_frame:
+                continue
+            if message.arbitration_id != self.response_id:
+                continue
+            data = bytes(message.data)
+            if len(data) != DLC:
+                continue
+            if data[0] != command:
+                continue
+            return data
