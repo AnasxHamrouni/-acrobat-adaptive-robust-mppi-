@@ -173,7 +173,7 @@ Standard classical CAN, DLC = 8.
 
 Encoder `0x90`: `DATA[2:3]` corrected, `DATA[4:5]` raw, `DATA[6:7]` offset, little-endian uint16. Observed offset `0x2D26` = 11558. Relation: `corrected = (raw - offset) mod 16384`.
 
-Multi-turn `0x92`: `DATA[4:7]` is a **signed** little-endian int32 at 0.01 deg/LSB (`angle_deg = angle_lsb * 0.01`). Request is `92 00 00 00 00 00 00 00`. Same-ID replies on `0x141`; the host-query echo is rejected.
+Multi-turn `0x92` (LK V2.35 / MS-series, **not** RMD-X V3/V4): `DATA[1:7]` is a **signed** little-endian integer at 0.01 deg/LSB. Request is `92 00 00 00 00 00 00 00`. Same-ID replies on `0x141`; the host-query echo is rejected. Captured clockwise pair on this motor: `92 05 FC FF FF FF FF FF` (−10.19°) → `92 78 04 00 00 00 00 00` (+11.44°). The RMD-X `DATA[4:7] int32` decode is printed as UNVERIFIED and is inconsistent with that rotation.
 
 State 1 `0x9A`: `DATA[3:4]` voltage at 0.1 V/LSB; `DATA[7]` error (nonzero fails the test); `DATA[1]` temperature ignored.
 

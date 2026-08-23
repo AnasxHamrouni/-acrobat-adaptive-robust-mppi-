@@ -16,10 +16,15 @@ Validated on one MS12025 V3 (node ID 1, command ID 0x141):
 * Incremental position with speed limit ``0xA8`` uses uint16 speed in deg/s
   and int32 angle in 0.01 deg/LSB. Example: ``A8 00 0A 00 64 00 00 00`` is
   +1.00 deg at 10 deg/s.
-* Multi-turn angle read ``0x92`` uses the V2.35 layout: ``DATA[4:7]`` is a
-  signed little-endian int32 at 0.01 deg/LSB. Request is
-  ``92 00 00 00 00 00 00 00``. This is a read, not the blocked motion
-  command ``0xA2``.
+* Multi-turn angle read ``0x92`` on this MS12025 V3 follows the LK V2.35 /
+  MS-series CAN layout used by pyLKMotor ``read_multi_turn_angle`` (official
+  ``can_protocol.pdf`` / LK Motor Tool V2.35), **not** RMD-X V3/V4:
+  ``DATA[1:7]`` is a signed little-endian integer (documented as int64
+  starting at DATA[1]) at 0.01 deg/LSB. Request is
+  ``92 00 00 00 00 00 00 00``. Captured clockwise pair: ``92 05 FC FF FF FF
+  FF FF`` (−10.19°) then ``92 78 04 00 00 00 00 00`` (+11.44°). This is a
+  read, not the blocked motion command ``0xA2``. Single-turn ``0x94`` is a
+  different command and still uses ``DATA[4:7]`` in that same source.
 
 Commands that change PID, acceleration, ROM, or open-loop current are not
 implemented here.
@@ -331,18 +336,36 @@ class State2:
 
 
 @dataclass(frozen=True)
+class AngleFieldCandidate:
+    """One possible decode of an 0x92 payload.
+
+    ``verified`` is True only for the LK V2.35 / MS12025 V3 bench layout.
+    """
+
+    key: str
+    label: str
+    raw_lsb: int
+    angle_deg: float
+    verified: bool
+    notes: str
+
+
+@dataclass(frozen=True)
 class MultiTurnAngle:
     """Parsed multi-turn angle reply ``0x92``.
 
-    V2.35 encoding: ``DATA[4:7]`` is a **signed** little-endian int32 at
-    0.01 deg/LSB. Positive and negative values are both valid. ``DATA[1:3]``
-    are unused in the command specification.
+    Primary field (``angle_lsb`` / ``angle_deg``) uses LK Motor Tool V2.35 /
+    MS-series CAN protocol: ``DATA[1:7]`` signed little-endian, 0.01 deg/LSB.
+    That matches the MS12025 V3 clockwise capture pair. RMD-X V3/V4
+    ``DATA[4:7] int32`` is listed in ``candidates`` and marked unverified.
     """
 
     command: int
     angle_lsb: int
     angle_deg: float
     payload: bytes
+    layout: str
+    candidates: tuple[AngleFieldCandidate, ...]
 
 
 @dataclass(frozen=True)
@@ -441,19 +464,84 @@ def parse_state2(data: Payload) -> State2:
     )
 
 
-def parse_multi_turn(data: Payload) -> MultiTurnAngle:
-    """Parse multi-turn angle reply ``0x92``.
+def _signed_int_le(data: bytes) -> int:
+    return int.from_bytes(data, byteorder="little", signed=True)
 
-    Units: signed int32 little-endian, 0.01 deg/LSB (``angle_deg = angle_lsb * 0.01``).
+
+def multi_turn_candidates(data: Payload) -> tuple[AngleFieldCandidate, ...]:
+    """Return labeled 0x92 decode candidates. Only one is bench-verified."""
+
+    payload = _as_payload(data, expected_command=CMD_READ_MULTI_TURN)
+    data1_i56 = _signed_int_le(payload[1:8])
+    data1_i32 = _signed_int_le(payload[1:5])
+    data1_i16 = _signed_int_le(payload[1:3])
+    data4_i32 = _signed_int_le(payload[4:8])
+    return (
+        AngleFieldCandidate(
+            key="data1_i56le",
+            label="DATA[1:7] signed 7-byte LE, 0.01 deg/LSB",
+            raw_lsb=data1_i56,
+            angle_deg=data1_i56 * ANGLE_LSB_DEG,
+            verified=True,
+            notes=(
+                "LK Motor Tool V2.35 / MS-series CAN protocol (motorAngle "
+                "starts at DATA[1], documented as int64). Confirmed on this "
+                "MS12025 V3 by a clockwise rotation pair."
+            ),
+        ),
+        AngleFieldCandidate(
+            key="data1_i32le",
+            label="DATA[1:4] signed int32 LE, 0.01 deg/LSB",
+            raw_lsb=data1_i32,
+            angle_deg=data1_i32 * ANGLE_LSB_DEG,
+            verified=False,
+            notes=(
+                "Same numeric result as the 7-byte field on the captured "
+                "frames. UNVERIFIED as the specified field width."
+            ),
+        ),
+        AngleFieldCandidate(
+            key="data1_i16le",
+            label="DATA[1:2] signed int16 LE, 0.01 deg/LSB",
+            raw_lsb=data1_i16,
+            angle_deg=data1_i16 * ANGLE_LSB_DEG,
+            verified=False,
+            notes=(
+                "Same numeric result as the 7-byte field on the captured "
+                "frames. UNVERIFIED; too narrow for a documented multi-turn range."
+            ),
+        ),
+        AngleFieldCandidate(
+            key="data4_i32le_rmdx",
+            label="DATA[4:7] signed int32 LE, 0.01 deg/LSB (RMD-X V3/V4)",
+            raw_lsb=data4_i32,
+            angle_deg=data4_i32 * ANGLE_LSB_DEG,
+            verified=False,
+            notes=(
+                "RMD-X V3/V4 layout. UNVERIFIED and inconsistent with the "
+                "MS12025 V3 clockwise capture (yields −0.01° then 0.00°). "
+                "Do not use on this firmware."
+            ),
+        ),
+    )
+
+
+def parse_multi_turn(data: Payload) -> MultiTurnAngle:
+    """Parse multi-turn angle reply ``0x92`` using the LK V2.35 MS-series layout.
+
+    Primary units: signed little-endian integer in ``DATA[1:7]``, 0.01 deg/LSB.
     """
 
     payload = _as_payload(data, expected_command=CMD_READ_MULTI_TURN)
-    angle_lsb = struct.unpack_from("<i", payload, 4)[0]
+    candidates = multi_turn_candidates(payload)
+    primary = next(item for item in candidates if item.verified)
     return MultiTurnAngle(
         command=payload[0],
-        angle_lsb=angle_lsb,
-        angle_deg=angle_lsb * ANGLE_LSB_DEG,
+        angle_lsb=primary.raw_lsb,
+        angle_deg=primary.angle_deg,
         payload=payload,
+        layout=primary.key,
+        candidates=candidates,
     )
 
 

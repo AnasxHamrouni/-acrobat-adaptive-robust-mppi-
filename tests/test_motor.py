@@ -26,13 +26,17 @@ from acrobat.protocol import (
     build_stop,
     parse_state1,
 )
+from fixtures.ms12025_v3_0x92 import (
+    MS12025_V3_0X92_AFTER_CW,
+    MS12025_V3_0X92_AFTER_CW_DEG,
+    MS12025_V3_0X92_AFTER_CW_LSB,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
 # Observed MS12025 V3 State 1 reply on can0 141.
 _STATE1_REPLY = bytes([0x9A, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00])
-# V2.35 0x92: +12.34 deg = 1234 LSB, signed int32 LE.
-_MULTI_TURN_REPLY = bytes([0x92, 0, 0, 0, 0xD2, 0x04, 0, 0])
+_MULTI_TURN_REPLY = MS12025_V3_0X92_AFTER_CW
 
 
 def _config():
@@ -269,8 +273,8 @@ def test_read_multi_turn_same_id_reply(monkeypatch: pytest.MonkeyPatch) -> None:
         reading = motor.read_multi_turn()
     finally:
         motor.disconnect()
-    assert reading.angle_deg == pytest.approx(12.34)
-    assert reading.angle_lsb == 1234
+    assert reading.angle_deg == pytest.approx(MS12025_V3_0X92_AFTER_CW_DEG)
+    assert reading.angle_lsb == MS12025_V3_0X92_AFTER_CW_LSB
     assert bytes(bus.sent[0].data) == build_read_multi_turn()
     assert bus.sent[0].arbitration_id == 0x141
 
@@ -296,7 +300,7 @@ def test_read_multi_turn_skips_query_echo(monkeypatch: pytest.MonkeyPatch) -> No
         reading = motor.read_multi_turn()
     finally:
         motor.disconnect()
-    assert reading.angle_deg == pytest.approx(12.34)
+    assert reading.angle_deg == pytest.approx(MS12025_V3_0X92_AFTER_CW_DEG)
 
 
 def test_read_multi_turn_times_out_on_echo_only(monkeypatch: pytest.MonkeyPatch) -> None:

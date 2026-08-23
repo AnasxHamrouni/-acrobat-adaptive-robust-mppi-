@@ -7,6 +7,14 @@ import struct
 import pytest
 
 from acrobat.exceptions import ProtocolError
+from fixtures.ms12025_v3_0x92 import (
+    MS12025_V3_0X92_AFTER_CW,
+    MS12025_V3_0X92_AFTER_CW_DEG,
+    MS12025_V3_0X92_AFTER_CW_LSB,
+    MS12025_V3_0X92_BEFORE_CW,
+    MS12025_V3_0X92_BEFORE_CW_DEG,
+    MS12025_V3_0X92_BEFORE_CW_LSB,
+)
 from acrobat.protocol import (
     CMD_ENABLE,
     CMD_INCREMENTAL_ANGLE,
@@ -28,6 +36,7 @@ from acrobat.protocol import (
     parse_enable,
     parse_encoder,
     parse_incremental_angle_command,
+    multi_turn_candidates,
     parse_multi_turn,
     parse_single_turn,
     parse_state1,
@@ -157,25 +166,28 @@ def test_single_turn_angle() -> None:
     assert parsed.angle_deg == pytest.approx(123.45)
 
 
-def _multi_turn_payload(angle_lsb: int) -> bytes:
-    return bytes([CMD_READ_MULTI_TURN, 0, 0, 0]) + angle_lsb.to_bytes(
-        4, "little", signed=True
-    )
+def test_multi_turn_captured_before_and_after_clockwise() -> None:
+    """MS12025 V3 0x92 fixtures: DATA[1:7] signed LE, not RMD-X DATA[4:7]."""
+
+    before = parse_multi_turn(MS12025_V3_0X92_BEFORE_CW)
+    after = parse_multi_turn(MS12025_V3_0X92_AFTER_CW)
+    assert before.payload == bytes([0x92, 0x05, 0xFC, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+    assert after.payload == bytes([0x92, 0x78, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00])
+    assert before.layout == "data1_i56le"
+    assert before.angle_lsb == MS12025_V3_0X92_BEFORE_CW_LSB
+    assert after.angle_lsb == MS12025_V3_0X92_AFTER_CW_LSB
+    assert before.angle_deg == pytest.approx(MS12025_V3_0X92_BEFORE_CW_DEG)
+    assert after.angle_deg == pytest.approx(MS12025_V3_0X92_AFTER_CW_DEG)
+    assert after.angle_lsb > before.angle_lsb
 
 
-def test_multi_turn_positive_angle() -> None:
-    payload = _multi_turn_payload(1234)  # +12.34 deg
-    assert payload == bytes([0x92, 0, 0, 0, 0xD2, 0x04, 0, 0])
-    parsed = parse_multi_turn(payload)
-    assert parsed.command == CMD_READ_MULTI_TURN
-    assert parsed.angle_lsb == 1234
-    assert parsed.angle_deg == pytest.approx(12.34)
-
-
-def test_multi_turn_negative_angle() -> None:
-    parsed = parse_multi_turn(_multi_turn_payload(-100))
-    assert parsed.angle_lsb == -100
-    assert parsed.angle_deg == pytest.approx(-1.0)
+def test_multi_turn_rmdx_data4_inconsistent_with_rotation() -> None:
+    before = {item.key: item for item in multi_turn_candidates(MS12025_V3_0X92_BEFORE_CW)}
+    after = {item.key: item for item in multi_turn_candidates(MS12025_V3_0X92_AFTER_CW)}
+    assert before["data4_i32le_rmdx"].verified is False
+    assert before["data4_i32le_rmdx"].angle_deg == pytest.approx(-0.01)
+    assert after["data4_i32le_rmdx"].angle_deg == pytest.approx(0.0)
+    assert before["data1_i56le"].verified is True
 
 
 def test_multi_turn_rejects_wrong_command() -> None:
@@ -185,10 +197,9 @@ def test_multi_turn_rejects_wrong_command() -> None:
 
 def test_matching_reply_0x92_same_id_success() -> None:
     request = build_read_multi_turn()
-    reply = _multi_turn_payload(50)
     assert is_matching_reply(
         arbitration_id=0x141,
-        data=reply,
+        data=MS12025_V3_0X92_AFTER_CW,
         expected_id=0x141,
         expected_command=CMD_READ_MULTI_TURN,
         request=request,
@@ -197,7 +208,7 @@ def test_matching_reply_0x92_same_id_success() -> None:
 
 def test_matching_reply_0x92_rejects_echo_wrong_id_dlc_and_command() -> None:
     request = build_read_multi_turn()
-    reply = _multi_turn_payload(50)
+    reply = MS12025_V3_0X92_AFTER_CW
     assert not is_matching_reply(
         arbitration_id=0x141,
         data=request,
@@ -221,7 +232,7 @@ def test_matching_reply_0x92_rejects_echo_wrong_id_dlc_and_command() -> None:
     )
     assert not is_matching_reply(
         arbitration_id=0x141,
-        data=bytes([0x9A, 0, 0, 0]) + reply[4:],
+        data=bytes([0x9A]) + reply[1:],
         expected_id=0x141,
         expected_command=CMD_READ_MULTI_TURN,
         request=request,

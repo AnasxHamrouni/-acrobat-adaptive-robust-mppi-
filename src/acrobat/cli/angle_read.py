@@ -79,9 +79,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     print()
     print("Multi-turn angle (0x92)")
     print(f"  payload: {payload_hex(reading.payload)}")
-    print("  encoding: DATA[4:7] signed int32 little-endian, 0.01 deg/LSB")
+    print(f"  primary layout: {reading.layout}  (LK V2.35 / MS-series, not RMD-X V3/V4)")
     print(f"  angle_lsb: {reading.angle_lsb}")
     print(f"  angle_deg: {reading.angle_deg:.4f}  ({reading.angle_lsb} * {ANGLE_LSB_DEG} deg)")
+    print()
+    print("  Candidate decodes (only VERIFIED is used as primary):")
+    for candidate in reading.candidates:
+        tag = "VERIFIED" if candidate.verified else "UNVERIFIED"
+        print(f"    [{tag}] {candidate.key}: lsb={candidate.raw_lsb}  deg={candidate.angle_deg:.4f}")
+        print(f"             {candidate.label}")
+        print(f"             {candidate.notes}")
 
     summary = {
         "test_name": "angle_read",
@@ -91,10 +98,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         "failures": [],
         "multi_turn": {
             "command": reading.command,
+            "layout": reading.layout,
             "angle_lsb": reading.angle_lsb,
             "angle_deg": reading.angle_deg,
-            "units": "signed int32 LE, 0.01 deg/LSB",
+            "units": "DATA[1:7] signed 7-byte LE, 0.01 deg/LSB (LK V2.35 / MS-series)",
             "payload_hex": payload_hex(reading.payload),
+            "candidates": [
+                {
+                    "key": item.key,
+                    "raw_lsb": item.raw_lsb,
+                    "angle_deg": item.angle_deg,
+                    "verified": item.verified,
+                    "notes": item.notes,
+                }
+                for item in reading.candidates
+            ],
         },
     }
     write_json(run.summary_path, summary)
