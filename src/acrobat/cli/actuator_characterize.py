@@ -249,7 +249,7 @@ def run_actuator_characterize(
         "(leftover frames are residue, not replies)"
     )
     print(
-        f"  after each completed step except the last: "
+        f"  before each step and after completed steps except the last: "
         f"{STOP_RESIDUE_DRAIN_S * 1000:.0f} ms drain; "
         "only exact 0x81 cleanup residue is ignored"
     )
@@ -349,6 +349,17 @@ def run_actuator_characterize(
                                 f"Live session exceeded the {FIRST_CHARACTERIZE_SESSION_S:.0f}s cap"
                             )
                         exit_stop["needed"] = True
+                        _drain_stop_residue(
+                            motor,
+                            csv_log,
+                            response_id=config.motor.response_id,
+                            step=index,
+                            window_s=STOP_RESIDUE_DRAIN_S,
+                            sleep_fn=do_drain_sleep,
+                            monotonic_fn=do_drain_monotonic,
+                            collected=stop_residue_drain,
+                            phase="preflight",
+                        )
                         record = _run_live_step(
                             motor,
                             csv_log,
@@ -362,6 +373,7 @@ def run_actuator_characterize(
                             sleep_fn=sleep_fn,
                             monotonic_fn=monotonic_fn,
                             mark_stopped=lambda: exit_stop.__setitem__("needed", False),
+                            stop_residue_collected=stop_residue_drain,
                         )
                         records.append(record)
                         if initial_angle_deg is None:
@@ -377,6 +389,7 @@ def run_actuator_characterize(
                                 sleep_fn=do_drain_sleep,
                                 monotonic_fn=do_drain_monotonic,
                                 collected=stop_residue_drain,
+                                phase="post_stop",
                             )
                 except KeyboardInterrupt:
                     abort_reason = "interrupted"
@@ -520,6 +533,7 @@ def _drain_stop_residue(
     sleep_fn: Callable[[float], None],
     monotonic_fn: Callable[[], float],
     collected: list[dict[str, object]],
+    phase: str,
 ) -> None:
     """Drain leftover RX after a completed-step 0x81. Does not send.
 
@@ -540,6 +554,7 @@ def _drain_stop_residue(
         )
         row = {
             "step": step,
+            "phase": phase,
             "can_id": f"0x{can_id:03X}",
             "payload_hex": payload_hex(payload),
             "command": payload[0] if payload else None,
@@ -547,6 +562,11 @@ def _drain_stop_residue(
             "expected": expected,
         }
         logged.append(row)
+        note = (
+            f"expected 0x81 cleanup residue ({phase})"
+            if expected
+            else f"unexpected leftover ({phase})"
+        )
         _csv_row(
             csv_log,
             event="stop_residue",
@@ -555,31 +575,28 @@ def _drain_stop_residue(
             can_id=can_id,
             payload=payload,
             command=payload[0] if payload else None,
-            note=(
-                "expected 0x81 cleanup residue"
-                if expected
-                else "unexpected leftover after stop"
-            ),
+            note=note,
         )
         if not expected:
             unexpected.append(row)
     collected.extend(logged)
     expected_n = len(logged) - len(unexpected)
+    phase_label = "before preflight" if phase == "preflight" else "after stop"
     print(
-        f"inter-step RX drain after step {step} ({window_s * 1000:.0f} ms): "
+        f"inter-step RX drain {phase_label} for step {step} ({window_s * 1000:.0f} ms): "
         f"{expected_n} expected 0x81 residue frame(s), "
         f"{len(unexpected)} unexpected",
         flush=True,
     )
     for row in logged:
-        label = "expected" if row["expected"] else "UNEXPECTED"
-        print(f"  {label}  {row['can_id']}  {row['payload_hex']}", flush=True)
+        status = "expected" if row["expected"] else "UNEXPECTED"
+        print(f"  {status}  {row['can_id']}  {row['payload_hex']}", flush=True)
     if unexpected:
         detail = "; ".join(
             f"{item['can_id']} {item['payload_hex']}" for item in unexpected
         )
         raise CommunicationError(
-            f"Unexpected leftover CAN frame after step {step} stop: {detail}"
+            f"Unexpected leftover CAN frame {phase_label} for step {step}: {detail}"
         )
 
 
@@ -597,6 +614,7 @@ def _run_live_step(
     sleep_fn: Callable[[float], None],
     monotonic_fn: Callable[[], float],
     mark_stopped: Callable[[], None],
+    stop_residue_collected: list[dict[str, object]],
 ) -> StepRecord:
     record = StepRecord(
         step=step,
@@ -604,9 +622,17 @@ def _run_live_step(
         command_hex=payload_hex(command),
     )
     extra = {"step": step, "requested_delta_deg": delta_deg, "speed_dps": speed_dps}
+    response_id = config.motor.response_id
 
     state1 = motor.read_state1()
-    _finish_rx(csv_log, motor, extra)
+    _finish_rx(
+        csv_log,
+        motor,
+        extra,
+        response_id=response_id,
+        step=step,
+        stop_residue_collected=stop_residue_collected,
+    )
     record.preflight_voltage_v = state1.voltage_v
     record.preflight_error_byte = state1.error_byte
     _csv_row(
@@ -623,7 +649,14 @@ def _run_live_step(
     require_healthy_state1(state1, config.safety)
 
     start = motor.read_multi_turn()
-    _finish_rx(csv_log, motor, extra)
+    _finish_rx(
+        csv_log,
+        motor,
+        extra,
+        response_id=response_id,
+        step=step,
+        stop_residue_collected=stop_residue_collected,
+    )
     record.start_angle_deg = start.angle_deg
     record.start_angle_lsb = start.angle_lsb
     _csv_row(
@@ -642,7 +675,14 @@ def _run_live_step(
     deadline = min(monotonic_fn() + step_timeout_s, session_deadline)
     reply = motor.incremental_move(angle_deg=delta_deg, speed_dps=speed_dps)
     t0 = monotonic_fn()
-    _finish_rx(csv_log, motor, extra)
+    _finish_rx(
+        csv_log,
+        motor,
+        extra,
+        response_id=response_id,
+        step=step,
+        stop_residue_collected=stop_residue_collected,
+    )
     record.motion_reply_hex = payload_hex(reply)
     _csv_row(
         csv_log,
@@ -670,6 +710,9 @@ def _run_live_step(
         timeout_s=step_timeout_s,
         sleep_fn=sleep_fn,
         monotonic_fn=monotonic_fn,
+        response_id=response_id,
+        step=step,
+        stop_residue_collected=stop_residue_collected,
     )
     record.samples = [
         {
@@ -694,7 +737,14 @@ def _run_live_step(
         )
 
     post = motor.read_state1()
-    _finish_rx(csv_log, motor, extra)
+    _finish_rx(
+        csv_log,
+        motor,
+        extra,
+        response_id=response_id,
+        step=step,
+        stop_residue_collected=stop_residue_collected,
+    )
     record.postflight_voltage_v = post.voltage_v
     record.postflight_error_byte = post.error_byte
     _csv_row(
@@ -730,7 +780,14 @@ def _run_live_step(
             f"Step {step} exceeded the {step_timeout_s:.1f}s timeout before post-stop angle"
         )
     after_stop = motor.read_multi_turn()
-    _finish_rx(csv_log, motor, extra)
+    _finish_rx(
+        csv_log,
+        motor,
+        extra,
+        response_id=response_id,
+        step=step,
+        stop_residue_collected=stop_residue_collected,
+    )
     record.post_stop_angle_deg = after_stop.angle_deg
     _csv_row(
         csv_log,
@@ -762,6 +819,9 @@ def _sample_angles(
     timeout_s: float,
     sleep_fn: Callable[[float], None],
     monotonic_fn: Callable[[], float],
+    response_id: int,
+    step: int,
+    stop_residue_collected: list[dict[str, object]],
 ) -> list[tuple[float, MultiTurnAngle]]:
     samples: list[tuple[float, MultiTurnAngle]] = []
     for offset in POST_COMMAND_SAMPLE_OFFSETS_S:
@@ -782,7 +842,14 @@ def _sample_angles(
                 f"Operation exceeded the {timeout_s:.1f}s timeout during angle sampling"
             )
         reading = motor.read_multi_turn()
-        _finish_rx(csv_log, motor, extra)
+        _finish_rx(
+            csv_log,
+            motor,
+            extra,
+            response_id=response_id,
+            step=step,
+            stop_residue_collected=stop_residue_collected,
+        )
         _csv_row(
             csv_log,
             event="angle_sample",
@@ -809,9 +876,76 @@ def _finish_rx(
     csv_log: CsvLogger,
     motor: MotorCAN,
     extra: dict[str, object],
+    *,
+    response_id: int,
+    step: int,
+    stop_residue_collected: list[dict[str, object]],
 ) -> None:
+    peeled = _peel_stop_residue_from_trace(
+        motor,
+        csv_log,
+        response_id=response_id,
+        step=step,
+        extra=extra,
+        collected=stop_residue_collected,
+    )
+    if peeled:
+        print(
+            f"  step {step}: ignored {len(peeled)} exact 0x81 cleanup frame(s) "
+            "during active transaction",
+            flush=True,
+        )
     _raise_if_unexpected(motor)
     _flush_trace(csv_log, motor, **extra)
+
+
+def _peel_stop_residue_from_trace(
+    motor: MotorCAN,
+    csv_log: CsvLogger,
+    *,
+    response_id: int,
+    step: int,
+    extra: dict[str, object],
+    collected: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    """Remove exact stop cleanup echoes from trace; log them, do not abort."""
+
+    kept: list[dict[str, object]] = []
+    peeled: list[dict[str, object]] = []
+    for item in motor.trace:
+        if item["event"] != "rx" or item.get("accepted") is not False:
+            kept.append(item)
+            continue
+        payload = bytes.fromhex(str(item["payload_hex"]).replace(" ", ""))
+        can_id = int(item["can_id"])
+        if not is_expected_stop_residue(
+            can_id=can_id, payload=payload, response_id=response_id
+        ):
+            kept.append(item)
+            continue
+        row = {
+            "step": step,
+            "phase": "transaction",
+            "can_id": f"0x{can_id:03X}",
+            "payload_hex": payload_hex(payload),
+            "command": payload[0] if payload else None,
+            "dlc": len(payload),
+            "expected": True,
+        }
+        peeled.append(row)
+        _csv_row(
+            csv_log,
+            event="stop_residue",
+            direction="rx",
+            can_id=can_id,
+            payload=payload,
+            command=payload[0] if payload else None,
+            note="expected 0x81 cleanup residue during transaction",
+            **extra,
+        )
+    motor.trace = kept
+    collected.extend(peeled)
+    return peeled
 
 
 def _raise_if_unexpected(motor: MotorCAN) -> None:

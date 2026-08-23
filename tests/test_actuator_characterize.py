@@ -768,7 +768,7 @@ def test_unexpected_frame_after_drain_aborts_before_a8(
     bus.replies.extend(
         [
             _frame(_STATE1_REPLY),
-            _frame(build_stop()),
+            _frame(_A8_STATUS),
             _frame(MS12025_V3_0X92_BEFORE_CW),
         ]
     )
@@ -784,7 +784,7 @@ def test_unexpected_frame_after_drain_aborts_before_a8(
     )
     assert rc == 1
     assert _sent_cmds(bus)[0] == 0x9A
-    assert 0x92 in _sent_cmds(bus)
+    assert _sent_cmds(bus).count(0x92) == 1
     assert 0xA8 not in _sent_cmds(bus)
     assert _sent_cmds(bus).count(0x81) == 1
     csv_text = next(tmp_path.rglob("raw.csv")).read_text()
@@ -864,6 +864,78 @@ class _PostStopResidueBus(FakeBus):
         return super().recv(timeout)
 
 
+def test_stop_residue_during_step1_preflight_proceeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bus = FakeBus()
+    bus.replies.extend(
+        [
+            _frame(build_stop()),
+            _frame(_STATE1_REPLY),
+            _frame(MS12025_V3_0X92_BEFORE_CW),
+            _frame(_A8_STATUS),
+            *[_frame(MS12025_V3_0X92_AFTER_CW)] * len(POST_COMMAND_SAMPLE_OFFSETS_S),
+            _frame(_STATE1_REPLY),
+            _frame(MS12025_V3_0X92_AFTER_CW),
+        ]
+    )
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25,),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 0
+    assert _sent_cmds(bus).count(0xA8) == 1
+    assert _sent_cmds(bus).count(0x81) == 1
+    csv_text = next(tmp_path.rglob("raw.csv")).read_text()
+    assert "expected 0x81 cleanup residue during transaction" in csv_text
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["completed_steps"] == 1
+    assert summary["stop_residue_expected_count"] >= 1
+
+
+def test_preflight_stop_residue_drain_before_step1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("acrobat.cli.actuator_characterize.STOP_RESIDUE_DRAIN_S", 0.08)
+    bus = FakeBus()
+    clock = _Clock()
+    injected = {"done": False}
+
+    def drain_sleep(dt: float) -> None:
+        clock.sleep(dt)
+        if not injected["done"] and clock.t >= 0.04:
+            bus.pending.append(_frame(build_stop()))
+            injected["done"] = True
+
+    _queue_step(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25,),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+        drain_sleep_fn=drain_sleep,
+        drain_monotonic_fn=clock.monotonic,
+    )
+    assert rc == 0
+    assert clock.t >= 0.08
+    assert _sent_cmds(bus).count(0xA8) == 1
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["stop_residue_expected_count"] >= 1
+    assert any(
+        item.get("phase") == "preflight" for item in summary["stop_residue_drain"]
+    )
+
+
 def test_expected_stop_residue_matcher() -> None:
     stop = build_stop()
     assert is_expected_stop_residue(can_id=0x141, payload=stop, response_id=0x141)
@@ -900,7 +972,7 @@ def test_exact_0x81_residue_after_step1_allows_step2(
     assert set(_sent_cmds(bus)) <= _ALLOWED_CMDS
     csv_text = next(tmp_path.rglob("raw.csv")).read_text()
     assert "stop_residue" in csv_text
-    assert "expected 0x81 cleanup residue" in csv_text
+    assert "expected 0x81 cleanup residue (post_stop)" in csv_text
     summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
     assert summary["completed_steps"] == 2
     assert summary["stop_residue_expected_count"] == 1
@@ -945,7 +1017,7 @@ def test_unexpected_residue_after_stop_aborts(
     assert _sent_cmds(bus).count(0x81) == 1
     csv_text = next(tmp_path.rglob("raw.csv")).read_text()
     assert "stop_residue" in csv_text
-    assert "unexpected leftover after stop" in csv_text
+    assert "unexpected leftover (post_stop)" in csv_text
     summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
     assert summary["completed_steps"] == 1
     assert summary["aborted_steps"] == 1
