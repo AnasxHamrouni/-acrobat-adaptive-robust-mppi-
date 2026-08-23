@@ -33,7 +33,7 @@ _MOTOR_KEYS = (
     "name",
     "node_id",
     "command_id_base",
-    "response_id_base",
+    "response_id",
     "encoder_resolution",
     "encoder_offset_hint",
 )
@@ -76,17 +76,13 @@ class MotorConfig:
     name: str
     node_id: int
     command_id_base: int
-    response_id_base: int
+    response_id: int
     encoder_resolution: int
     encoder_offset_hint: int | None
 
     @property
     def command_id(self) -> int:
         return self.command_id_base + self.node_id
-
-    @property
-    def response_id(self) -> int:
-        return self.response_id_base + self.node_id
 
 
 @dataclass(frozen=True)
@@ -148,7 +144,6 @@ class BenchConfig:
             "motor": {
                 **asdict(self.motor),
                 "command_id": self.motor.command_id,
-                "response_id": self.motor.response_id,
             },
             "safety": asdict(self.safety),
             "logging": asdict(self.logging),
@@ -202,6 +197,12 @@ def parse_config(
     safety = _parse_safety(data["safety"])
     logging = _parse_logging(data["logging"])
     experiments = _parse_experiments(data["experiments"])
+    if can.receive_own_messages:
+        raise ConfigError(
+            "can.receive_own_messages must be false so SocketCAN does not "
+            "deliver local TX frames as if they were motor replies "
+            "(required for MS12025 V3 same-ID command/response)"
+        )
     return BenchConfig(
         project=project,
         can=can,
@@ -261,7 +262,7 @@ def _parse_motor(raw: Any) -> MotorConfig:
     name = _require_str(mapping["name"], "motor.name")
     node_id = _require_int(mapping["node_id"], "motor.node_id")
     command_id_base = _require_int(mapping["command_id_base"], "motor.command_id_base")
-    response_id_base = _require_int(mapping["response_id_base"], "motor.response_id_base")
+    response_id = _require_int(mapping["response_id"], "motor.response_id")
     encoder_resolution = _require_int(
         mapping["encoder_resolution"], "motor.encoder_resolution"
     )
@@ -285,17 +286,16 @@ def _parse_motor(raw: Any) -> MotorConfig:
         )
 
     command_id = command_id_base + node_id
-    response_id = response_id_base + node_id
     for label, can_id in (("command_id", command_id), ("response_id", response_id)):
         if not 0 <= can_id <= _CLASSICAL_CAN_MAX_ID:
             raise ConfigError(
-                f"Derived motor.{label} 0x{can_id:X} is outside 11-bit classical CAN"
+                f"motor.{label} 0x{can_id:X} is outside 11-bit classical CAN"
             )
     return MotorConfig(
         name=name,
         node_id=node_id,
         command_id_base=command_id_base,
-        response_id_base=response_id_base,
+        response_id=response_id,
         encoder_resolution=encoder_resolution,
         encoder_offset_hint=encoder_offset_hint,
     )

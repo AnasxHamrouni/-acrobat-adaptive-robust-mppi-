@@ -2,26 +2,54 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 import can
 import pytest
 
-from acrobat.config import load_config
+from acrobat.config import load_config, parse_config
 from acrobat.exceptions import (
     BlockedCommandError,
+    CommunicationError,
+    ConfigError,
     DryRunError,
     MotionNotImplementedError,
     MotorNotArmedError,
 )
 from acrobat.motor import MotorCAN
-from acrobat.protocol import build_enable, build_incremental_angle, build_stop, parse_state1
+from acrobat.protocol import (
+    build_enable,
+    build_incremental_angle,
+    build_read_state1,
+    build_stop,
+    parse_state1,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Observed MS12025 V3 State 1 reply on can0 141.
+_STATE1_REPLY = bytes([0x9A, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00])
 
 
 def _config():
     return load_config(ROOT / "configs" / "example.yaml")
+
+
+def _config_with(
+    *,
+    response_id: int | None = None,
+    timeout_s: float | None = None,
+    receive_own_messages: bool | None = None,
+):
+    raw = copy.deepcopy(_config().raw)
+    if response_id is not None:
+        raw["motor"]["response_id"] = response_id
+    if timeout_s is not None:
+        raw["can"]["timeout_s"] = timeout_s
+    if receive_own_messages is not None:
+        raw["can"]["receive_own_messages"] = receive_own_messages
+    return parse_config(raw)
 
 
 class FakeBus:
@@ -48,6 +76,22 @@ class FakeBus:
         self.shutdown_calls += 1
 
 
+def _install_bus(monkeypatch: pytest.MonkeyPatch, bus: FakeBus) -> None:
+    def factory(**kwargs: object) -> FakeBus:
+        bus.kwargs = kwargs
+        return bus
+
+    monkeypatch.setattr("acrobat.motor.can.Bus", factory)
+
+
+def _open_motor(monkeypatch: pytest.MonkeyPatch, bus: FakeBus, config=None) -> MotorCAN:
+    _install_bus(monkeypatch, bus)
+    motor = MotorCAN(config or _config(), armed=False, dry_run=False)
+    motor._stop_on_exit = False
+    motor.connect()
+    return motor
+
+
 def test_import_does_not_connect(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail_bus(**kwargs: object) -> None:
         raise AssertionError("can.Bus must not be called on import or construct")
@@ -64,13 +108,12 @@ def test_dry_run_skips_bus(monkeypatch: pytest.MonkeyPatch) -> None:
         motor.stop()
         with pytest.raises(DryRunError):
             motor.read_state1()
-    # FakeBus must not have been constructed
     assert motor.connected is False
 
 
 def test_enable_requires_arm(monkeypatch: pytest.MonkeyPatch) -> None:
     bus = FakeBus()
-    monkeypatch.setattr("acrobat.motor.can.Bus", lambda **kwargs: bus)
+    _install_bus(monkeypatch, bus)
     with MotorCAN(_config(), armed=False, dry_run=False) as motor:
         with pytest.raises(MotorNotArmedError):
             motor.enable(countdown=False)
@@ -81,19 +124,18 @@ def test_enable_requires_arm(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_stop_allowed_unarmed(monkeypatch: pytest.MonkeyPatch) -> None:
     bus = FakeBus()
-    monkeypatch.setattr("acrobat.motor.can.Bus", lambda **kwargs: bus)
+    _install_bus(monkeypatch, bus)
     with MotorCAN(_config(), armed=False, dry_run=False) as motor:
         motor.stop()
     assert bytes(bus.sent[0].data) == build_stop()
     assert bus.sent[0].arbitration_id == 0x141
     assert bus.sent[0].is_extended_id is False
-    # context manager sends stop again on exit
     assert all(bytes(msg.data)[0] == 0x81 for msg in bus.sent)
 
 
 def test_a8_not_transmitted_even_if_armed(monkeypatch: pytest.MonkeyPatch) -> None:
     bus = FakeBus()
-    monkeypatch.setattr("acrobat.motor.can.Bus", lambda **kwargs: bus)
+    _install_bus(monkeypatch, bus)
     payload = build_incremental_angle(angle_deg=0.25, speed_dps=2.0)
     with MotorCAN(_config(), armed=True, dry_run=False) as motor:
         with pytest.raises(MotionNotImplementedError):
@@ -103,30 +145,112 @@ def test_a8_not_transmitted_even_if_armed(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_blocked_open_loop_a0(monkeypatch: pytest.MonkeyPatch) -> None:
     bus = FakeBus()
-    monkeypatch.setattr("acrobat.motor.can.Bus", lambda **kwargs: bus)
+    _install_bus(monkeypatch, bus)
     with MotorCAN(_config(), armed=True, dry_run=False) as motor:
         with pytest.raises(BlockedCommandError):
             motor.send_payload(bytes([0xA0, 0, 0, 0, 0, 0, 0, 0]))
 
 
-def test_read_state1_matches_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_read_state1_same_id_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     bus = FakeBus()
-    reply = can.Message(
-        arbitration_id=0x241,
-        data=[0x9A, 0, 0, 0xF0, 0x00, 0, 0, 0],
-        is_extended_id=False,
+    bus.replies.append(
+        can.Message(arbitration_id=0x141, data=_STATE1_REPLY, is_extended_id=False)
     )
-    bus.replies.append(reply)
-    monkeypatch.setattr("acrobat.motor.can.Bus", lambda **kwargs: bus)
-    # Disable stop-on-exit so the extra 0x81 does not drain the reply queue.
-    config = _config()
-    motor = MotorCAN(config, armed=False, dry_run=False)
-    motor._stop_on_exit = False
-    motor.connect()
+    motor = _open_motor(monkeypatch, bus)
     try:
         state = motor.read_state1()
     finally:
         motor.disconnect()
-    assert parse_state1(reply.data).voltage_v == pytest.approx(state.voltage_v)
+    assert parse_state1(_STATE1_REPLY).voltage_v == pytest.approx(state.voltage_v)
     assert state.voltage_v == pytest.approx(24.0)
-    assert bytes(bus.sent[0].data)[0] == 0x9A
+    assert bytes(bus.sent[0].data) == build_read_state1()
+    assert bus.sent[0].arbitration_id == 0x141
+
+
+def test_read_state1_skips_local_query_echo(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    echo = can.Message(
+        arbitration_id=0x141,
+        data=build_read_state1(),
+        is_extended_id=False,
+    )
+    reply = can.Message(
+        arbitration_id=0x141,
+        data=_STATE1_REPLY,
+        is_extended_id=False,
+    )
+    bus.replies.extend([echo, reply])
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        state = motor.read_state1()
+    finally:
+        motor.disconnect()
+    assert state.voltage_v == pytest.approx(24.0)
+
+
+def test_read_state1_times_out_on_echo_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(
+            arbitration_id=0x141,
+            data=bytes([0x9A, 0, 0, 0, 0, 0, 0, 0]),
+            is_extended_id=False,
+        )
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.05))
+    try:
+        with pytest.raises(CommunicationError, match="Timed out"):
+            motor.read_state1()
+    finally:
+        motor.disconnect()
+
+
+def test_read_state1_ignores_legacy_0x241_when_same_id_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(arbitration_id=0x241, data=_STATE1_REPLY, is_extended_id=False)
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.05))
+    try:
+        with pytest.raises(CommunicationError, match="Timed out"):
+            motor.read_state1()
+    finally:
+        motor.disconnect()
+
+
+def test_read_state1_optional_0x241_response_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(arbitration_id=0x241, data=_STATE1_REPLY, is_extended_id=False)
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(response_id=0x241))
+    try:
+        state = motor.read_state1()
+    finally:
+        motor.disconnect()
+    assert state.voltage_v == pytest.approx(24.0)
+    assert bus.kwargs["can_filters"][0]["can_id"] == 0x241
+
+
+def test_connect_disables_own_message_rx_and_filters_response_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    _install_bus(monkeypatch, bus)
+    motor = MotorCAN(_config(), armed=False, dry_run=False)
+    motor._stop_on_exit = False
+    motor.connect()
+    try:
+        assert bus.kwargs["receive_own_messages"] is False
+        assert bus.kwargs["can_filters"] == [
+            {"can_id": 0x141, "can_mask": 0x7FF, "extended": False}
+        ]
+    finally:
+        motor.disconnect()
+
+
+def test_receive_own_messages_true_rejected() -> None:
+    with pytest.raises(ConfigError, match="receive_own_messages"):
+        _config_with(receive_own_messages=True)

@@ -32,6 +32,8 @@ from acrobat.protocol import (
     parse_stop,
     payload_hex,
     wrap_encoder,
+    is_host_query_payload,
+    is_matching_reply,
 )
 
 
@@ -153,3 +155,61 @@ def test_single_turn_angle() -> None:
 
 def test_payload_hex() -> None:
     assert payload_hex([0xA8, 0, 10]) == "A8 00 0A"
+
+
+def test_host_query_payload_is_command_plus_zeros() -> None:
+    query = build_read_state1()
+    assert query == bytes([0x9A, 0, 0, 0, 0, 0, 0, 0])
+    assert is_host_query_payload(query)
+    # Observed MS12025 V3 State 1 reply on 0x141
+    reply = bytes([0x9A, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00])
+    assert not is_host_query_payload(reply)
+
+
+def test_matching_reply_same_id_accepts_state1() -> None:
+    request = build_read_state1()
+    reply = bytes([0x9A, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00])
+    assert is_matching_reply(
+        arbitration_id=0x141,
+        data=reply,
+        expected_id=0x141,
+        expected_command=CMD_READ_STATE1,
+        request=request,
+    )
+
+
+def test_matching_reply_rejects_local_query_echo() -> None:
+    request = build_read_state1()
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=request,
+        expected_id=0x141,
+        expected_command=CMD_READ_STATE1,
+        request=request,
+    )
+
+
+def test_matching_reply_rejects_wrong_id_and_command() -> None:
+    request = build_read_state1()
+    reply = bytes([0x9A, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00])
+    assert not is_matching_reply(
+        arbitration_id=0x241,
+        data=reply,
+        expected_id=0x141,
+        expected_command=CMD_READ_STATE1,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=bytes([0x90, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00]),
+        expected_id=0x141,
+        expected_command=CMD_READ_STATE1,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=reply[:7],
+        expected_id=0x141,
+        expected_command=CMD_READ_STATE1,
+        request=request,
+    )

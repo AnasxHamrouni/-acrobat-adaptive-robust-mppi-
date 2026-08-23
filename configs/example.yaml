@@ -18,7 +18,9 @@ motor:
   name: ms12025_v3
   node_id: 1
   command_id_base: 0x140
-  response_id_base: 0x240
+  # Same-ID replies, matching the MS12025 V3 bench motor. Set 0x241 only for
+  # drives that actually respond on 0x240 + node_id.
+  response_id: 0x141
   encoder_resolution: 16384
   encoder_offset_hint: 11558
 

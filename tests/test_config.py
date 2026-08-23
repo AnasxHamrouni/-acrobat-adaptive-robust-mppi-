@@ -19,7 +19,7 @@ def test_load_default_yaml() -> None:
     assert config.can.bitrate == 1_000_000
     assert config.motor.node_id == 1
     assert config.motor.command_id == 0x141
-    assert config.motor.response_id == 0x241
+    assert config.motor.response_id == 0x141
     assert config.motor.encoder_resolution == 16384
     assert config.motor.encoder_offset_hint == 11558
     assert config.safety.max_incremental_angle_deg == 1.0

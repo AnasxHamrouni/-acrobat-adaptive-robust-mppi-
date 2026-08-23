@@ -25,7 +25,9 @@ motor:
   name: ms12025_v3
   node_id: 1
   command_id_base: 0x140   # command arbitration ID = 0x141
-  response_id_base: 0x240  # typical reply arbitration ID = 0x241
+  # MS12025 V3 replies on the same standard ID as the command (candump: 0x141).
+  # Do not use 0x241 unless a drive is confirmed to reply there.
+  response_id: 0x141
   encoder_resolution: 16384  # 14-bit range 0..16383 observed on 0x90
   # Observed on this motor; used only as a wraparound check, never written back.
   encoder_offset_hint: 11558

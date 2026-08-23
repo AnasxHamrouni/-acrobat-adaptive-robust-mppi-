@@ -5,6 +5,9 @@ opens a bus and never sends frames.
 
 Validated on one MS12025 V3 (node ID 1, command ID 0x141):
 
+* Replies use the **same** 11-bit arbitration ID as the command (``0x140 +
+  node_id``), not ``0x240 + node_id``. Observed on ``can0``: host query
+  ``141#9A00000000000000``, motor reply ``141#9AC900F000000000``.
 * Stop ``0x81`` and enable ``0x88`` are eight-byte frames with zeros after the
   command byte.
 * Encoder reply ``0x90`` uses little-endian uint16 fields; the motor behaves
@@ -89,6 +92,45 @@ def _as_payload(data: Payload, *, expected_command: int | None = None) -> bytes:
             f"({payload_hex(raw)})"
         )
     return raw
+
+
+def is_host_query_payload(data: Payload) -> bool:
+    """True if *data* is an 8-byte host query: command byte plus seven zeros.
+
+    LK-TECH read/stop/enable commands are sent as ``CMD 00 00 00 00 00 00 00``.
+    On MS12025 V3 the motor replies on the same CAN ID, so this exact pattern
+    must not be treated as a reply. Observed State 1 pair::
+
+        request  9A 00 00 00 00 00 00 00
+        reply    9A C9 00 F0 00 00 00 00
+    """
+
+    raw = bytes(data)
+    return len(raw) == DLC and raw[1:] == bytes(7)
+
+
+def is_matching_reply(
+    *,
+    arbitration_id: int,
+    data: Payload,
+    expected_id: int,
+    expected_command: int,
+    request: bytes,
+) -> bool:
+    """Return True if *data* is an 8-byte motor reply for *expected_command*.
+
+    Rejects the wrong CAN ID, the wrong DLC, the wrong command byte, and a
+    local echo of the host query (``9A 00 00 00 00 00 00 00`` for State 1).
+    """
+
+    raw = bytes(data)
+    if arbitration_id != expected_id:
+        return False
+    if len(raw) != DLC or raw[0] != expected_command:
+        return False
+    if raw == bytes(request) or is_host_query_payload(raw):
+        return False
+    return True
 
 
 def _zeros_command(command: int) -> bytes:

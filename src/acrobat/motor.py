@@ -55,6 +55,7 @@ from acrobat.protocol import (
     parse_state1,
     parse_state2,
     payload_hex,
+    is_matching_reply,
 )
 from acrobat.safety import require_armed, warn_and_countdown
 
@@ -126,6 +127,8 @@ class MotorCAN:
             }
         ]
         try:
+            # receive_own_messages must stay false: MS12025 V3 replies on the
+            # command ID, so a TX echo would look like a 0x9A/0x90 frame.
             self._bus = can.Bus(
                 interface=self.config.can.interface,
                 channel=self.config.can.channel,
@@ -267,7 +270,7 @@ class MotorCAN:
 
         if not expect_reply:
             return None
-        return self._recv_matching(command)
+        return self._recv_matching(payload)
 
     def _assert_command_allowed(self, command: int) -> None:
         if command in BLOCKED_COMMANDS:
@@ -296,8 +299,9 @@ class MotorCAN:
             if leftover is None:
                 return
 
-    def _recv_matching(self, command: int) -> bytes:
+    def _recv_matching(self, request: bytes) -> bytes:
         assert self._bus is not None
+        command = request[0]
         deadline = time.monotonic() + self.config.can.timeout_s
         while True:
             remaining = deadline - time.monotonic()
@@ -311,11 +315,19 @@ class MotorCAN:
                 continue
             if message.is_error_frame or message.is_remote_frame:
                 continue
-            if message.arbitration_id != self.response_id:
-                continue
             data = bytes(message.data)
-            if len(data) != DLC:
-                continue
-            if data[0] != command:
+            if not is_matching_reply(
+                arbitration_id=message.arbitration_id,
+                data=data,
+                expected_id=self.response_id,
+                expected_command=command,
+                request=request,
+            ):
+                logger.debug(
+                    "Ignoring CAN frame id=0x%03X data=%s (not a %s reply)",
+                    message.arbitration_id,
+                    payload_hex(data),
+                    payload_hex(request[:1]),
+                )
                 continue
             return data

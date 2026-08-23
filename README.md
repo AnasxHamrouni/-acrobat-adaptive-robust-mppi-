@@ -49,7 +49,7 @@ These are implemented in software. They do not replace a physical e-stop, a curr
 9. **Software cannot limit PSU current.** Keep the bench supply at **24 V, 2 A** for low-energy tests. That limit is physical, not enforced here.
 10. **Countdown before enable.** `MotorCAN.enable()` prints a warning and waits `safety.motion_countdown_s` (≥ 3 s). No CLI calls enable yet.
 11. **Dry-run does not fake health.** `--dry-run` never opens CAN and cannot return encoder/voltage data.
-12. **Classical CAN, DLC = 8**, command ID `0x140 + node_id` (here `0x141`), replies expected on `0x240 + node_id` (here `0x241`).
+12. **Classical CAN, DLC = 8**, command ID `0x140 + node_id` (here `0x141`). The MS12025 V3 replies on the **same** standard ID (`0x141`), not `0x241`. `receive_own_messages` must stay false so a local TX echo (`9A 00 00 00 00 00 00 00`) is not treated as a reply. Software also rejects that query payload even if it appears on the RX path.
 
 Future position-step defaults (config caps already match this; no CLI yet):
 
@@ -68,6 +68,7 @@ Future position-step defaults (config caps already match this; no CLI yet):
 | Motor | LK-TECH MS12025 V3 (one working unit) |
 | Node ID | 1 |
 | Command CAN ID | `0x141` |
+| Response CAN ID | `0x141` (same ID as the command on this MS12025 V3) |
 | Supply | 24 V, typically 2 A current limit |
 
 ## Raspberry Pi deployment
@@ -168,6 +169,8 @@ Standard classical CAN, DLC = 8.
 Encoder `0x90`: `DATA[2:3]` corrected, `DATA[4:5]` raw, `DATA[6:7]` offset, little-endian uint16. Observed offset `0x2D26` = 11558. Relation: `corrected = (raw - offset) mod 16384`.
 
 State 1 `0x9A`: `DATA[3:4]` voltage at 0.1 V/LSB; `DATA[7]` error (nonzero fails the test); `DATA[1]` temperature ignored.
+
+MS12025 V3 replies on the command ID (`0x141` for node 1). A host query is `9A 00 00 00 00 00 00 00`; a valid State 1 reply is an 8-byte frame starting with `0x9A` that is **not** that all-zero tail (example: `9A C9 00 F0 00 00 00 00` = 24.0 V). `receive_own_messages` stays false so SocketCAN does not deliver the local TX echo.
 
 Validated `0xA8` example: `A8 00 0A 00 64 00 00 00` = +1.00° at 10 deg/s (speed uint16 LE, angle int32 LE at 0.01 deg/LSB).
 
