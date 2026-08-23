@@ -64,6 +64,7 @@ class FakeBus:
     def __init__(self, **kwargs: object) -> None:
         self.kwargs = kwargs
         self.sent: list[can.Message] = []
+        self.pending: list[can.Message] = []
         self.replies: list[can.Message] = []
         self.shutdown_calls = 0
 
@@ -71,9 +72,14 @@ class FakeBus:
         self.sent.append(msg)
 
     def recv(self, timeout: float | None = None) -> can.Message | None:
-        # timeout==0 is the RX flush path in MotorCAN; keep replies for after send.
+        # timeout==0 is non-blocking drain/flush. Leftover SocketCAN residue is
+        # modeled on ``pending``; ``replies`` are only delivered after a send.
         if timeout is not None and timeout <= 0:
+            if self.pending:
+                return self.pending.pop(0)
             return None
+        if self.pending:
+            return self.pending.pop(0)
         if not self.replies:
             return None
         return self.replies.pop(0)
@@ -167,6 +173,24 @@ def test_a8_transmitted_when_armed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert bytes(bus.sent[0].data) == payload
     assert reply == status
     assert not any(bytes(msg.data)[0] == 0x88 for msg in bus.sent)
+
+
+def test_drain_receive_queue_does_not_transmit_or_trace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    leftover = build_stop()
+    bus.pending.append(
+        can.Message(arbitration_id=0x141, data=leftover, is_extended_id=False)
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        frames = motor.drain_receive_queue(window_s=0.0)
+    finally:
+        motor.disconnect()
+    assert frames == [(0x141, leftover)]
+    assert bus.sent == []
+    assert motor.trace == []
 
 
 def test_blocked_open_loop_a0(monkeypatch: pytest.MonkeyPatch) -> None:

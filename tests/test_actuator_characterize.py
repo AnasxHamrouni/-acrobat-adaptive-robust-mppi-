@@ -20,7 +20,13 @@ from acrobat.cli.actuator_characterize import (
 from acrobat.cli.incremental_position import POST_COMMAND_SAMPLE_OFFSETS_S
 from acrobat.config import parse_config
 from acrobat.exceptions import SafetyError
-from acrobat.protocol import build_incremental_angle, parse_multi_turn, payload_hex
+from acrobat.protocol import (
+    build_incremental_angle,
+    build_read_state1,
+    build_stop,
+    parse_multi_turn,
+    payload_hex,
+)
 from fixtures.ms12025_v3_0x92 import (
     MS12025_V3_0X92_AFTER_CW,
     MS12025_V3_0X92_AFTER_CW_DEG,
@@ -83,6 +89,11 @@ class _Clock:
     def sleep(self, dt: float) -> None:
         self.sleeps.append(dt)
         self.t += dt
+
+
+@pytest.fixture(autouse=True)
+def _fast_startup_drain(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("acrobat.cli.actuator_characterize.STARTUP_DRAIN_S", 0.0)
 
 
 def test_sequence_generation_and_max_six() -> None:
@@ -630,6 +641,8 @@ def test_json_and_csv_schema_on_happy_path(
         "completed_steps",
         "aborted_steps",
         "abort_reason",
+        "startup_drain_count",
+        "startup_drain",
         "settled_delta_by_command",
         "command_error_deg",
         "asymmetry_plus_minus_0_25",
@@ -693,3 +706,123 @@ def test_bidirectional_summary_asymmetry(
     assert summary["steps"][1]["settling_change_deg"] == pytest.approx(0.0)
     assert _sent_cmds(bus).count(0xA8) == 2
     assert _sent_cmds(bus).count(0x81) == 2
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [
+        pytest.param(build_stop(), id="stale-0x81"),
+        pytest.param(build_read_state1(), id="stale-0x9A"),
+        pytest.param(MS12025_V3_0X92_BEFORE_CW, id="stale-0x92"),
+    ],
+)
+def test_startup_stale_frame_is_drained_then_preflight_proceeds(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stale: bytes,
+) -> None:
+    bus = FakeBus()
+
+    def send(msg: can.Message, timeout: float | None = None) -> None:
+        assert not bus.pending, "drain must finish before any transmit"
+        FakeBus.send(bus, msg, timeout)
+
+    bus.send = send  # type: ignore[method-assign]
+    bus.pending.append(_frame(stale))
+    _queue_step(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25,),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 0
+    assert _sent_cmds(bus)[0] == 0x9A
+    assert _sent_cmds(bus).count(0xA8) == 1
+    assert _sent_cmds(bus).count(0x81) == 1
+    assert set(_sent_cmds(bus)) <= _ALLOWED_CMDS
+    csv_text = next(tmp_path.rglob("raw.csv")).read_text()
+    assert "startup_drain" in csv_text
+    assert payload_hex(stale) in csv_text
+    assert "startup residue" in csv_text
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["startup_drain_count"] == 1
+    assert summary["startup_drain"][0]["payload_hex"] == payload_hex(stale)
+    assert summary["completed_steps"] == 1
+
+
+def test_unexpected_frame_after_drain_aborts_before_a8(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bus = FakeBus()
+    bus.pending.append(_frame(build_stop()))
+    bus.replies.extend(
+        [
+            _frame(_STATE1_REPLY),
+            _frame(build_stop()),
+            _frame(MS12025_V3_0X92_BEFORE_CW),
+        ]
+    )
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25, 0.25),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 1
+    assert _sent_cmds(bus)[0] == 0x9A
+    assert 0x92 in _sent_cmds(bus)
+    assert 0xA8 not in _sent_cmds(bus)
+    assert _sent_cmds(bus).count(0x81) == 1
+    csv_text = next(tmp_path.rglob("raw.csv")).read_text()
+    assert "startup_drain" in csv_text
+    assert csv_text.count(payload_hex(build_stop())) >= 1
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["startup_drain_count"] == 1
+    assert summary["completed_steps"] == 0
+    assert summary["aborted_steps"] == 2
+    assert summary["abort_reason"]
+
+
+def test_drain_window_collects_late_residue_without_transmit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bus = FakeBus()
+    clock = _Clock()
+    injected = {"done": False}
+
+    def drain_sleep(dt: float) -> None:
+        clock.sleep(dt)
+        if clock.t >= 0.04 and not injected["done"]:
+            bus.pending.append(_frame(build_stop()))
+            injected["done"] = True
+
+    _queue_step(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25,),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+        drain_window_s=0.08,
+        drain_sleep_fn=drain_sleep,
+        drain_monotonic_fn=clock.monotonic,
+    )
+    assert rc == 0
+    assert clock.t >= 0.08
+    assert _sent_cmds(bus)[0] == 0x9A
+    assert _sent_cmds(bus).count(0xA8) == 1
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["startup_drain_count"] == 1
+    assert summary["startup_drain"][0]["payload_hex"] == payload_hex(build_stop())

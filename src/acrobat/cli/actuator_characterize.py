@@ -42,6 +42,8 @@ CHARACTERIZE_MODES: dict[str, tuple[float, ...]] = {
 
 DEFAULT_MODE = "bidirectional-repeatability"
 OPERATOR_CONFIRM = "CONFIRM"
+STARTUP_DRAIN_S = 0.08
+STARTUP_DRAIN_POLL_S = 0.01
 
 CSV_FIELDS = (
     "timestamp_utc",
@@ -171,6 +173,9 @@ def run_actuator_characterize(
     confirm_fn: Callable[[], str] | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     monotonic_fn: Callable[[], float] = time.monotonic,
+    drain_window_s: float | None = None,
+    drain_sleep_fn: Callable[[float], None] | None = None,
+    drain_monotonic_fn: Callable[[], float] | None = None,
 ) -> int:
     """Run the planned 0xA8 sequence. CAN opens only when dry_run is False."""
 
@@ -182,6 +187,9 @@ def run_actuator_characterize(
     step_timeout_s = operation_timeout_s(config.safety)
     countdown_s = max(5.0, float(config.safety.motion_countdown_s))
     do_countdown = countdown_fn or warn_and_countdown
+    drain_window = STARTUP_DRAIN_S if drain_window_s is None else float(drain_window_s)
+    do_drain_sleep = drain_sleep_fn or time.sleep
+    do_drain_monotonic = drain_monotonic_fn or time.monotonic
 
     run = create_run_directory(config, "actuator_characterize")
     write_config_snapshot(run, config)
@@ -204,6 +212,7 @@ def run_actuator_characterize(
             "session_cap_s": FIRST_CHARACTERIZE_SESSION_S,
             "max_commands": FIRST_CHARACTERIZE_MAX_COMMANDS,
             "sample_offsets_s": list(POST_COMMAND_SAMPLE_OFFSETS_S),
+            "startup_drain_s": drain_window,
         },
     )
     write_json(run.metadata_path, metadata)
@@ -227,6 +236,10 @@ def run_actuator_characterize(
         + ", ".join(f"+{offset:g} s" for offset in POST_COMMAND_SAMPLE_OFFSETS_S)
         + ", then State 1, then 0x81"
     )
+    print(
+        f"  startup RX drain: {drain_window * 1000:.0f} ms non-blocking "
+        "(leftover frames are residue, not replies)"
+    )
     print("  this tool never sends 0x88, 0xA0, 0xA1, 0xA2, or 0xA4", flush=True)
     print(f"  run dir: {run.path}", flush=True)
 
@@ -234,6 +247,7 @@ def run_actuator_characterize(
     abort_reason: str | None = None
     initial_angle_deg: float | None = None
     exit_code = 0
+    startup_drain: list[dict[str, object]] = []
 
     with CsvLogger(run.csv_path, CSV_FIELDS) as csv_log:
         for index, (delta, command) in enumerate(zip(sequence, packed), start=1):
@@ -257,6 +271,7 @@ def run_actuator_characterize(
                 dry_run=True,
                 abort_reason=None,
                 initial_angle_deg=None,
+                startup_drain=startup_drain,
                 run_dir=str(run.path),
                 csv_path=str(run.csv_path),
             )
@@ -290,6 +305,7 @@ def run_actuator_characterize(
                 dry_run=False,
                 abort_reason="operator_did_not_confirm",
                 initial_angle_deg=None,
+                startup_drain=startup_drain,
                 run_dir=str(run.path),
                 csv_path=str(run.csv_path),
             )
@@ -303,6 +319,13 @@ def run_actuator_characterize(
                 motor._stop_on_exit = False
                 exit_stop = {"needed": True}
                 session_deadline = monotonic_fn() + FIRST_CHARACTERIZE_SESSION_S
+                startup_drain = _drain_startup_residue(
+                    motor,
+                    csv_log,
+                    window_s=drain_window,
+                    sleep_fn=do_drain_sleep,
+                    monotonic_fn=do_drain_monotonic,
+                )
                 try:
                     for index, (delta, command) in enumerate(zip(sequence, packed), start=1):
                         if monotonic_fn() >= session_deadline:
@@ -387,6 +410,7 @@ def run_actuator_characterize(
         dry_run=False,
         abort_reason=abort_reason,
         initial_angle_deg=initial_angle_deg,
+        startup_drain=startup_drain,
         run_dir=str(run.path),
         csv_path=str(run.csv_path),
     )
@@ -396,6 +420,51 @@ def run_actuator_characterize(
     print(f"  csv: {run.csv_path}")
     print(f"  json: {run.summary_path}")
     return exit_code
+
+
+def _drain_startup_residue(
+    motor: MotorCAN,
+    csv_log: CsvLogger,
+    *,
+    window_s: float,
+    sleep_fn: Callable[[float], None],
+    monotonic_fn: Callable[[], float],
+) -> list[dict[str, object]]:
+    """Drain leftover RX after open. Does not send and does not abort."""
+
+    frames = motor.drain_receive_queue(
+        window_s=window_s,
+        poll_s=STARTUP_DRAIN_POLL_S,
+        monotonic_fn=monotonic_fn,
+        sleep_fn=sleep_fn,
+    )
+    logged: list[dict[str, object]] = []
+    for can_id, payload in frames:
+        row = {
+            "can_id": f"0x{can_id:03X}",
+            "payload_hex": payload_hex(payload),
+            "command": payload[0] if payload else None,
+            "dlc": len(payload),
+        }
+        logged.append(row)
+        _csv_row(
+            csv_log,
+            event="startup_drain",
+            direction="rx",
+            can_id=can_id,
+            payload=payload,
+            command=payload[0] if payload else None,
+            note="startup residue; not a protocol reply",
+        )
+    print(
+        f"startup RX drain ({window_s * 1000:.0f} ms): "
+        f"{len(logged)} leftover frame(s) "
+        "(ignored, not treated as replies)",
+        flush=True,
+    )
+    for row in logged:
+        print(f"  {row['can_id']}  {row['payload_hex']}", flush=True)
+    return logged
 
 
 def _run_live_step(
@@ -708,6 +777,7 @@ def _build_summary(
     dry_run: bool,
     abort_reason: str | None,
     initial_angle_deg: float | None,
+    startup_drain: list[dict[str, object]],
     run_dir: str,
     csv_path: str,
 ) -> dict[str, object]:
@@ -758,6 +828,8 @@ def _build_summary(
         "completed_steps": len(completed),
         "aborted_steps": len(sequence) - len(completed),
         "abort_reason": abort_reason,
+        "startup_drain_count": len(startup_drain),
+        "startup_drain": startup_drain,
         "settled_delta_by_command": {
             key: _stats(values) for key, values in sorted(by_command.items())
         },

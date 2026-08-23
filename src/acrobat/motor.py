@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import time
 from types import TracebackType
-from typing import Type
+from typing import Callable, Type
 
 import can
 
@@ -156,6 +156,39 @@ class MotorCAN:
             self.command_id,
             self.response_id,
         )
+
+    def drain_receive_queue(
+        self,
+        *,
+        window_s: float,
+        poll_s: float = 0.01,
+        monotonic_fn: Callable[[], float] = time.monotonic,
+        sleep_fn: Callable[[float], None] = time.sleep,
+    ) -> list[tuple[int, bytes]]:
+        """Non-blockingly drain leftover RX frames for ``window_s`` seconds.
+
+        Does not transmit. Frames are returned as ``(can_id, payload)`` and are
+        not recorded on ``trace`` or validated as protocol replies.
+        """
+
+        if self.dry_run:
+            return []
+        if self._bus is None:
+            raise CommunicationError("CAN bus is not connected; call connect() first")
+
+        frames: list[tuple[int, bytes]] = []
+        deadline = monotonic_fn() + max(0.0, float(window_s))
+        while True:
+            message = self._bus.recv(timeout=0.0)
+            if message is not None:
+                if message.is_error_frame or message.is_remote_frame:
+                    continue
+                frames.append((int(message.arbitration_id), bytes(message.data)))
+                continue
+            now = monotonic_fn()
+            if now >= deadline:
+                return frames
+            sleep_fn(min(poll_s, deadline - now))
 
     def disconnect(self) -> None:
         if self._bus is None:
