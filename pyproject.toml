@@ -27,6 +27,7 @@ acrobat-encoder-noise = "acrobat.cli.encoder_noise:main"
 acrobat-angle-read = "acrobat.cli.angle_read:main"
 acrobat-estop = "acrobat.cli.estop:main"
 acrobat-incremental-position-test = "acrobat.cli.incremental_position:main"
+acrobat-actuator-characterize = "acrobat.cli.actuator_characterize:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

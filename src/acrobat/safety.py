@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import sys
 import time
-from typing import Final
+from typing import Final, Sequence
 
 from acrobat.config import SafetyConfig
 from acrobat.exceptions import (
@@ -26,6 +26,9 @@ from acrobat.protocol import State1
 FIRST_INCREMENTAL_ABS_DEG: Final[float] = 0.25
 FIRST_INCREMENTAL_SPEED_DPS: Final[float] = 2.0
 FIRST_OPERATION_TIMEOUT_S: Final[float] = 8.0
+FIRST_CHARACTERIZE_MAX_COMMANDS: Final[int] = 6
+FIRST_CHARACTERIZE_SESSION_S: Final[float] = 90.0
+CHARACTERIZE_ALLOWED_ABS_DEG: Final[tuple[float, ...]] = (0.10, 0.25)
 
 
 def require_armed(armed: bool, *, action: str) -> None:
@@ -34,7 +37,8 @@ def require_armed(armed: bool, *, action: str) -> None:
     if not armed:
         raise MotorNotArmedError(
             f"Refusing to {action}: session is not armed. Live motion requires "
-            "--confirm-motion on acrobat-incremental-position-test."
+            "--confirm-motion on acrobat-incremental-position-test or "
+            "--confirm-characterization on acrobat-actuator-characterize."
         )
 
 
@@ -128,6 +132,72 @@ def validate_first_incremental_move(
             f"Requested speed {speed_dps} deg/s is outside the first-version "
             f"CLI window of {FIRST_INCREMENTAL_SPEED_DPS:.1f}–"
             f"{FIRST_INCREMENTAL_SPEED_DPS:.1f} deg/s"
+        )
+
+
+def validate_characterization_step(
+    *,
+    angle_deg: float,
+    speed_dps: float,
+    safety: SafetyConfig,
+    armed: bool,
+) -> None:
+    """YAML caps plus first-version characterization window.
+
+    Allowed magnitudes are 0.10 deg and 0.25 deg only. Speed must be 2.0 deg/s.
+    """
+
+    validate_incremental_move(
+        angle_deg=angle_deg,
+        speed_dps=speed_dps,
+        safety=safety,
+        armed=armed,
+    )
+    if abs(angle_deg) > FIRST_INCREMENTAL_ABS_DEG:
+        raise SafetyError(
+            f"Requested |angle| {abs(angle_deg):.4f} deg exceeds the first-version "
+            f"CLI cap of {FIRST_INCREMENTAL_ABS_DEG} deg"
+        )
+    if not any(
+        math.isclose(abs(angle_deg), allowed, rel_tol=0.0, abs_tol=1e-9)
+        for allowed in CHARACTERIZE_ALLOWED_ABS_DEG
+    ):
+        raise SafetyError(
+            f"Requested |angle| {abs(angle_deg):.4f} deg is not a characterization "
+            f"magnitude ({', '.join(str(v) for v in CHARACTERIZE_ALLOWED_ABS_DEG)} deg)"
+        )
+    if not math.isclose(
+        speed_dps, FIRST_INCREMENTAL_SPEED_DPS, rel_tol=0.0, abs_tol=1e-9
+    ):
+        raise SafetyError(
+            f"Requested speed {speed_dps} deg/s is outside the first-version "
+            f"CLI window of {FIRST_INCREMENTAL_SPEED_DPS:.1f}–"
+            f"{FIRST_INCREMENTAL_SPEED_DPS:.1f} deg/s"
+        )
+
+
+def validate_characterization_sequence(
+    deltas: Sequence[float],
+    safety: SafetyConfig,
+    *,
+    armed: bool,
+    speed_dps: float = FIRST_INCREMENTAL_SPEED_DPS,
+) -> None:
+    """Reject a planned 0xA8 list that exceeds the six-command cap or step limits."""
+
+    if len(deltas) < 1:
+        raise SafetyError("Characterization sequence is empty")
+    if len(deltas) > FIRST_CHARACTERIZE_MAX_COMMANDS:
+        raise SafetyError(
+            f"Characterization sequence has {len(deltas)} powered 0xA8 commands; "
+            f"first-version cap is {FIRST_CHARACTERIZE_MAX_COMMANDS}"
+        )
+    for angle_deg in deltas:
+        validate_characterization_step(
+            angle_deg=angle_deg,
+            speed_dps=speed_dps,
+            safety=safety,
+            armed=armed,
         )
 
 

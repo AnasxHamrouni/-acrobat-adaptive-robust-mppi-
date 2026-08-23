@@ -27,7 +27,9 @@ motor:
 safety:
   voltage_min_v: 22.0
   voltage_max_v: 26.0
-  # Outer YAML caps. acrobat-incremental-position-test also applies ±0.25 deg at 2.0 deg/s.
+  # Outer YAML caps. Incremental CLI: ±0.25 deg at 2.0 deg/s.
+  # Characterize CLI: 0.10 or 0.25 deg at 2.0 deg/s, max 6×0xA8, 90 s session.
+  # Characterize does not apply max_repetitions.
   max_incremental_angle_deg: 1.0
   max_speed_dps: 10.0
   min_speed_dps: 2.0

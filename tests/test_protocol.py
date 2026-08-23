@@ -99,6 +99,13 @@ def test_incremental_negative_angle() -> None:
     assert struct.unpack("<i", payload[4:8])[0] == -25
 
 
+def test_incremental_tenth_degree_at_two_dps() -> None:
+    plus = build_incremental_angle(angle_deg=0.10, speed_dps=2.0)
+    minus = build_incremental_angle(angle_deg=-0.10, speed_dps=2.0)
+    assert plus == bytes([0xA8, 0x00, 0x02, 0x00, 0x0A, 0x00, 0x00, 0x00])
+    assert minus == bytes([0xA8, 0x00, 0x02, 0x00, 0xF6, 0xFF, 0xFF, 0xFF])
+
+
 def test_incremental_rejects_negative_speed() -> None:
     with pytest.raises(ProtocolError):
         build_incremental_angle(angle_deg=0.5, speed_dps=-1.0)

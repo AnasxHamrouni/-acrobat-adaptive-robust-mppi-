@@ -28,20 +28,21 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │       ├── encoder_noise.py  # stationary encoder log (no motion)
 │       ├── angle_read.py     # multi-turn angle 0x92 (no motion)
 │       ├── estop.py          # send 0x81
-│       └── incremental_position.py  # one bounded 0xA8 (motion)
+│       ├── incremental_position.py  # one bounded 0xA8 (motion)
+│       └── actuator_characterize.py # multi-step 0xA8 (motion)
 ├── tests/                    # frame packing/parsing and guards
 ├── pyproject.toml
 └── README.md
 ```
 
-This release adds the first powered-motion CLI, `acrobat-incremental-position-test`. It sends **exactly one** LK V2.35 incremental-position command (`0xA8`). Read-only tools are unchanged and still never move the motor.
+This release adds two powered-motion CLIs that send only LK V2.35 incremental-position (`0xA8`): `acrobat-incremental-position-test` (exactly one command) and `acrobat-actuator-characterize` (at most six). Read-only tools are unchanged and still never move the motor.
 
 ## Safety assumptions
 
 These are implemented in software. They do not replace a physical e-stop, a current-limited supply, or staying clear of the rotor.
 
 1. **Default is non-motion.** `health_check`, `encoder_noise`, and `angle_read` never send enable `0x88` or incremental `0xA8`. They construct `MotorCAN(..., armed=False)`.
-2. **Arming is explicit.** Enable `0x88` and incremental `0xA8` are refused unless the session is armed. There is no `--arm` on the read-only CLIs. `acrobat-incremental-position-test` requires `--confirm-motion` and does not send `0x88`.
+2. **Arming is explicit.** Enable `0x88` and incremental `0xA8` are refused unless the session is armed. There is no `--arm` on the read-only CLIs. `acrobat-incremental-position-test` requires `--confirm-motion`. `acrobat-actuator-characterize` requires `--confirm-characterization` and `--live` for CAN. Neither sends `0x88`.
 3. **Import is inert.** Creating the package or `MotorCAN` does not open a bus. Frames are sent only after `connect()` / `with MotorCAN(...)`.
 4. **Stop on the way out.** Live `MotorCAN` context managers send stop `0x81` in `finally` (normal return, exception, Ctrl+C) when `safety.send_stop_on_exit` is true. `acrobat-estop` and `scripts/estop.sh` send `0x81` immediately.
 5. **State 1 gate.** Before encoder-noise sampling, State 1 is queried. The test aborts if the error byte is nonzero or voltage is outside `safety.voltage_min_v` / `safety.voltage_max_v`. Temperature is parsed but **not** used as a trip (unvalidated on this motor).
@@ -49,7 +50,7 @@ These are implemented in software. They do not replace a physical e-stop, a curr
 7. **IDs and limits live in YAML.** Motor node ID, CAN interface, bitrate, voltage window, max increment, max/min speed, duration, repetitions, and countdown are not hardcoded as operational defaults in Python.
 8. **One motor.** Config describes a single node. The second actuator is broken; do not add it in software.
 9. **Software cannot limit PSU current.** Keep the bench supply at **24 V, 2 A** for low-energy tests. That limit is physical, not enforced here.
-10. **Countdown before motion.** `acrobat-incremental-position-test` prints a visible 5 s warning and waits before transmitting `0xA8`. `MotorCAN.enable()` still waits `safety.motion_countdown_s` (≥ 3 s); this CLI does not call enable.
+10. **Countdown before motion.** `acrobat-incremental-position-test` prints a visible 5 s warning and waits before transmitting `0xA8`. `acrobat-actuator-characterize` prints the full planned sequence, waits 5 s, then requires the operator to type `CONFIRM` before opening CAN. `MotorCAN.enable()` still waits `safety.motion_countdown_s` (≥ 3 s); these CLIs do not call enable.
 11. **Dry-run does not fake health.** `--dry-run` never opens CAN and cannot return encoder/voltage data.
 12. **Classical CAN, DLC = 8**, command ID `0x140 + node_id` (here `0x141`). The MS12025 V3 replies on the **same** standard ID (`0x141`), not `0x241`. `receive_own_messages` must stay false so a local TX echo (`9A 00 00 00 00 00 00 00`) is not treated as a reply. Software also rejects that query payload even if it appears on the RX path.
 
@@ -59,6 +60,17 @@ First-version incremental CLI window (also bounded by YAML):
 - `--speed-dps` **2.0 deg/s only**
 - 8 s maximum operation timeout
 - stop `0x81` on normal exit, Ctrl+C, exception, or timeout
+
+First-version characterize CLI window (also bounded by YAML voltage/angle/speed/duration):
+
+- `--confirm-characterization` is required; otherwise the process exits before opening CAN
+- Default is **dry-run**. `--live` is required to open CAN or transmit
+- After the printed sequence and 5 s countdown the operator must type `CONFIRM`
+- Magnitudes **0.10° and 0.25° only**, speed **exactly 2.0 deg/s**
+- One `0xA8` per step, **at most 6** powered `0xA8` commands per run
+- **8 s** maximum per step, **90 s** live session cap
+- Stop `0x81` after every step and on Ctrl+C, timeout, exception, or abort
+- Reports **internal motor-angle** only, not external output-shaft accuracy
 
 ## Hardware (this bench)
 
@@ -170,6 +182,50 @@ acrobat-incremental-position-test \
 
 First-version limits: `--delta-deg` in −0.25…+0.25°, `--speed-dps` exactly 2.0, YAML caps still apply, 8 s operation timeout. After the 0xA8 reply the tool samples verified 0x92 at +0.25 s, +0.5 s, +1.0 s, and +2.0 s, then re-checks State 1. Stop `0x81` waits for that window unless Ctrl+C, timeout, or a State 1 fault.
 
+## Actuator characterization (bounded 0xA8 sequence)
+
+`acrobat-actuator-characterize` is a multi-step powered-motion CLI for the **one** verified LK-TECH MS12025 V3. It uses **only** incremental position `0xA8`. It does not send torque, velocity, absolute-position, or enable `0x88`. Same-ID replies stay on configured `motor.response_id` (`0x141`). Angle samples use the verified 0x92 layout (`DATA[1:7]` signed little-endian, 0.01 deg/LSB).
+
+These measurements are **internal motor-angle characterization**, not external output-shaft accuracy. Bidirectional steps expose reversal error, backlash, and hysteresis in that internal angle: a commanded `+0.25` then `-0.25` is not assumed to return to the same reading.
+
+### Safety prerequisites
+
+1. Run the read-only checks first. Keep the rotor free, the supply at **24 V / 2 A**, and a way to cut power.
+2. Pass **`--confirm-characterization` exactly**. Without it the process exits before opening CAN.
+3. Default is **dry-run**. Pass **`--live`** to permit CAN traffic. `--dry-run` wins if both are given.
+4. Live mode prints the complete planned sequence, waits **5 s**, then requires the operator to type **`CONFIRM`**. Anything else exits without opening CAN.
+5. YAML voltage (22.0–26.0 V), angle, speed, and duration caps still apply. Hard first-version limits also apply: `|delta| ≤ 0.25°`, magnitudes **0.10° or 0.25° only**, speed **exactly 2.0 deg/s**, one `0xA8` per step, **max 6** powered `0xA8` commands, **8 s** per step, **90 s** live session. YAML `max_repetitions` is **not** applied (the default mode needs six steps).
+6. Before every step: State 1 `0x9A` must report 22.0–26.0 V and error `0x00`, then `0x92` is read.
+7. After each accepted `0xA8` reply: sample `0x92` at **+0.25, +0.5, +1.0, +2.0 s**, then re-read State 1. Abort on voltage/error failure, reply validation failure, timeout, Ctrl+C, exception, or any unexpected frame.
+8. Send stop `0x81` after every step and on every exit path (once; no retry loop). Same-ID, DLC=8, expected-command-byte, and host-query-echo rejection stay in force.
+9. Each run writes a full CSV plus a JSON summary. An existing run directory is never overwritten.
+
+### Modes
+
+| `--mode` | Planned sequence (deg) | Purpose |
+|----------|------------------------|---------|
+| `bidirectional-repeatability` (default) | `+0.25, -0.25, +0.25, -0.25, +0.25, -0.25` | Settled incremental delta, final-position drift, direction asymmetry, and reversal behavior |
+| `positive-repeatability` | `+0.25, +0.25, +0.25` | Same-direction step response only |
+| `negative-repeatability` | `-0.25, -0.25, -0.25` | Same-direction step response only |
+| `step-linearity` | `+0.10, -0.10, +0.25, -0.25` | Commanded vs settled delta at the two validated low-energy magnitudes |
+
+### Examples
+
+```bash
+# Dry-run (default): print and log the planned sequence, do not open CAN
+acrobat-actuator-characterize \
+  --config configs/default.yaml \
+  --confirm-characterization \
+  --mode bidirectional-repeatability
+
+# Live: countdown, type CONFIRM, then bounded 0xA8 steps
+acrobat-actuator-characterize \
+  --config configs/default.yaml \
+  --confirm-characterization \
+  --live \
+  --mode bidirectional-repeatability
+```
+
 ## Run artifacts
 
 Each live or dry-run invocation writes:
@@ -197,7 +253,7 @@ Standard classical CAN, DLC = 8.
 | Read single-turn | `0x94` | Readable via `MotorCAN` |
 | Read state 1 | `0x9A` | Voltage + error byte |
 | Read state 2 | `0x9C` | Readable; current not treated as torque |
-| Incremental angle | `0xA8` | `acrobat-incremental-position-test` only |
+| Incremental angle | `0xA8` | incremental-position-test and actuator-characterize only |
 
 Encoder `0x90`: `DATA[2:3]` corrected, `DATA[4:5]` raw, `DATA[6:7]` offset, little-endian uint16. Observed offset `0x2D26` = 11558. Relation: `corrected = (raw - offset) mod 16384`.
 
@@ -227,6 +283,7 @@ Console scripts after install:
 - `acrobat-angle-read`
 - `acrobat-estop`
 - `acrobat-incremental-position-test`
+- `acrobat-actuator-characterize`
 
 ## License
 

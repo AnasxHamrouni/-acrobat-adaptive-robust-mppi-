@@ -19,6 +19,8 @@ from acrobat.safety import (
     evaluate_state1_health,
     require_armed,
     require_healthy_state1,
+    validate_characterization_sequence,
+    validate_characterization_step,
     validate_first_incremental_move,
     validate_incremental_move,
 )
@@ -109,6 +111,40 @@ def test_first_incremental_rejects_speed_other_than_two() -> None:
     with pytest.raises(SafetyError, match="first-version"):
         validate_first_incremental_move(
             angle_deg=0.25, speed_dps=2.1, safety=_safety(), armed=True
+        )
+
+
+def test_characterization_allows_tenth_and_quarter() -> None:
+    validate_characterization_step(
+        angle_deg=0.10, speed_dps=2.0, safety=_safety(), armed=True
+    )
+    validate_characterization_step(
+        angle_deg=-0.25, speed_dps=2.0, safety=_safety(), armed=True
+    )
+
+
+def test_characterization_rejects_other_magnitudes_and_over_six() -> None:
+    with pytest.raises(SafetyError, match="magnitude"):
+        validate_characterization_step(
+            angle_deg=0.15, speed_dps=2.0, safety=_safety(), armed=True
+        )
+    with pytest.raises(SafetyError, match="first-version"):
+        validate_characterization_step(
+            angle_deg=0.10, speed_dps=2.1, safety=_safety(), armed=True
+        )
+    with pytest.raises(SafetyError, match="cap"):
+        validate_characterization_sequence(
+            (0.25,) * 7, _safety(), armed=True
+        )
+
+
+def test_characterization_yaml_cap_rejects_quarter_degree() -> None:
+    raw = copy.deepcopy(load_config(ROOT / "configs" / "example.yaml").raw)
+    raw["safety"]["max_incremental_angle_deg"] = 0.05
+    safety = parse_config(raw).safety
+    with pytest.raises(SafetyError, match="angle"):
+        validate_characterization_sequence(
+            (0.10, -0.10), safety, armed=True
         )
 
 
