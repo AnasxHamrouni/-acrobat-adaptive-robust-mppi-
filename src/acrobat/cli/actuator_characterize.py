@@ -13,7 +13,13 @@ from acrobat.cli.incremental_position import POST_COMMAND_SAMPLE_OFFSETS_S
 from acrobat.config import BenchConfig
 from acrobat.exceptions import AcrobatError, CommunicationError, DryRunError, SafetyError
 from acrobat.motor import MotorCAN
-from acrobat.protocol import MultiTurnAngle, build_incremental_angle, payload_hex
+from acrobat.protocol import (
+    DLC,
+    MultiTurnAngle,
+    build_incremental_angle,
+    build_stop,
+    payload_hex,
+)
 from acrobat.runlog import (
     CsvLogger,
     collect_metadata,
@@ -44,6 +50,7 @@ DEFAULT_MODE = "bidirectional-repeatability"
 OPERATOR_CONFIRM = "CONFIRM"
 STARTUP_DRAIN_S = 0.08
 STARTUP_DRAIN_POLL_S = 0.01
+STOP_RESIDUE_DRAIN_S = 0.08
 
 CSV_FIELDS = (
     "timestamp_utc",
@@ -213,6 +220,7 @@ def run_actuator_characterize(
             "max_commands": FIRST_CHARACTERIZE_MAX_COMMANDS,
             "sample_offsets_s": list(POST_COMMAND_SAMPLE_OFFSETS_S),
             "startup_drain_s": drain_window,
+            "stop_residue_drain_s": STOP_RESIDUE_DRAIN_S,
         },
     )
     write_json(run.metadata_path, metadata)
@@ -240,6 +248,11 @@ def run_actuator_characterize(
         f"  startup RX drain: {drain_window * 1000:.0f} ms non-blocking "
         "(leftover frames are residue, not replies)"
     )
+    print(
+        f"  after each completed step except the last: "
+        f"{STOP_RESIDUE_DRAIN_S * 1000:.0f} ms drain; "
+        "only exact 0x81 cleanup residue is ignored"
+    )
     print("  this tool never sends 0x88, 0xA0, 0xA1, 0xA2, or 0xA4", flush=True)
     print(f"  run dir: {run.path}", flush=True)
 
@@ -248,6 +261,7 @@ def run_actuator_characterize(
     initial_angle_deg: float | None = None
     exit_code = 0
     startup_drain: list[dict[str, object]] = []
+    stop_residue_drain: list[dict[str, object]] = []
 
     with CsvLogger(run.csv_path, CSV_FIELDS) as csv_log:
         for index, (delta, command) in enumerate(zip(sequence, packed), start=1):
@@ -272,6 +286,7 @@ def run_actuator_characterize(
                 abort_reason=None,
                 initial_angle_deg=None,
                 startup_drain=startup_drain,
+                stop_residue_drain=stop_residue_drain,
                 run_dir=str(run.path),
                 csv_path=str(run.csv_path),
             )
@@ -306,6 +321,7 @@ def run_actuator_characterize(
                 abort_reason="operator_did_not_confirm",
                 initial_angle_deg=None,
                 startup_drain=startup_drain,
+                stop_residue_drain=stop_residue_drain,
                 run_dir=str(run.path),
                 csv_path=str(run.csv_path),
             )
@@ -351,6 +367,17 @@ def run_actuator_characterize(
                         if initial_angle_deg is None:
                             initial_angle_deg = record.start_angle_deg
                         _print_step(record)
+                        if index < len(sequence):
+                            _drain_stop_residue(
+                                motor,
+                                csv_log,
+                                response_id=config.motor.response_id,
+                                step=index,
+                                window_s=STOP_RESIDUE_DRAIN_S,
+                                sleep_fn=do_drain_sleep,
+                                monotonic_fn=do_drain_monotonic,
+                                collected=stop_residue_drain,
+                            )
                 except KeyboardInterrupt:
                     abort_reason = "interrupted"
                     exit_code = 130
@@ -411,6 +438,7 @@ def run_actuator_characterize(
         abort_reason=abort_reason,
         initial_angle_deg=initial_angle_deg,
         startup_drain=startup_drain,
+        stop_residue_drain=stop_residue_drain,
         run_dir=str(run.path),
         csv_path=str(run.csv_path),
     )
@@ -465,6 +493,94 @@ def _drain_startup_residue(
     for row in logged:
         print(f"  {row['can_id']}  {row['payload_hex']}", flush=True)
     return logged
+
+
+def is_expected_stop_residue(
+    *,
+    can_id: int,
+    payload: bytes,
+    response_id: int,
+) -> bool:
+    """True only for the exact local cleanup stop frame on the response ID."""
+
+    return (
+        can_id == response_id
+        and len(payload) == DLC
+        and payload == build_stop()
+    )
+
+
+def _drain_stop_residue(
+    motor: MotorCAN,
+    csv_log: CsvLogger,
+    *,
+    response_id: int,
+    step: int,
+    window_s: float,
+    sleep_fn: Callable[[float], None],
+    monotonic_fn: Callable[[], float],
+    collected: list[dict[str, object]],
+) -> None:
+    """Drain leftover RX after a completed-step 0x81. Does not send.
+
+    Exact stop-frame residue is expected. Any other leftover aborts.
+    """
+
+    frames = motor.drain_receive_queue(
+        window_s=window_s,
+        poll_s=STARTUP_DRAIN_POLL_S,
+        monotonic_fn=monotonic_fn,
+        sleep_fn=sleep_fn,
+    )
+    logged: list[dict[str, object]] = []
+    unexpected: list[dict[str, object]] = []
+    for can_id, payload in frames:
+        expected = is_expected_stop_residue(
+            can_id=can_id, payload=payload, response_id=response_id
+        )
+        row = {
+            "step": step,
+            "can_id": f"0x{can_id:03X}",
+            "payload_hex": payload_hex(payload),
+            "command": payload[0] if payload else None,
+            "dlc": len(payload),
+            "expected": expected,
+        }
+        logged.append(row)
+        _csv_row(
+            csv_log,
+            event="stop_residue",
+            step=step,
+            direction="rx",
+            can_id=can_id,
+            payload=payload,
+            command=payload[0] if payload else None,
+            note=(
+                "expected 0x81 cleanup residue"
+                if expected
+                else "unexpected leftover after stop"
+            ),
+        )
+        if not expected:
+            unexpected.append(row)
+    collected.extend(logged)
+    expected_n = len(logged) - len(unexpected)
+    print(
+        f"inter-step RX drain after step {step} ({window_s * 1000:.0f} ms): "
+        f"{expected_n} expected 0x81 residue frame(s), "
+        f"{len(unexpected)} unexpected",
+        flush=True,
+    )
+    for row in logged:
+        label = "expected" if row["expected"] else "UNEXPECTED"
+        print(f"  {label}  {row['can_id']}  {row['payload_hex']}", flush=True)
+    if unexpected:
+        detail = "; ".join(
+            f"{item['can_id']} {item['payload_hex']}" for item in unexpected
+        )
+        raise CommunicationError(
+            f"Unexpected leftover CAN frame after step {step} stop: {detail}"
+        )
 
 
 def _run_live_step(
@@ -778,6 +894,7 @@ def _build_summary(
     abort_reason: str | None,
     initial_angle_deg: float | None,
     startup_drain: list[dict[str, object]],
+    stop_residue_drain: list[dict[str, object]],
     run_dir: str,
     csv_path: str,
 ) -> dict[str, object]:
@@ -830,6 +947,11 @@ def _build_summary(
         "abort_reason": abort_reason,
         "startup_drain_count": len(startup_drain),
         "startup_drain": startup_drain,
+        "stop_residue_drain_count": len(stop_residue_drain),
+        "stop_residue_expected_count": sum(
+            1 for item in stop_residue_drain if item.get("expected")
+        ),
+        "stop_residue_drain": stop_residue_drain,
         "settled_delta_by_command": {
             key: _stats(values) for key, values in sorted(by_command.items())
         },

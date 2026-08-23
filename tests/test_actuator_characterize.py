@@ -13,6 +13,7 @@ from acrobat.cli.actuator_characterize import (
     CHARACTERIZE_MODES,
     DEFAULT_MODE,
     OPERATOR_CONFIRM,
+    is_expected_stop_residue,
     main,
     planned_characterization_sequence,
     run_actuator_characterize,
@@ -94,6 +95,7 @@ class _Clock:
 @pytest.fixture(autouse=True)
 def _fast_startup_drain(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("acrobat.cli.actuator_characterize.STARTUP_DRAIN_S", 0.0)
+    monkeypatch.setattr("acrobat.cli.actuator_characterize.STOP_RESIDUE_DRAIN_S", 0.0)
 
 
 def test_sequence_generation_and_max_six() -> None:
@@ -643,6 +645,9 @@ def test_json_and_csv_schema_on_happy_path(
         "abort_reason",
         "startup_drain_count",
         "startup_drain",
+        "stop_residue_drain_count",
+        "stop_residue_expected_count",
+        "stop_residue_drain",
         "settled_delta_by_command",
         "command_error_deg",
         "asymmetry_plus_minus_0_25",
@@ -826,3 +831,128 @@ def test_drain_window_collects_late_residue_without_transmit(
     summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
     assert summary["startup_drain_count"] == 1
     assert summary["startup_drain"][0]["payload_hex"] == payload_hex(build_stop())
+
+
+class _PostStopResidueBus(FakeBus):
+    """Inject one leftover frame on the first non-blocking recv after post-stop 0x92."""
+
+    def __init__(self, residue: can.Message) -> None:
+        super().__init__()
+        self.residue = residue
+        self._after_stop = False
+        self._inject_next_nonblocking = False
+
+    def send(self, msg: can.Message, timeout: float | None = None) -> None:
+        super().send(msg, timeout)
+        data = bytes(msg.data)
+        if data == build_stop():
+            self._after_stop = True
+        elif self._after_stop and data[0] == 0x92:
+            self._after_stop = False
+            self._inject_next_nonblocking = True
+
+    def recv(self, timeout: float | None = None) -> can.Message | None:
+        if (
+            timeout is not None
+            and timeout <= 0
+            and self._inject_next_nonblocking
+            and self.residue is not None
+        ):
+            self.pending.append(self.residue)
+            self.residue = None
+            self._inject_next_nonblocking = False
+        return super().recv(timeout)
+
+
+def test_expected_stop_residue_matcher() -> None:
+    stop = build_stop()
+    assert is_expected_stop_residue(can_id=0x141, payload=stop, response_id=0x141)
+    assert not is_expected_stop_residue(can_id=0x241, payload=stop, response_id=0x141)
+    assert not is_expected_stop_residue(
+        can_id=0x141, payload=stop[:7], response_id=0x141
+    )
+    assert not is_expected_stop_residue(
+        can_id=0x141,
+        payload=bytes([0x81, 0x01, 0, 0, 0, 0, 0, 0]),
+        response_id=0x141,
+    )
+
+
+def test_exact_0x81_residue_after_step1_allows_step2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bus = _PostStopResidueBus(_frame(build_stop()))
+    _queue_step(bus)
+    _queue_step(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25, 0.25),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 0
+    assert _sent_cmds(bus).count(0xA8) == 2
+    assert _sent_cmds(bus).count(0x81) == 2
+    assert set(_sent_cmds(bus)) <= _ALLOWED_CMDS
+    csv_text = next(tmp_path.rglob("raw.csv")).read_text()
+    assert "stop_residue" in csv_text
+    assert "expected 0x81 cleanup residue" in csv_text
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["completed_steps"] == 2
+    assert summary["stop_residue_expected_count"] == 1
+    assert summary["steps"][0]["completed"] is True
+    assert summary["steps"][1]["completed"] is True
+    assert summary["steps"][0]["stop_sent"] is True
+    assert "settled_delta_deg" in summary["steps"][0]
+    assert "command_error_deg" in summary["steps"][0]
+
+
+@pytest.mark.parametrize(
+    "residue",
+    [
+        pytest.param(_frame(build_stop(), arbitration_id=0x241), id="wrong-id"),
+        pytest.param(_frame(build_stop()[:7]), id="wrong-dlc"),
+        pytest.param(_frame(bytes([0x81, 0x01, 0, 0, 0, 0, 0, 0])), id="nonzero-0x81"),
+        pytest.param(_frame(build_read_state1()), id="0x9A"),
+        pytest.param(_frame(MS12025_V3_0X92_BEFORE_CW), id="0x92"),
+        pytest.param(_frame(_A8_STATUS), id="0xA8"),
+    ],
+)
+def test_unexpected_residue_after_stop_aborts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    residue: can.Message,
+) -> None:
+    bus = _PostStopResidueBus(residue)
+    _queue_step(bus)
+    _queue_step(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_actuator_characterize(
+        _tmp_config(tmp_path),
+        mode="positive-repeatability",
+        sequence=(0.25, 0.25),
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 1
+    assert _sent_cmds(bus).count(0xA8) == 1
+    assert _sent_cmds(bus).count(0x81) == 1
+    csv_text = next(tmp_path.rglob("raw.csv")).read_text()
+    assert "stop_residue" in csv_text
+    assert "unexpected leftover after stop" in csv_text
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["completed_steps"] == 1
+    assert summary["aborted_steps"] == 1
+    assert summary["abort_reason"]
+    assert summary["steps"][0]["completed"] is True
+    assert summary["steps"][0]["settled_delta_deg"] is not None
+    assert summary["steps"][0]["command_error_deg"] is not None
+    assert summary["steps"][0]["post_stop_angle_deg"] is not None
+    assert summary["stop_residue_expected_count"] == 0
+    assert summary["stop_residue_drain_count"] == 1

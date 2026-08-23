@@ -197,7 +197,7 @@ These measurements are **internal motor-angle characterization**, not external o
 5. YAML voltage (22.0–26.0 V), angle, speed, and duration caps still apply. Hard first-version limits also apply: `|delta| ≤ 0.25°`, magnitudes **0.10° or 0.25° only**, speed **exactly 2.0 deg/s**, one `0xA8` per step, **max 6** powered `0xA8` commands, **8 s** per step, **90 s** live session. YAML `max_repetitions` is **not** applied (the default mode needs six steps).
 6. After CAN open, leftover RX is drained for 80 ms (no transmit). Those frames are logged as startup residue and do not abort. Then, before every step: State 1 `0x9A` must report 22.0–26.0 V and error `0x00`, then `0x92` is read.
 7. After each accepted `0xA8` reply: sample `0x92` at **+0.25, +0.5, +1.0, +2.0 s**, then re-read State 1. Abort on voltage/error failure, reply validation failure, timeout, Ctrl+C, exception, or any unexpected frame received while awaiting a reply.
-8. Send stop `0x81` after every step and on every exit path (once; no retry loop). Same-ID, DLC=8, expected-command-byte, and host-query-echo rejection stay in force.
+8. Send stop `0x81` after every step and on every exit path (once; no retry loop). After a completed step’s post-stop `0x92`, leftover RX is drained for 80 ms before the next step. Only the exact cleanup frame (`0x141`, DLC 8, `81 00 00 00 00 00 00 00`) is ignored; any other leftover aborts. The last step does not need this drain. Same-ID, DLC=8, expected-command-byte, and host-query-echo rejection stay in force during active `0x9A` / `0x92` / `0xA8` transactions.
 9. Each run writes a full CSV plus a JSON summary. An existing run directory is never overwritten.
 
 ### Modes
