@@ -160,7 +160,7 @@ acrobat-incremental-position-test \
   --confirm-motion \
   --dry-run
 
-# Live: State 1 preflight, 5 s countdown, one 0xA8, then 0x92, then stop 0x81
+# Live: State 1 preflight, 5 s countdown, one 0xA8, 0x92 at +0.25/+0.5/+1/+2 s, then 0x81
 acrobat-incremental-position-test \
   --config configs/default.yaml \
   --delta-deg 0.25 \
@@ -168,7 +168,7 @@ acrobat-incremental-position-test \
   --confirm-motion
 ```
 
-First-version limits: `--delta-deg` in −0.25…+0.25°, `--speed-dps` exactly 2.0, YAML caps still apply, 8 s operation timeout. Ctrl+C during the countdown still sends `0x81`.
+First-version limits: `--delta-deg` in −0.25…+0.25°, `--speed-dps` exactly 2.0, YAML caps still apply, 8 s operation timeout. After the 0xA8 reply the tool samples verified 0x92 at +0.25 s, +0.5 s, +1.0 s, and +2.0 s, then re-checks State 1. Stop `0x81` waits for that window unless Ctrl+C, timeout, or a State 1 fault.
 
 ## Run artifacts
 

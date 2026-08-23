@@ -10,7 +10,12 @@ from acrobat.cli import build_parser, configure_logging, load_cli_config
 from acrobat.config import BenchConfig
 from acrobat.exceptions import AcrobatError, CommunicationError, DryRunError, SafetyError
 from acrobat.motor import MotorCAN
-from acrobat.protocol import ANGLE_LSB_DEG, build_incremental_angle, payload_hex
+from acrobat.protocol import (
+    ANGLE_LSB_DEG,
+    MultiTurnAngle,
+    build_incremental_angle,
+    payload_hex,
+)
 from acrobat.runlog import (
     CsvLogger,
     collect_metadata,
@@ -44,8 +49,12 @@ CSV_FIELDS = (
     "error_byte",
     "angle_deg",
     "angle_lsb",
+    "sample_offset_s",
     "note",
 )
+
+# Measurement-only offsets after the accepted 0xA8 reply. Not motion limits.
+POST_COMMAND_SAMPLE_OFFSETS_S: tuple[float, ...] = (0.25, 0.50, 1.0, 2.0)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -143,6 +152,7 @@ def run_incremental_position_test(
             "operation_timeout_s": timeout_s,
             "first_version_abs_deg": FIRST_INCREMENTAL_ABS_DEG,
             "first_version_speed_dps": FIRST_INCREMENTAL_SPEED_DPS,
+            "post_command_sample_offsets_s": list(POST_COMMAND_SAMPLE_OFFSETS_S),
         },
     )
     write_json(run.metadata_path, metadata)
@@ -161,6 +171,11 @@ def run_incremental_position_test(
     )
     print(f"  dry-run: {dry_run}")
     print(f"  operation timeout: {timeout_s:.1f} s (cap {FIRST_OPERATION_TIMEOUT_S:.0f} s)")
+    print(
+        "  post-command 0x92 samples at "
+        + ", ".join(f"+{offset:g} s" for offset in POST_COMMAND_SAMPLE_OFFSETS_S)
+        + " (0x81 waits for this window)"
+    )
     print(f"  run dir: {run.path}", flush=True)
     print("  this tool never sends 0x88, 0xA0, 0xA1, 0xA2, or 0xA4", flush=True)
 
@@ -197,8 +212,9 @@ def run_incremental_position_test(
             return 0
 
         angle_before = None
-        angle_after = None
+        angle_samples: list[tuple[float, MultiTurnAngle]] = []
         state1 = None
+        state1_after = None
         motion_reply = None
         motor: MotorCAN | None = None
         try:
@@ -257,45 +273,65 @@ def run_incremental_position_test(
                 motion_reply = motor.incremental_move(
                     angle_deg=delta_deg, speed_dps=speed_dps
                 )
-                _flush_trace(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
-                remaining = deadline - monotonic_fn()
-                if remaining <= 0:
-                    raise CommunicationError(
-                        f"Operation exceeded the {timeout_s:.1f}s timeout after 0xA8"
-                    )
-                wait_s = min(
-                    abs(delta_deg) / speed_dps + 0.25 if speed_dps else 0.25,
-                    remaining,
-                )
-                if wait_s > 0:
-                    sleep_fn(wait_s)
-                remaining = deadline - monotonic_fn()
-                if remaining <= 0:
-                    raise CommunicationError(
-                        f"Operation exceeded the {timeout_s:.1f}s timeout before after-angle"
-                    )
-
-                angle_after = motor.read_multi_turn()
+                t0 = monotonic_fn()
                 _flush_trace(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
                 _csv_row(
                     csv_log,
-                    event="angle_after",
+                    event="a8_reply",
                     direction="rx",
-                    payload=angle_after.payload,
-                    command=angle_after.command,
+                    payload=motion_reply,
+                    command=motion_reply[0],
                     can_id=config.motor.response_id,
-                    angle_deg=angle_after.angle_deg,
-                    angle_lsb=angle_after.angle_lsb,
                     delta_deg=delta_deg,
                     speed_dps=speed_dps,
-                    note=f"layout={angle_after.layout}",
+                    monotonic_s=t0,
+                    note="accepted",
                 )
+                print(f"  0xA8 reply: {payload_hex(motion_reply)}")
+                if t0 >= deadline:
+                    raise CommunicationError(
+                        f"Operation exceeded the {timeout_s:.1f}s timeout after 0xA8"
+                    )
+
+                angle_samples.extend(
+                    _collect_post_command_angles(
+                        motor,
+                        csv_log,
+                        config=config,
+                        delta_deg=delta_deg,
+                        speed_dps=speed_dps,
+                        t0=t0,
+                        deadline=deadline,
+                        timeout_s=timeout_s,
+                        sleep_fn=sleep_fn,
+                        monotonic_fn=monotonic_fn,
+                    )
+                )
+                if monotonic_fn() >= deadline:
+                    raise CommunicationError(
+                        f"Operation exceeded the {timeout_s:.1f}s timeout after sampling"
+                    )
+
+                state1_after = motor.read_state1()
+                _flush_trace(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+                _csv_row(
+                    csv_log,
+                    event="postflight_state1",
+                    direction="rx",
+                    payload=state1_after.payload,
+                    command=state1_after.command,
+                    can_id=config.motor.response_id,
+                    voltage_v=state1_after.voltage_v,
+                    error_byte=state1_after.error_byte,
+                    delta_deg=delta_deg,
+                    speed_dps=speed_dps,
+                    monotonic_s=monotonic_fn(),
+                )
+                require_healthy_state1(state1_after, config.safety)
                 print(
-                    f"  angle after: {angle_after.angle_deg:.4f} deg  "
-                    f"({angle_after.angle_lsb} * {ANGLE_LSB_DEG} deg)"
+                    f"  postflight voltage: {state1_after.voltage_v:.2f} V  "
+                    f"error: 0x{state1_after.error_byte:02X}"
                 )
-                if motion_reply is not None:
-                    print(f"  0xA8 reply: {payload_hex(motion_reply)}")
         except KeyboardInterrupt:
             summary["failures"] = ["interrupted"]
             write_json(run.summary_path, summary)
@@ -309,7 +345,7 @@ def run_incremental_position_test(
         except SafetyError as exc:
             summary["failures"] = [str(exc)]
             write_json(run.summary_path, summary)
-            print(f"Preflight rejected: {exc}", file=sys.stderr)
+            print(f"State 1 rejected: {exc}", file=sys.stderr)
             return 1
         except AcrobatError as exc:
             summary["failures"] = [str(exc)]
@@ -323,9 +359,21 @@ def run_incremental_position_test(
                 )
 
     observed = None
-    if angle_before is not None and angle_after is not None:
-        observed = angle_after.angle_deg - angle_before.angle_deg
-        print(f"  observed delta: {observed:.4f} deg (requested {delta_deg} deg)")
+    settled = None
+    if angle_before is not None and angle_samples:
+        print("  angle time series after 0xA8:")
+        for offset, reading in angle_samples:
+            delta = reading.angle_deg - angle_before.angle_deg
+            print(
+                f"    t+{offset:.3f} s: {reading.angle_deg:.4f} deg  "
+                f"(delta {delta:+.4f} deg, {reading.angle_lsb} LSB)"
+            )
+        settled = angle_samples[-1][1]
+        observed = settled.angle_deg - angle_before.angle_deg
+        print(
+            f"  settled delta: {observed:+.4f} deg from t+{angle_samples[-1][0]:.3f} s "
+            f"(requested {delta_deg:+.4f} deg)"
+        )
 
     summary = {
         "test_name": "incremental_position",
@@ -339,17 +387,86 @@ def run_incremental_position_test(
         "layout": "DATA[1]=0x00, speed uint16 LE, angle int32 LE 0.01 deg/LSB",
         "preflight_voltage_v": None if state1 is None else state1.voltage_v,
         "preflight_error_byte": None if state1 is None else state1.error_byte,
+        "postflight_voltage_v": None if state1_after is None else state1_after.voltage_v,
+        "postflight_error_byte": None if state1_after is None else state1_after.error_byte,
         "angle_before_deg": None if angle_before is None else angle_before.angle_deg,
-        "angle_after_deg": None if angle_after is None else angle_after.angle_deg,
+        "angle_samples": [
+            {
+                "offset_s": offset,
+                "angle_deg": reading.angle_deg,
+                "angle_lsb": reading.angle_lsb,
+            }
+            for offset, reading in angle_samples
+        ],
+        "settled_offset_s": None if not angle_samples else angle_samples[-1][0],
+        "settled_angle_deg": None if settled is None else settled.angle_deg,
         "observed_delta_deg": observed,
         "motion_reply_hex": None if motion_reply is None else payload_hex(motion_reply),
         "csv": str(run.csv_path),
     }
     write_json(run.summary_path, summary)
     print("INCREMENTAL POSITION COMMAND SENT")
-    print("  stop 0x81 is sent on exit")
+    print("  stop 0x81 is sent after the sample window")
     print(f"  csv: {run.csv_path}")
     return 0
+
+
+def _collect_post_command_angles(
+    motor: MotorCAN,
+    csv_log: CsvLogger,
+    *,
+    config: BenchConfig,
+    delta_deg: float,
+    speed_dps: float,
+    t0: float,
+    deadline: float,
+    timeout_s: float,
+    sleep_fn: Callable[[float], None],
+    monotonic_fn: Callable[[], float],
+) -> list[tuple[float, MultiTurnAngle]]:
+    """Read 0x92 at fixed offsets after 0xA8. Does not send 0x81."""
+
+    samples: list[tuple[float, MultiTurnAngle]] = []
+    for offset in POST_COMMAND_SAMPLE_OFFSETS_S:
+        sample_at = t0 + offset
+        if sample_at > deadline:
+            break
+        now = monotonic_fn()
+        if now >= deadline:
+            raise CommunicationError(
+                f"Operation exceeded the {timeout_s:.1f}s timeout during angle sampling"
+            )
+        wait_s = sample_at - now
+        if wait_s > 0:
+            sleep_fn(min(wait_s, deadline - now))
+        now = monotonic_fn()
+        if now >= deadline:
+            raise CommunicationError(
+                f"Operation exceeded the {timeout_s:.1f}s timeout during angle sampling"
+            )
+        reading = motor.read_multi_turn()
+        _flush_trace(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+        _csv_row(
+            csv_log,
+            event="angle_sample",
+            direction="rx",
+            payload=reading.payload,
+            command=reading.command,
+            can_id=config.motor.response_id,
+            angle_deg=reading.angle_deg,
+            angle_lsb=reading.angle_lsb,
+            delta_deg=delta_deg,
+            speed_dps=speed_dps,
+            sample_offset_s=offset,
+            monotonic_s=now,
+            note=f"t+{offset:.3f}s layout={reading.layout}",
+        )
+        samples.append((offset, reading))
+    if not samples:
+        raise CommunicationError(
+            f"No post-command 0x92 samples fit inside the {timeout_s:.1f}s timeout"
+        )
+    return samples
 
 
 def _flush_trace(
@@ -390,12 +507,14 @@ def _csv_row(
     error_byte: int | None = None,
     angle_deg: float | None = None,
     angle_lsb: int | None = None,
+    sample_offset_s: float | None = None,
+    monotonic_s: float | None = None,
     note: str = "",
 ) -> None:
     csv_log.write(
         {
             "timestamp_utc": utc_now_iso(),
-            "monotonic_s": f"{time.monotonic():.6f}",
+            "monotonic_s": f"{(time.monotonic() if monotonic_s is None else monotonic_s):.6f}",
             "event": event,
             "direction": direction,
             "can_id": "" if can_id is None else f"0x{can_id:03X}",
@@ -408,6 +527,7 @@ def _csv_row(
             "error_byte": "" if error_byte is None else f"0x{error_byte:02X}",
             "angle_deg": "" if angle_deg is None else f"{angle_deg:.4f}",
             "angle_lsb": "" if angle_lsb is None else angle_lsb,
+            "sample_offset_s": "" if sample_offset_s is None else f"{sample_offset_s:.3f}",
             "note": note,
         }
     )
