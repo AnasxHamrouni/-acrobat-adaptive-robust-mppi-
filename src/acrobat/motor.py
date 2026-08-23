@@ -6,8 +6,9 @@ open a bus either. Frames are sent only after ``connect()`` / ``with MotorCAN``.
 Safety rules enforced here:
 
 * Default ``armed=False``. Enable ``0x88`` is refused unless armed.
-* Incremental ``0xA8`` and other motion/config commands are refused even when
-  armed. This release has no motion CLI.
+* Incremental ``0xA8`` is refused unless the session is armed. Read-only CLIs
+  leave ``armed=False``. The incremental-position CLI arms only after
+  ``--confirm-motion``.
 * Stop ``0x81`` is always allowed and is sent on context-manager exit when
   ``safety.send_stop_on_exit`` is true (live sessions only).
 * Dry-run never opens a bus and never transmits.
@@ -27,7 +28,6 @@ from acrobat.exceptions import (
     BlockedCommandError,
     CommunicationError,
     DryRunError,
-    MotionNotImplementedError,
     MotorNotArmedError,
 )
 from acrobat.protocol import (
@@ -47,6 +47,7 @@ from acrobat.protocol import (
     State1,
     State2,
     build_enable,
+    build_incremental_angle,
     build_read_encoder,
     build_read_multi_turn,
     build_read_single_turn,
@@ -61,7 +62,7 @@ from acrobat.protocol import (
     payload_hex,
     is_matching_reply,
 )
-from acrobat.safety import require_armed, warn_and_countdown
+from acrobat.safety import require_armed, validate_incremental_move, warn_and_countdown
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +104,7 @@ class MotorCAN:
         self._bus: can.BusABC | None = None
         self._enabled = False
         self._stop_on_exit = config.safety.send_stop_on_exit
+        self.trace: list[dict[str, object]] = []
 
     @property
     def command_id(self) -> int:
@@ -235,11 +237,23 @@ class MotorCAN:
     def send_payload(self, payload: bytes, *, expect_reply: bool = False) -> bytes | None:
         """Low-level transmit with the allow-list applied.
 
-        Incremental ``0xA8`` is rejected: motion is not implemented in this
-        release even if the session is armed.
+        Incremental ``0xA8`` is allowed only when the session is armed.
         """
 
         return self._send(bytes(payload), expect_reply=expect_reply)
+
+    def incremental_move(self, *, angle_deg: float, speed_dps: float) -> bytes:
+        """Send one incremental position command ``0xA8``. Requires armed."""
+
+        require_armed(self.armed, action="send incremental 0xA8")
+        validate_incremental_move(
+            angle_deg=angle_deg,
+            speed_dps=speed_dps,
+            safety=self.config.safety,
+            armed=self.armed,
+        )
+        payload = build_incremental_angle(angle_deg=angle_deg, speed_dps=speed_dps)
+        return self._transact(payload)
 
     def _transact(self, payload: bytes) -> bytes:
         reply = self._send(payload, expect_reply=True)
@@ -278,6 +292,13 @@ class MotorCAN:
             self._bus.send(message, timeout=self.config.can.timeout_s)
         except can.CanError as exc:
             raise CommunicationError(f"CAN send failed: {exc}") from exc
+        self._record(
+            event="tx",
+            direction="tx",
+            can_id=self.command_id,
+            payload=payload,
+            accepted=True,
+        )
 
         if not expect_reply:
             return None
@@ -289,11 +310,11 @@ class MotorCAN:
                 f"Command 0x{command:02X} is blocked (PID/ROM/open-loop/motion)"
             )
         if command == CMD_INCREMENTAL_ANGLE:
-            raise MotionNotImplementedError(
-                "Incremental command 0xA8 is packed in acrobat.protocol but "
-                "MotorCAN will not transmit it until a dedicated armed motion "
-                "CLI exists"
-            )
+            if not self.armed:
+                raise MotorNotArmedError(
+                    "Refusing to send incremental 0xA8: MotorCAN is not armed"
+                )
+            return
         if command == CMD_ENABLE and not self.armed:
             raise MotorNotArmedError(
                 "Refusing to send enable 0x88: MotorCAN is not armed"
@@ -327,13 +348,21 @@ class MotorCAN:
             if message.is_error_frame or message.is_remote_frame:
                 continue
             data = bytes(message.data)
-            if not is_matching_reply(
+            accepted = is_matching_reply(
                 arbitration_id=message.arbitration_id,
                 data=data,
                 expected_id=self.response_id,
                 expected_command=command,
                 request=request,
-            ):
+            )
+            self._record(
+                event="rx",
+                direction="rx",
+                can_id=message.arbitration_id,
+                payload=data,
+                accepted=accepted,
+            )
+            if not accepted:
                 logger.debug(
                     "Ignoring CAN frame id=0x%03X data=%s (not a %s reply)",
                     message.arbitration_id,
@@ -342,3 +371,25 @@ class MotorCAN:
                 )
                 continue
             return data
+
+    def _record(
+        self,
+        *,
+        event: str,
+        direction: str,
+        can_id: int,
+        payload: bytes,
+        accepted: bool | None,
+    ) -> None:
+        self.trace.append(
+            {
+                "event": event,
+                "direction": direction,
+                "can_id": can_id,
+                "dlc": len(payload),
+                "payload_hex": payload_hex(payload),
+                "command": payload[0] if payload else None,
+                "accepted": accepted,
+                "monotonic_s": time.monotonic(),
+            }
+        )

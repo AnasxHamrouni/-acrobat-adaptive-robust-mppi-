@@ -13,9 +13,14 @@ Validated on one MS12025 V3 (node ID 1, command ID 0x141):
 * Encoder reply ``0x90`` uses little-endian uint16 fields; the motor behaves
   like a 14-bit encoder (range 0–16383) with
   ``corrected = (raw - offset) mod 16384``.
-* Incremental position with speed limit ``0xA8`` uses uint16 speed in deg/s
-  and int32 angle in 0.01 deg/LSB. Example: ``A8 00 0A 00 64 00 00 00`` is
-  +1.00 deg at 10 deg/s.
+* Incremental position with speed limit ``0xA8`` follows pyLKMotor
+  ``incremental_position_control`` / LK V2.35 MS-series: ``DATA[1] = 0x00``,
+  ``DATA[2:4]`` is max speed as uint16 little-endian (1 deg/s per LSB),
+  ``DATA[4:8]`` is the signed increment as int32 little-endian
+  (0.01 deg/LSB). This is **not** the RMD-X V3/V4 ``0xA8`` layout.
+  Example: ``A8 00 0A 00 64 00 00 00`` is +1.00 deg at 10 deg/s.
+  First-version bench command: ``A8 00 02 00 19 00 00 00`` is +0.25 deg at
+  2 deg/s.
 * Multi-turn angle read ``0x92`` on this MS12025 V3 follows the LK V2.35 /
   MS-series CAN layout used by pyLKMotor ``read_multi_turn_angle`` (official
   ``can_protocol.pdf`` / LK Motor Tool V2.35), **not** RMD-X V3/V4:
@@ -211,8 +216,10 @@ def build_incremental_angle(*, angle_deg: float, speed_dps: float) -> bytes:
     Notes
     -----
     This function only packs bytes. It does not apply bench safety limits and
-    does not transmit. Example of a validated move: ``+1.00°`` at ``10 deg/s``
-    packs to ``A8 00 0A 00 64 00 00 00``.
+    does not transmit. Layout is LK V2.35 / pyLKMotor
+    ``incremental_position_control`` (``DATA[1]`` null, speed uint16 LE in
+    ``DATA[2:4]``, increment int32 LE in ``DATA[4:8]``). Example:
+    ``+1.00°`` at ``10 deg/s`` packs to ``A8 00 0A 00 64 00 00 00``.
     """
 
     if speed_dps < 0:

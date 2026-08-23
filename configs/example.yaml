@@ -27,6 +27,7 @@ motor:
 safety:
   voltage_min_v: 22.0
   voltage_max_v: 26.0
+  # Outer YAML caps. acrobat-incremental-position-test also applies ±0.25 deg at 2.0 deg/s.
   max_incremental_angle_deg: 1.0
   max_speed_dps: 10.0
   min_speed_dps: 2.0

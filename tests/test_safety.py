@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 import pytest
 
-from acrobat.config import load_config
+from acrobat.config import load_config, parse_config
 from acrobat.exceptions import (
     MotorFaultError,
     MotorNotArmedError,
@@ -18,6 +19,7 @@ from acrobat.safety import (
     evaluate_state1_health,
     require_armed,
     require_healthy_state1,
+    validate_first_incremental_move,
     validate_incremental_move,
 )
 
@@ -85,3 +87,36 @@ def test_require_armed() -> None:
     require_armed(True, action="test")
     with pytest.raises(MotorNotArmedError):
         require_armed(False, action="enable")
+
+
+def test_first_incremental_window_accepts_quarter_degree_at_two_dps() -> None:
+    validate_first_incremental_move(
+        angle_deg=0.25, speed_dps=2.0, safety=_safety(), armed=True
+    )
+    validate_first_incremental_move(
+        angle_deg=-0.25, speed_dps=2.0, safety=_safety(), armed=True
+    )
+
+
+def test_first_incremental_rejects_outside_quarter_degree() -> None:
+    with pytest.raises(SafetyError, match="first-version"):
+        validate_first_incremental_move(
+            angle_deg=0.26, speed_dps=2.0, safety=_safety(), armed=True
+        )
+
+
+def test_first_incremental_rejects_speed_other_than_two() -> None:
+    with pytest.raises(SafetyError, match="first-version"):
+        validate_first_incremental_move(
+            angle_deg=0.25, speed_dps=2.1, safety=_safety(), armed=True
+        )
+
+
+def test_yaml_cap_still_applies_inside_first_window() -> None:
+    raw = copy.deepcopy(load_config(ROOT / "configs" / "example.yaml").raw)
+    raw["safety"]["max_incremental_angle_deg"] = 0.1
+    safety = parse_config(raw).safety
+    with pytest.raises(SafetyError, match="angle"):
+        validate_first_incremental_move(
+            angle_deg=0.25, speed_dps=2.0, safety=safety, armed=True
+        )

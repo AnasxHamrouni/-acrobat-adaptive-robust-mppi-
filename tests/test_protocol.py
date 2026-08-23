@@ -81,9 +81,18 @@ def test_validated_incremental_plus_one_degree() -> None:
     assert parsed.angle_deg == pytest.approx(1.0)
 
 
+def test_incremental_first_version_plus_quarter_degree() -> None:
+    """LK V2.35 / pyLKMotor 0xA8: DATA[1]=0, speed uint16 LE, angle int32 LE."""
+
+    payload = build_incremental_angle(angle_deg=0.25, speed_dps=2.0)
+    assert payload == bytes([0xA8, 0x00, 0x02, 0x00, 0x19, 0x00, 0x00, 0x00])
+    assert payload_hex(payload) == "A8 00 02 00 19 00 00 00"
+
+
 def test_incremental_negative_angle() -> None:
     payload = build_incremental_angle(angle_deg=-0.25, speed_dps=2.0)
     parsed = parse_incremental_angle_command(payload)
+    assert payload == bytes([0xA8, 0x00, 0x02, 0x00, 0xE7, 0xFF, 0xFF, 0xFF])
     assert parsed.speed_lsb == 2
     assert parsed.angle_lsb == -25
     assert parsed.angle_deg == pytest.approx(-0.25)
@@ -235,6 +244,46 @@ def test_matching_reply_0x92_rejects_echo_wrong_id_dlc_and_command() -> None:
         data=bytes([0x9A]) + reply[1:],
         expected_id=0x141,
         expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
+
+
+def test_matching_reply_0xa8_accepts_status_and_rejects_echo() -> None:
+    request = build_incremental_angle(angle_deg=0.25, speed_dps=2.0)
+    status = bytes([0xA8, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+    assert is_matching_reply(
+        arbitration_id=0x141,
+        data=status,
+        expected_id=0x141,
+        expected_command=CMD_INCREMENTAL_ANGLE,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=request,
+        expected_id=0x141,
+        expected_command=CMD_INCREMENTAL_ANGLE,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x241,
+        data=status,
+        expected_id=0x141,
+        expected_command=CMD_INCREMENTAL_ANGLE,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=status[:7],
+        expected_id=0x141,
+        expected_command=CMD_INCREMENTAL_ANGLE,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=bytes([0x9A]) + status[1:],
+        expected_id=0x141,
+        expected_command=CMD_INCREMENTAL_ANGLE,
         request=request,
     )
 

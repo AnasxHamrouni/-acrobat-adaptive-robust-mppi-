@@ -14,7 +14,6 @@ from acrobat.exceptions import (
     CommunicationError,
     ConfigError,
     DryRunError,
-    MotionNotImplementedError,
     MotorNotArmedError,
 )
 from acrobat.motor import MotorCAN
@@ -140,14 +139,34 @@ def test_stop_allowed_unarmed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert all(bytes(msg.data)[0] == 0x81 for msg in bus.sent)
 
 
-def test_a8_not_transmitted_even_if_armed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a8_rejected_when_unarmed(monkeypatch: pytest.MonkeyPatch) -> None:
     bus = FakeBus()
     _install_bus(monkeypatch, bus)
     payload = build_incremental_angle(angle_deg=0.25, speed_dps=2.0)
-    with MotorCAN(_config(), armed=True, dry_run=False) as motor:
-        with pytest.raises(MotionNotImplementedError):
+    with MotorCAN(_config(), armed=False, dry_run=False) as motor:
+        with pytest.raises(MotorNotArmedError):
             motor.send_payload(payload)
+        with pytest.raises(MotorNotArmedError):
+            motor.incremental_move(angle_deg=0.25, speed_dps=2.0)
     assert not any(bytes(msg.data)[0] == 0xA8 for msg in bus.sent)
+
+
+def test_a8_transmitted_when_armed(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    payload = build_incremental_angle(angle_deg=0.25, speed_dps=2.0)
+    status = bytes([0xA8, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+    bus.replies.append(
+        can.Message(arbitration_id=0x141, data=status, is_extended_id=False)
+    )
+    motor = _open_motor(monkeypatch, bus)
+    motor.armed = True
+    try:
+        reply = motor.incremental_move(angle_deg=0.25, speed_dps=2.0)
+    finally:
+        motor.disconnect()
+    assert bytes(bus.sent[0].data) == payload
+    assert reply == status
+    assert not any(bytes(msg.data)[0] == 0x88 for msg in bus.sent)
 
 
 def test_blocked_open_loop_a0(monkeypatch: pytest.MonkeyPatch) -> None:

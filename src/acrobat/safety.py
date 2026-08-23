@@ -1,15 +1,16 @@
 """Safety interlocks for Acrobat bench tests.
 
 These helpers never open a CAN bus. Callers must still send stop ``0x81`` from
-``MotorCAN`` on exit. Motion is not implemented in this release; the
-incremental-move validator and armed countdown exist so a later CLI cannot
-bypass the same limits.
+``MotorCAN`` on exit. The first motion CLI may send one armed incremental
+``0xA8`` after confirmation, countdown, and State 1 preflight.
 """
 
 from __future__ import annotations
 
+import math
 import sys
 import time
+from typing import Final
 
 from acrobat.config import SafetyConfig
 from acrobat.exceptions import (
@@ -20,6 +21,12 @@ from acrobat.exceptions import (
 )
 from acrobat.protocol import State1
 
+# First-version acrobat-incremental-position-test caps. YAML may be looser;
+# this CLI still refuses anything outside this window.
+FIRST_INCREMENTAL_ABS_DEG: Final[float] = 0.25
+FIRST_INCREMENTAL_SPEED_DPS: Final[float] = 2.0
+FIRST_OPERATION_TIMEOUT_S: Final[float] = 8.0
+
 
 def require_armed(armed: bool, *, action: str) -> None:
     """Reject enable/motion unless the caller explicitly armed the session."""
@@ -27,7 +34,7 @@ def require_armed(armed: bool, *, action: str) -> None:
     if not armed:
         raise MotorNotArmedError(
             f"Refusing to {action}: session is not armed. Live motion requires "
-            "an explicit --arm flag on a motion CLI (not implemented yet)."
+            "--confirm-motion on acrobat-incremental-position-test."
         )
 
 
@@ -92,6 +99,42 @@ def validate_incremental_move(
             f"Requested speed {speed_dps} deg/s exceeds "
             f"safety.max_speed_dps={safety.max_speed_dps}"
         )
+
+
+def validate_first_incremental_move(
+    *,
+    angle_deg: float,
+    speed_dps: float,
+    safety: SafetyConfig,
+    armed: bool,
+) -> None:
+    """Apply YAML caps plus the first-version CLI window (±0.25°, 2.0 deg/s)."""
+
+    validate_incremental_move(
+        angle_deg=angle_deg,
+        speed_dps=speed_dps,
+        safety=safety,
+        armed=armed,
+    )
+    if abs(angle_deg) > FIRST_INCREMENTAL_ABS_DEG:
+        raise SafetyError(
+            f"Requested |angle| {abs(angle_deg):.4f} deg exceeds the first-version "
+            f"CLI cap of {FIRST_INCREMENTAL_ABS_DEG} deg"
+        )
+    if not math.isclose(
+        speed_dps, FIRST_INCREMENTAL_SPEED_DPS, rel_tol=0.0, abs_tol=1e-9
+    ):
+        raise SafetyError(
+            f"Requested speed {speed_dps} deg/s is outside the first-version "
+            f"CLI window of {FIRST_INCREMENTAL_SPEED_DPS:.1f}–"
+            f"{FIRST_INCREMENTAL_SPEED_DPS:.1f} deg/s"
+        )
+
+
+def operation_timeout_s(safety: SafetyConfig) -> float:
+    """Wall-clock cap for the live 0xA8 sequence (never above 8 s)."""
+
+    return min(float(safety.max_test_duration_s), FIRST_OPERATION_TIMEOUT_S)
 
 
 def warn_and_countdown(seconds: float, *, message: str) -> None:

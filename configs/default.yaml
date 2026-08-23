@@ -35,8 +35,8 @@ motor:
 safety:
   voltage_min_v: 22.0
   voltage_max_v: 26.0
-  # Conservative caps for *future* incremental (0xA8) tests. No motion CLI yet.
-  # Planned first steps: ±0.25°, ±0.5°, ±1.0° at 2–10 deg/s.
+  # Outer YAML caps. acrobat-incremental-position-test also applies a tighter
+  # first-version window: ±0.25 deg at exactly 2.0 deg/s.
   max_incremental_angle_deg: 1.0
   max_speed_dps: 10.0
   min_speed_dps: 2.0

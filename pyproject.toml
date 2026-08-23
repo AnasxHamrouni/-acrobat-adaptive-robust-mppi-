@@ -26,6 +26,7 @@ acrobat-health-check = "acrobat.cli.health_check:main"
 acrobat-encoder-noise = "acrobat.cli.encoder_noise:main"
 acrobat-angle-read = "acrobat.cli.angle_read:main"
 acrobat-estop = "acrobat.cli.estop:main"
+acrobat-incremental-position-test = "acrobat.cli.incremental_position:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
