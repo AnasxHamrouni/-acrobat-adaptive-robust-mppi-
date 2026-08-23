@@ -16,6 +16,10 @@ Validated on one MS12025 V3 (node ID 1, command ID 0x141):
 * Incremental position with speed limit ``0xA8`` uses uint16 speed in deg/s
   and int32 angle in 0.01 deg/LSB. Example: ``A8 00 0A 00 64 00 00 00`` is
   +1.00 deg at 10 deg/s.
+* Multi-turn angle read ``0x92`` uses the V2.35 layout: ``DATA[4:7]`` is a
+  signed little-endian int32 at 0.01 deg/LSB. Request is
+  ``92 00 00 00 00 00 00 00``. This is a read, not the blocked motion
+  command ``0xA2``.
 
 Commands that change PID, acceleration, ROM, or open-loop current are not
 implemented here.
@@ -35,6 +39,7 @@ ENCODER_MODULUS_14BIT: Final[int] = 16384
 CMD_STOP: Final[int] = 0x81
 CMD_ENABLE: Final[int] = 0x88
 CMD_READ_ENCODER: Final[int] = 0x90
+CMD_READ_MULTI_TURN: Final[int] = 0x92
 CMD_READ_SINGLE_TURN: Final[int] = 0x94
 CMD_READ_STATE1: Final[int] = 0x9A
 CMD_READ_STATE2: Final[int] = 0x9C
@@ -50,6 +55,7 @@ IMPLEMENTED_COMMANDS: Final[frozenset[int]] = frozenset(
         CMD_STOP,
         CMD_ENABLE,
         CMD_READ_ENCODER,
+        CMD_READ_MULTI_TURN,
         CMD_READ_SINGLE_TURN,
         CMD_READ_STATE1,
         CMD_READ_STATE2,
@@ -161,6 +167,12 @@ def build_read_encoder() -> bytes:
     """Build encoder query ``0x90``."""
 
     return _zeros_command(CMD_READ_ENCODER)
+
+
+def build_read_multi_turn() -> bytes:
+    """Build multi-turn angle query ``0x92``."""
+
+    return _zeros_command(CMD_READ_MULTI_TURN)
 
 
 def build_read_state1() -> bytes:
@@ -319,6 +331,21 @@ class State2:
 
 
 @dataclass(frozen=True)
+class MultiTurnAngle:
+    """Parsed multi-turn angle reply ``0x92``.
+
+    V2.35 encoding: ``DATA[4:7]`` is a **signed** little-endian int32 at
+    0.01 deg/LSB. Positive and negative values are both valid. ``DATA[1:3]``
+    are unused in the command specification.
+    """
+
+    command: int
+    angle_lsb: int
+    angle_deg: float
+    payload: bytes
+
+
+@dataclass(frozen=True)
 class SingleTurnAngle:
     """Parsed single-turn angle reply ``0x94``.
 
@@ -410,6 +437,22 @@ def parse_state2(data: Payload) -> State2:
         current_raw=current_raw,
         speed_raw=speed_raw,
         encoder=encoder,
+        payload=payload,
+    )
+
+
+def parse_multi_turn(data: Payload) -> MultiTurnAngle:
+    """Parse multi-turn angle reply ``0x92``.
+
+    Units: signed int32 little-endian, 0.01 deg/LSB (``angle_deg = angle_lsb * 0.01``).
+    """
+
+    payload = _as_payload(data, expected_command=CMD_READ_MULTI_TURN)
+    angle_lsb = struct.unpack_from("<i", payload, 4)[0]
+    return MultiTurnAngle(
+        command=payload[0],
+        angle_lsb=angle_lsb,
+        angle_deg=angle_lsb * ANGLE_LSB_DEG,
         payload=payload,
     )
 

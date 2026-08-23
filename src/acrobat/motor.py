@@ -35,22 +35,26 @@ from acrobat.protocol import (
     CMD_ENABLE,
     CMD_INCREMENTAL_ANGLE,
     CMD_READ_ENCODER,
+    CMD_READ_MULTI_TURN,
     CMD_READ_SINGLE_TURN,
     CMD_READ_STATE1,
     CMD_READ_STATE2,
     CMD_STOP,
     DLC,
     EncoderReading,
+    MultiTurnAngle,
     SingleTurnAngle,
     State1,
     State2,
     build_enable,
     build_read_encoder,
+    build_read_multi_turn,
     build_read_single_turn,
     build_read_state1,
     build_read_state2,
     build_stop,
     parse_encoder,
+    parse_multi_turn,
     parse_single_turn,
     parse_state1,
     parse_state2,
@@ -65,6 +69,7 @@ _READ_COMMANDS = frozenset(
     {
         CMD_STOP,
         CMD_READ_ENCODER,
+        CMD_READ_MULTI_TURN,
         CMD_READ_SINGLE_TURN,
         CMD_READ_STATE1,
         CMD_READ_STATE2,
@@ -128,7 +133,7 @@ class MotorCAN:
         ]
         try:
             # receive_own_messages must stay false: MS12025 V3 replies on the
-            # command ID, so a TX echo would look like a 0x9A/0x90 frame.
+            # command ID, so a TX echo would look like a 0x9A/0x90/0x92 frame.
             self._bus = can.Bus(
                 interface=self.config.can.interface,
                 channel=self.config.can.channel,
@@ -202,6 +207,12 @@ class MotorCAN:
 
         payload = self._transact(build_read_encoder())
         return parse_encoder(payload)
+
+    def read_multi_turn(self) -> MultiTurnAngle:
+        """Query multi-turn angle ``0x92``. Read-only; never enables the motor."""
+
+        payload = self._transact(build_read_multi_turn())
+        return parse_multi_turn(payload)
 
     def read_state1(self) -> State1:
         """Query motor state 1 ``0x9A`` (voltage, error byte)."""

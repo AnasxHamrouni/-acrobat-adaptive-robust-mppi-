@@ -11,6 +11,7 @@ from acrobat.protocol import (
     CMD_ENABLE,
     CMD_INCREMENTAL_ANGLE,
     CMD_READ_ENCODER,
+    CMD_READ_MULTI_TURN,
     CMD_READ_SINGLE_TURN,
     CMD_READ_STATE1,
     CMD_READ_STATE2,
@@ -19,6 +20,7 @@ from acrobat.protocol import (
     build_enable,
     build_incremental_angle,
     build_read_encoder,
+    build_read_multi_turn,
     build_read_single_turn,
     build_read_state1,
     build_read_state2,
@@ -26,6 +28,7 @@ from acrobat.protocol import (
     parse_enable,
     parse_encoder,
     parse_incremental_angle_command,
+    parse_multi_turn,
     parse_single_turn,
     parse_state1,
     parse_state2,
@@ -54,6 +57,7 @@ def test_read_query_frames() -> None:
     assert build_read_state1() == bytes([0x9A, 0, 0, 0, 0, 0, 0, 0])
     assert build_read_state2() == bytes([0x9C, 0, 0, 0, 0, 0, 0, 0])
     assert build_read_single_turn() == bytes([0x94, 0, 0, 0, 0, 0, 0, 0])
+    assert build_read_multi_turn() == bytes([0x92, 0, 0, 0, 0, 0, 0, 0])
 
 
 def test_validated_incremental_plus_one_degree() -> None:
@@ -151,6 +155,77 @@ def test_single_turn_angle() -> None:
     parsed = parse_single_turn(payload)
     assert parsed.angle_lsb == 12345
     assert parsed.angle_deg == pytest.approx(123.45)
+
+
+def _multi_turn_payload(angle_lsb: int) -> bytes:
+    return bytes([CMD_READ_MULTI_TURN, 0, 0, 0]) + angle_lsb.to_bytes(
+        4, "little", signed=True
+    )
+
+
+def test_multi_turn_positive_angle() -> None:
+    payload = _multi_turn_payload(1234)  # +12.34 deg
+    assert payload == bytes([0x92, 0, 0, 0, 0xD2, 0x04, 0, 0])
+    parsed = parse_multi_turn(payload)
+    assert parsed.command == CMD_READ_MULTI_TURN
+    assert parsed.angle_lsb == 1234
+    assert parsed.angle_deg == pytest.approx(12.34)
+
+
+def test_multi_turn_negative_angle() -> None:
+    parsed = parse_multi_turn(_multi_turn_payload(-100))
+    assert parsed.angle_lsb == -100
+    assert parsed.angle_deg == pytest.approx(-1.0)
+
+
+def test_multi_turn_rejects_wrong_command() -> None:
+    with pytest.raises(ProtocolError, match="Expected command"):
+        parse_multi_turn(bytes([0x94, 0, 0, 0, 0, 0, 0, 0]))
+
+
+def test_matching_reply_0x92_same_id_success() -> None:
+    request = build_read_multi_turn()
+    reply = _multi_turn_payload(50)
+    assert is_matching_reply(
+        arbitration_id=0x141,
+        data=reply,
+        expected_id=0x141,
+        expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
+
+
+def test_matching_reply_0x92_rejects_echo_wrong_id_dlc_and_command() -> None:
+    request = build_read_multi_turn()
+    reply = _multi_turn_payload(50)
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=request,
+        expected_id=0x141,
+        expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x241,
+        data=reply,
+        expected_id=0x141,
+        expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=reply[:7],
+        expected_id=0x141,
+        expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=bytes([0x9A, 0, 0, 0]) + reply[4:],
+        expected_id=0x141,
+        expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
 
 
 def test_payload_hex() -> None:

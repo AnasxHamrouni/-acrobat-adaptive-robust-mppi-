@@ -26,6 +26,7 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │   └── cli/
 │       ├── health_check.py   # State 1 + encoder (no motion)
 │       ├── encoder_noise.py  # stationary encoder log (no motion)
+│       ├── angle_read.py     # multi-turn angle 0x92 (no motion)
 │       └── estop.py          # send 0x81
 ├── tests/                    # frame packing/parsing and guards
 ├── pyproject.toml
@@ -38,12 +39,12 @@ There is **no motion-test CLI** in this release. Protocol helpers can pack incre
 
 These are implemented in software. They do not replace a physical e-stop, a current-limited supply, or staying clear of the rotor.
 
-1. **Default is non-motion.** `health_check` and `encoder_noise` never send enable `0x88` or incremental `0xA8`. They construct `MotorCAN(..., armed=False)`.
+1. **Default is non-motion.** `health_check`, `encoder_noise`, and `angle_read` never send enable `0x88` or incremental `0xA8`. They construct `MotorCAN(..., armed=False)`.
 2. **Arming is explicit.** Enable `0x88` is refused unless the session is armed. There is no `--arm` on the read-only CLIs. A future motion CLI must require `--arm`.
 3. **Import is inert.** Creating the package or `MotorCAN` does not open a bus. Frames are sent only after `connect()` / `with MotorCAN(...)`.
 4. **Stop on the way out.** Live `MotorCAN` context managers send stop `0x81` in `finally` (normal return, exception, Ctrl+C) when `safety.send_stop_on_exit` is true. `acrobat-estop` and `scripts/estop.sh` send `0x81` immediately.
 5. **State 1 gate.** Before encoder-noise sampling, State 1 is queried. The test aborts if the error byte is nonzero or voltage is outside `safety.voltage_min_v` / `safety.voltage_max_v`. Temperature is parsed but **not** used as a trip (unvalidated on this motor).
-6. **Allow-list only.** `MotorCAN` transmits `0x81`, `0x90`, `0x9A`, `0x9C`, `0x94`, and (if armed) `0x88`. It blocks `0xA0` (open-loop), `0xA8` (until a motion CLI exists), PID/acceleration/ROM writes, and other motion modes.
+6. **Allow-list only.** `MotorCAN` transmits `0x81`, `0x90`, `0x92`, `0x9A`, `0x9C`, `0x94`, and (if armed) `0x88`. It blocks `0xA0` (open-loop), `0xA8` (until a motion CLI exists), PID/acceleration/ROM writes, and other motion modes.
 7. **IDs and limits live in YAML.** Motor node ID, CAN interface, bitrate, voltage window, max increment, max/min speed, duration, repetitions, and countdown are not hardcoded as operational defaults in Python.
 8. **One motor.** Config describes a single node. The second actuator is broken; do not add it in software.
 9. **Software cannot limit PSU current.** Keep the bench supply at **24 V, 2 A** for low-energy tests. That limit is physical, not enforced here.
@@ -121,6 +122,9 @@ acrobat-health-check --config configs/default.yaml
 
 # 2. Stationary encoder samples (aborts if State 1 is unhealthy)
 acrobat-encoder-noise --config configs/default.yaml
+
+# 3. Multi-turn angle (0x92, read-only)
+acrobat-angle-read --config configs/default.yaml
 ```
 
 Emergency stop (prefer the Python CLI so the CAN ID comes from YAML):
@@ -161,12 +165,15 @@ Standard classical CAN, DLC = 8.
 | Stop | `0x81` | Always allowed |
 | Motor on | `0x88` | Armed only; no CLI |
 | Read encoder | `0x90` | Health + noise |
+| Read multi-turn angle | `0x92` | `acrobat-angle-read` |
 | Read single-turn | `0x94` | Readable via `MotorCAN` |
 | Read state 1 | `0x9A` | Voltage + error byte |
 | Read state 2 | `0x9C` | Readable; current not treated as torque |
 | Incremental angle | `0xA8` | Pack/parse only; **not transmitted** |
 
 Encoder `0x90`: `DATA[2:3]` corrected, `DATA[4:5]` raw, `DATA[6:7]` offset, little-endian uint16. Observed offset `0x2D26` = 11558. Relation: `corrected = (raw - offset) mod 16384`.
+
+Multi-turn `0x92`: `DATA[4:7]` is a **signed** little-endian int32 at 0.01 deg/LSB (`angle_deg = angle_lsb * 0.01`). Request is `92 00 00 00 00 00 00 00`. Same-ID replies on `0x141`; the host-query echo is rejected.
 
 State 1 `0x9A`: `DATA[3:4]` voltage at 0.1 V/LSB; `DATA[7]` error (nonzero fails the test); `DATA[1]` temperature ignored.
 
@@ -189,6 +196,7 @@ Console scripts after install:
 
 - `acrobat-health-check`
 - `acrobat-encoder-noise`
+- `acrobat-angle-read`
 - `acrobat-estop`
 
 ## License

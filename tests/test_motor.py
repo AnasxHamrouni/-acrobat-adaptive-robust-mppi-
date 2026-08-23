@@ -21,6 +21,7 @@ from acrobat.motor import MotorCAN
 from acrobat.protocol import (
     build_enable,
     build_incremental_angle,
+    build_read_multi_turn,
     build_read_state1,
     build_stop,
     parse_state1,
@@ -30,6 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Observed MS12025 V3 State 1 reply on can0 141.
 _STATE1_REPLY = bytes([0x9A, 0xC9, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x00])
+# V2.35 0x92: +12.34 deg = 1234 LSB, signed int32 LE.
+_MULTI_TURN_REPLY = bytes([0x92, 0, 0, 0, 0xD2, 0x04, 0, 0])
 
 
 def _config():
@@ -254,3 +257,109 @@ def test_connect_disables_own_message_rx_and_filters_response_id(
 def test_receive_own_messages_true_rejected() -> None:
     with pytest.raises(ConfigError, match="receive_own_messages"):
         _config_with(receive_own_messages=True)
+
+
+def test_read_multi_turn_same_id_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(arbitration_id=0x141, data=_MULTI_TURN_REPLY, is_extended_id=False)
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        reading = motor.read_multi_turn()
+    finally:
+        motor.disconnect()
+    assert reading.angle_deg == pytest.approx(12.34)
+    assert reading.angle_lsb == 1234
+    assert bytes(bus.sent[0].data) == build_read_multi_turn()
+    assert bus.sent[0].arbitration_id == 0x141
+
+
+def test_read_multi_turn_skips_query_echo(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.extend(
+        [
+            can.Message(
+                arbitration_id=0x141,
+                data=build_read_multi_turn(),
+                is_extended_id=False,
+            ),
+            can.Message(
+                arbitration_id=0x141,
+                data=_MULTI_TURN_REPLY,
+                is_extended_id=False,
+            ),
+        ]
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        reading = motor.read_multi_turn()
+    finally:
+        motor.disconnect()
+    assert reading.angle_deg == pytest.approx(12.34)
+
+
+def test_read_multi_turn_times_out_on_echo_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(
+            arbitration_id=0x141,
+            data=bytes([0x92, 0, 0, 0, 0, 0, 0, 0]),
+            is_extended_id=False,
+        )
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.05))
+    try:
+        with pytest.raises(CommunicationError, match="Timed out"):
+            motor.read_multi_turn()
+    finally:
+        motor.disconnect()
+
+
+def test_read_multi_turn_rejects_wrong_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(arbitration_id=0x241, data=_MULTI_TURN_REPLY, is_extended_id=False)
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.05))
+    try:
+        with pytest.raises(CommunicationError, match="Timed out"):
+            motor.read_multi_turn()
+    finally:
+        motor.disconnect()
+
+
+def test_read_multi_turn_rejects_wrong_command_byte(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(
+            arbitration_id=0x141,
+            data=bytes([0x9A, 0, 0, 0, 0xD2, 0x04, 0, 0]),
+            is_extended_id=False,
+        )
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.05))
+    try:
+        with pytest.raises(CommunicationError, match="Timed out"):
+            motor.read_multi_turn()
+    finally:
+        motor.disconnect()
+
+
+def test_read_multi_turn_rejects_wrong_dlc(monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeBus()
+    bus.replies.append(
+        can.Message(
+            arbitration_id=0x141,
+            data=_MULTI_TURN_REPLY[:7],
+            is_extended_id=False,
+        )
+    )
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.05))
+    try:
+        with pytest.raises(CommunicationError, match="Timed out"):
+            motor.read_multi_turn()
+    finally:
+        motor.disconnect()
