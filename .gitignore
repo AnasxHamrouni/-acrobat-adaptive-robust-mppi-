@@ -21,6 +21,7 @@ htmlcov/
 # Generated bench data and plots (keep directory via data/.gitkeep)
 data/**
 !data/.gitkeep
+reports/
 plots/
 *.png
 *.pdf

@@ -1,0 +1,8 @@
+{
+  "test_name": "health_check",
+  "ok": true,
+  "dry_run": false,
+  "voltage_v": 24.2,
+  "error_byte": 0,
+  "failures": []
+}

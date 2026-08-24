@@ -14,6 +14,7 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │   ├── default.yaml          # Pi + can0 + node 1 (operational)
 │   └── example.yaml          # python-can virtual bus (no hardware)
 ├── data/                     # run logs (gitignored except .gitkeep)
+├── reports/                  # offline derived benchmarks (generated)
 ├── scripts/
 │   ├── bringup_can0.sh       # ip link can0 @ 1 Mbit/s (root)
 │   └── estop.sh              # last-resort cansend stop 0x81
@@ -23,6 +24,7 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │   ├── motor.py              # MotorCAN (python-can / SocketCAN)
 │   ├── safety.py             # health, voltage, armed gates
 │   ├── runlog.py             # data/YYYY-MM-DD/<test>_<HHMMSS>/
+│   ├── analyze/              # offline discovery / metrics / plots / reports
 │   └── cli/
 │       ├── health_check.py   # State 1 + encoder (no motion)
 │       ├── encoder_noise.py  # stationary encoder log (no motion)
@@ -30,13 +32,14 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │       ├── estop.py          # send 0x81
 │       ├── incremental_position.py  # one bounded 0xA8 (motion)
 │       ├── actuator_characterize.py # multi-step 0xA8 (motion)
-│       └── post_stop_drift.py       # one 0xA8 + post-stop drift (motion)
+│       ├── post_stop_drift.py       # one 0xA8 + post-stop drift (motion)
+│       └── analyze_benchmarks.py    # offline tables/plots/reports (no CAN)
 ├── tests/                    # frame packing/parsing and guards
 ├── pyproject.toml
 └── README.md
 ```
 
-This release adds powered-motion CLIs that send only LK V2.35 incremental-position (`0xA8`): `acrobat-incremental-position-test` (exactly one command), `acrobat-actuator-characterize` (at most six), and `acrobat-post-stop-drift` (one command plus post-stop drift samples). Read-only tools are unchanged and still never move the motor.
+This release adds powered-motion CLIs that send only LK V2.35 incremental-position (`0xA8`): `acrobat-incremental-position-test` (exactly one command), `acrobat-actuator-characterize` (at most six), and `acrobat-post-stop-drift` (one command plus post-stop drift samples). Read-only tools are unchanged and still never move the motor. Offline `acrobat-analyze-benchmarks` turns timestamped `data/YYYY-MM-DD/` run folders into thesis-quality tables, figures, markdown/PDF reports, and a provenance manifest without opening CAN or modifying raw files.
 
 ## Safety assumptions
 
@@ -288,6 +291,51 @@ data/YYYY-MM-DD/<test_name>_HHMMSS/
 
 CSV logs, summaries, and plots are gitignored.
 
+## Offline benchmark analysis (no CAN)
+
+`acrobat-analyze-benchmarks` is **fully offline**. It never opens SocketCAN, never transmits motor frames, never modifies files under `data/`, and does not require internet access. Copy `data/YYYY-MM-DD/` folders from the Pi (or use local fixtures) and generate thesis-quality derived artifacts.
+
+Discovered experiment folder prefixes:
+
+- `health_check_*`
+- `encoder_noise_*`
+- `angle_read_*`
+- `incremental_position_*`
+- `actuator_characterize_*`
+- `post_stop_drift_*`
+
+Install plotting support with the `reports` extra (also included in `dev`):
+
+```bash
+pip install -e ".[reports]"
+# or
+pip install -e ".[dev]"
+```
+
+Example:
+
+```bash
+acrobat-analyze-benchmarks \
+  --input data \
+  --output reports/motor_benchmark_2026-08-24 \
+  --include-date 2026-08-23 \
+  --include-date 2026-08-24 \
+  --formats png svg pdf
+```
+
+Outputs under `--output` (must be a new/empty directory):
+
+| Path | Contents |
+|------|----------|
+| `tables/*.csv` / `*.json` | Inventory, post-stop drift, encoder noise, characterize, etc. |
+| `figures/*.{png,svg,pdf}` | Settled-vs-requested, relaxation, drift timelines, noise bars |
+| `REPORT.md` | Narrative summary with table excerpts |
+| `motor_benchmark_report.pdf` | Multi-page PDF (matplotlib; omit with `--no-pdf-report`) |
+| `provenance.json` | Source file SHA-256 hashes, git commit (if available), tool metadata |
+| `analysis_bundle.json` | Full in-memory analysis payload |
+
+All derived numbers remain **internal motor-angle** characterization only, not output-shaft or Acrobat joint accuracy. Use `--exclude-dry-run` to drop packing-only sessions from tables and plots.
+
 ## Protocol notes (validated on this motor)
 
 Standard classical CAN, DLC = 8.
@@ -333,6 +381,7 @@ Console scripts after install:
 - `acrobat-incremental-position-test`
 - `acrobat-actuator-characterize`
 - `acrobat-post-stop-drift`
+- `acrobat-analyze-benchmarks`
 
 ## License
 

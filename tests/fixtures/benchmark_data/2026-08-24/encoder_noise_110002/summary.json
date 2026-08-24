@@ -1,0 +1,28 @@
+{
+  "test_name": "encoder_noise",
+  "ok": true,
+  "dry_run": false,
+  "samples_requested": 200,
+  "samples_recorded": 200,
+  "interval_s": 0.05,
+  "precheck_voltage_v": 24.0,
+  "precheck_error_byte": 0,
+  "corrected": {
+    "mean": 11386.0,
+    "stdev": 0.0,
+    "min": 11386,
+    "max": 11386,
+    "unique": 1,
+    "first": 11386,
+    "last": 11386
+  },
+  "raw": {
+    "mean": 11386.0,
+    "stdev": 0.0,
+    "min": 11386,
+    "max": 11386,
+    "unique": 1,
+    "first": 11386,
+    "last": 11386
+  }
+}

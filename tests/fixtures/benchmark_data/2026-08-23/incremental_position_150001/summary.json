@@ -1,0 +1,10 @@
+{
+  "test_name": "incremental_position",
+  "ok": true,
+  "dry_run": true,
+  "delta_deg": 0.25,
+  "speed_dps": 2.0,
+  "command_hex": "A8 00 02 00 19 00 00 00",
+  "failures": [],
+  "note": "dry-run fixture"
+}

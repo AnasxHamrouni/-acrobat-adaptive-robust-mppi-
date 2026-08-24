@@ -1,0 +1,104 @@
+{
+  "test_name": "post_stop_drift",
+  "measurement": "internal motor-angle characterization; not external output-shaft accuracy",
+  "ok": true,
+  "dry_run": false,
+  "requested_delta_deg": -0.1,
+  "delta_deg": -0.1,
+  "speed_dps": 2.0,
+  "range_level": "baseline",
+  "extended_range": false,
+  "command_hex": "A8 00 02 00 ..",
+  "start_angle_deg": 100.0,
+  "pre_stop_settled_angle_deg": 99.89,
+  "pre_stop_settled_delta_deg": -0.11,
+  "move_error_deg": -0.009999999999999995,
+  "pre_stop_samples": [
+    {
+      "offset_s": 0.25,
+      "angle_deg": 99.98625,
+      "angle_lsb": 0
+    },
+    {
+      "offset_s": 0.5,
+      "angle_deg": 99.9725,
+      "angle_lsb": 0
+    },
+    {
+      "offset_s": 1.0,
+      "angle_deg": 99.945,
+      "angle_lsb": 0
+    },
+    {
+      "offset_s": 2.0,
+      "angle_deg": 99.89,
+      "angle_lsb": 0
+    }
+  ],
+  "post_stop_samples": [
+    {
+      "offset_s": 0.25,
+      "angle_deg": 99.89875,
+      "angle_lsb": 9990,
+      "drift_vs_pre_stop_deg": 0.008750000000006253,
+      "drift_vs_post_stop_025_deg": 0.0
+    },
+    {
+      "offset_s": 0.5,
+      "angle_deg": 99.9075,
+      "angle_lsb": 9991,
+      "drift_vs_pre_stop_deg": 0.017499999999998295,
+      "drift_vs_post_stop_025_deg": 0.008749999999992042
+    },
+    {
+      "offset_s": 1.0,
+      "angle_deg": 99.925,
+      "angle_lsb": 9992,
+      "drift_vs_pre_stop_deg": 0.03499999999999659,
+      "drift_vs_post_stop_025_deg": 0.026249999999990337
+    },
+    {
+      "offset_s": 2.0,
+      "angle_deg": 99.96,
+      "angle_lsb": 9996,
+      "drift_vs_pre_stop_deg": 0.06999999999999318,
+      "drift_vs_post_stop_025_deg": 0.061249999999986926
+    },
+    {
+      "offset_s": 5.0,
+      "angle_deg": 99.96,
+      "angle_lsb": 9996,
+      "drift_vs_pre_stop_deg": 0.06999999999999318,
+      "drift_vs_post_stop_025_deg": 0.061249999999986926
+    },
+    {
+      "offset_s": 10.0,
+      "angle_deg": 99.96,
+      "angle_lsb": 9996,
+      "drift_vs_pre_stop_deg": 0.06999999999999318,
+      "drift_vs_post_stop_025_deg": 0.061249999999986926
+    }
+  ],
+  "drift_vs_pre_stop_deg": {
+    "0.25": 0.008750000000006253,
+    "0.5": 0.017499999999998295,
+    "1": 0.03499999999999659,
+    "2": 0.06999999999999318,
+    "5": 0.06999999999999318,
+    "10": 0.06999999999999318
+  },
+  "drift_vs_post_stop_025_deg": {
+    "0.25": 0.0,
+    "0.5": 0.008749999999992042,
+    "1": 0.026249999999990337,
+    "2": 0.061249999999986926,
+    "5": 0.061249999999986926,
+    "10": 0.061249999999986926
+  },
+  "preflight_voltage_v": 24.1,
+  "postflight_voltage_v": 24.0,
+  "final_voltage_v": 24.0,
+  "stop_sent": true,
+  "abort_reason": null,
+  "run_dir": "tests/fixtures/benchmark_data/2026-08-24/post_stop_drift_100002"
+}
