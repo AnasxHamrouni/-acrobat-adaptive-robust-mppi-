@@ -23,6 +23,7 @@ from acrobat.safety import (
     validate_characterization_step,
     validate_first_incremental_move,
     validate_incremental_move,
+    validate_post_stop_drift_move,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,6 +146,22 @@ def test_characterization_yaml_cap_rejects_quarter_degree() -> None:
     with pytest.raises(SafetyError, match="angle"):
         validate_characterization_sequence(
             (0.10, -0.10), safety, armed=True
+        )
+
+
+def test_post_stop_drift_move_allows_tenth_and_quarter() -> None:
+    validate_post_stop_drift_move(
+        angle_deg=0.10, speed_dps=2.0, safety=_safety(), armed=True
+    )
+    validate_post_stop_drift_move(
+        angle_deg=-0.25, speed_dps=2.0, safety=_safety(), armed=True
+    )
+
+
+def test_post_stop_drift_rejects_other_magnitude() -> None:
+    with pytest.raises(SafetyError, match="magnitude"):
+        validate_post_stop_drift_move(
+            angle_deg=0.20, speed_dps=2.0, safety=_safety(), armed=True
         )
 
 

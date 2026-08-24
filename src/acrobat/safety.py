@@ -29,6 +29,8 @@ FIRST_OPERATION_TIMEOUT_S: Final[float] = 8.0
 FIRST_CHARACTERIZE_MAX_COMMANDS: Final[int] = 6
 FIRST_CHARACTERIZE_SESSION_S: Final[float] = 90.0
 CHARACTERIZE_ALLOWED_ABS_DEG: Final[tuple[float, ...]] = (0.10, 0.25)
+FIRST_POST_STOP_DRIFT_SESSION_S: Final[float] = 25.0
+POST_STOP_DRIFT_ALLOWED_ABS_DEG: Final[tuple[float, ...]] = CHARACTERIZE_ALLOWED_ABS_DEG
 
 
 def require_armed(armed: bool, *, action: str) -> None:
@@ -37,8 +39,9 @@ def require_armed(armed: bool, *, action: str) -> None:
     if not armed:
         raise MotorNotArmedError(
             f"Refusing to {action}: session is not armed. Live motion requires "
-            "--confirm-motion on acrobat-incremental-position-test or "
-            "--confirm-characterization on acrobat-actuator-characterize."
+            "--confirm-motion on acrobat-incremental-position-test, "
+            "--confirm-characterization on acrobat-actuator-characterize, or "
+            "--confirm-drift on acrobat-post-stop-drift."
         )
 
 
@@ -174,6 +177,23 @@ def validate_characterization_step(
             f"CLI window of {FIRST_INCREMENTAL_SPEED_DPS:.1f}–"
             f"{FIRST_INCREMENTAL_SPEED_DPS:.1f} deg/s"
         )
+
+
+def validate_post_stop_drift_move(
+    *,
+    angle_deg: float,
+    speed_dps: float,
+    safety: SafetyConfig,
+    armed: bool,
+) -> None:
+    """YAML caps plus post-stop-drift window (0.10/0.25 deg at 2.0 deg/s)."""
+
+    validate_characterization_step(
+        angle_deg=angle_deg,
+        speed_dps=speed_dps,
+        safety=safety,
+        armed=armed,
+    )
 
 
 def validate_characterization_sequence(

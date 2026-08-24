@@ -29,20 +29,21 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │       ├── angle_read.py     # multi-turn angle 0x92 (no motion)
 │       ├── estop.py          # send 0x81
 │       ├── incremental_position.py  # one bounded 0xA8 (motion)
-│       └── actuator_characterize.py # multi-step 0xA8 (motion)
+│       ├── actuator_characterize.py # multi-step 0xA8 (motion)
+│       └── post_stop_drift.py       # one 0xA8 + post-stop drift (motion)
 ├── tests/                    # frame packing/parsing and guards
 ├── pyproject.toml
 └── README.md
 ```
 
-This release adds two powered-motion CLIs that send only LK V2.35 incremental-position (`0xA8`): `acrobat-incremental-position-test` (exactly one command) and `acrobat-actuator-characterize` (at most six). Read-only tools are unchanged and still never move the motor.
+This release adds powered-motion CLIs that send only LK V2.35 incremental-position (`0xA8`): `acrobat-incremental-position-test` (exactly one command), `acrobat-actuator-characterize` (at most six), and `acrobat-post-stop-drift` (one command plus post-stop drift samples). Read-only tools are unchanged and still never move the motor.
 
 ## Safety assumptions
 
 These are implemented in software. They do not replace a physical e-stop, a current-limited supply, or staying clear of the rotor.
 
 1. **Default is non-motion.** `health_check`, `encoder_noise`, and `angle_read` never send enable `0x88` or incremental `0xA8`. They construct `MotorCAN(..., armed=False)`.
-2. **Arming is explicit.** Enable `0x88` and incremental `0xA8` are refused unless the session is armed. There is no `--arm` on the read-only CLIs. `acrobat-incremental-position-test` requires `--confirm-motion`. `acrobat-actuator-characterize` requires `--confirm-characterization` and `--live` for CAN. Neither sends `0x88`.
+2. **Arming is explicit.** Enable `0x88` and incremental `0xA8` are refused unless the session is armed. There is no `--arm` on the read-only CLIs. `acrobat-incremental-position-test` requires `--confirm-motion`. `acrobat-actuator-characterize` requires `--confirm-characterization` and `--live`. `acrobat-post-stop-drift` requires `--confirm-drift` and `--live`. None of them send `0x88`.
 3. **Import is inert.** Creating the package or `MotorCAN` does not open a bus. Frames are sent only after `connect()` / `with MotorCAN(...)`.
 4. **Stop on the way out.** Live `MotorCAN` context managers send stop `0x81` in `finally` (normal return, exception, Ctrl+C) when `safety.send_stop_on_exit` is true. `acrobat-estop` and `scripts/estop.sh` send `0x81` immediately.
 5. **State 1 gate.** Before encoder-noise sampling, State 1 is queried. The test aborts if the error byte is nonzero or voltage is outside `safety.voltage_min_v` / `safety.voltage_max_v`. Temperature is parsed but **not** used as a trip (unvalidated on this motor).
@@ -226,6 +227,38 @@ acrobat-actuator-characterize \
   --mode bidirectional-repeatability
 ```
 
+## Post-stop drift (one 0xA8 + cleanup stop)
+
+`acrobat-post-stop-drift` measures **internal motor-angle drift** after a single bounded incremental move and stop `0x81`. It is characterization only, not output-shaft accuracy. Allowed TX bytes: `0x9A`, `0x92`, one `0xA8`, and `0x81`.
+
+### Safety prerequisites
+
+1. Pass **`--confirm-drift`**. Default is dry-run; pass **`--live`** for CAN.
+2. Live mode: 5 s countdown, then type **`CONFIRM`** before CAN opens.
+3. Hard limits: `|delta|` is **0.10° or 0.25°** only; speed **exactly 2.0 deg/s**; one `0xA8`; session cap **25 s**.
+4. Abort on Ctrl+C, timeout, invalid/unexpected reply, voltage outside 22–26 V, or error byte ≠ `0x00`.
+5. Startup RX drain (ignore all leftovers), then exact-`0x81` residue drains before preflight and after stop. Stop frames are **not** accepted during active `0x9A` / `0x92` / `0xA8` waits.
+6. Send `0x81` once after the pre-stop +2.0 s settled sample (and on every opened-bus exit path).
+
+### Procedure
+
+State 1 → start `0x92` → one `0xA8` → `0x92` at +0.25/+0.5/+1.0/+2.0 s (pre-stop settled) → State 1 → `0x81` → `0x92` at +0.25/+0.5/+1.0/+2.0/+5.0/+10.0 s → final State 1. CSV/JSON include move error and drift vs pre-stop settled and vs post-stop +0.25 s.
+
+```bash
+# Dry-run (default)
+acrobat-post-stop-drift \
+  --config configs/default.yaml \
+  --confirm-drift \
+  --delta-deg 0.25
+
+# Live
+acrobat-post-stop-drift \
+  --config configs/default.yaml \
+  --confirm-drift \
+  --live \
+  --delta-deg 0.25
+```
+
 ## Run artifacts
 
 Each live or dry-run invocation writes:
@@ -253,7 +286,7 @@ Standard classical CAN, DLC = 8.
 | Read single-turn | `0x94` | Readable via `MotorCAN` |
 | Read state 1 | `0x9A` | Voltage + error byte |
 | Read state 2 | `0x9C` | Readable; current not treated as torque |
-| Incremental angle | `0xA8` | incremental-position-test and actuator-characterize only |
+| Incremental angle | `0xA8` | incremental-position-test, actuator-characterize, post-stop-drift |
 
 Encoder `0x90`: `DATA[2:3]` corrected, `DATA[4:5]` raw, `DATA[6:7]` offset, little-endian uint16. Observed offset `0x2D26` = 11558. Relation: `corrected = (raw - offset) mod 16384`.
 
@@ -284,6 +317,7 @@ Console scripts after install:
 - `acrobat-estop`
 - `acrobat-incremental-position-test`
 - `acrobat-actuator-characterize`
+- `acrobat-post-stop-drift`
 
 ## License
 
