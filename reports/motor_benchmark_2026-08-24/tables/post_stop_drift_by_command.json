@@ -1,0 +1,68 @@
+[
+  {
+    "move_error_mean_abs_deg": 0.010000000000000009,
+    "move_error_mean_deg": 0.010000000000000009,
+    "n": 1,
+    "relaxation_mean_abs_deg": 0.14000000000000012,
+    "relaxation_mean_deg": 0.14000000000000012,
+    "relaxation_stdev_deg": null,
+    "requested_delta_deg": -0.5,
+    "settled_delta_mean_deg": -0.49,
+    "settled_delta_stdev_deg": null
+  },
+  {
+    "move_error_mean_abs_deg": 0.010000000000000009,
+    "move_error_mean_deg": -0.010000000000000009,
+    "n": 1,
+    "relaxation_mean_abs_deg": 0.10999999999999988,
+    "relaxation_mean_deg": 0.10999999999999988,
+    "relaxation_stdev_deg": null,
+    "requested_delta_deg": -0.25,
+    "settled_delta_mean_deg": -0.26,
+    "settled_delta_stdev_deg": null
+  },
+  {
+    "move_error_mean_abs_deg": 0.010000000000000092,
+    "move_error_mean_deg": -0.010000000000000092,
+    "n": 1,
+    "relaxation_mean_abs_deg": 0.07000000000000006,
+    "relaxation_mean_deg": 0.07000000000000006,
+    "relaxation_stdev_deg": null,
+    "requested_delta_deg": -0.1,
+    "settled_delta_mean_deg": -0.1100000000000001,
+    "settled_delta_stdev_deg": null
+  },
+  {
+    "move_error_mean_abs_deg": 0.010000000000000092,
+    "move_error_mean_deg": 0.010000000000000092,
+    "n": 1,
+    "relaxation_mean_abs_deg": 0.050000000000000044,
+    "relaxation_mean_deg": -0.050000000000000044,
+    "relaxation_stdev_deg": null,
+    "requested_delta_deg": 0.1,
+    "settled_delta_mean_deg": 0.1100000000000001,
+    "settled_delta_stdev_deg": null
+  },
+  {
+    "move_error_mean_abs_deg": 0.010000000000000009,
+    "move_error_mean_deg": -0.010000000000000009,
+    "n": 1,
+    "relaxation_mean_abs_deg": 0.1499999999999999,
+    "relaxation_mean_deg": -0.1499999999999999,
+    "relaxation_stdev_deg": null,
+    "requested_delta_deg": 0.25,
+    "settled_delta_mean_deg": 0.24,
+    "settled_delta_stdev_deg": null
+  },
+  {
+    "move_error_mean_abs_deg": 0.0,
+    "move_error_mean_deg": 0.0,
+    "n": 1,
+    "relaxation_mean_abs_deg": 0.28,
+    "relaxation_mean_deg": -0.28,
+    "relaxation_stdev_deg": null,
+    "requested_delta_deg": 0.5,
+    "settled_delta_mean_deg": 0.5,
+    "settled_delta_stdev_deg": null
+  }
+]

@@ -1,0 +1,156 @@
+[
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "Timed out waiting for reply 0x92 from 0x141 on can0",
+    "ok": false,
+    "run_name": "angle_read_142527",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "Timed out waiting for reply 0x92 from 0x141 on can0",
+    "ok": false,
+    "run_name": "angle_read_142542",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "",
+    "ok": true,
+    "run_name": "angle_read_142743",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "",
+    "ok": true,
+    "run_name": "angle_read_142935",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "",
+    "ok": true,
+    "run_name": "angle_read_143632",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "",
+    "ok": true,
+    "run_name": "angle_read_143714",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "",
+    "ok": true,
+    "run_name": "angle_read_143816",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "angle_read",
+    "failures": "",
+    "ok": true,
+    "run_name": "angle_read_143938",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "health_check",
+    "failures": "Timed out waiting for reply 0x9A from 0x241 on can0",
+    "ok": false,
+    "run_name": "health_check_134142",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "health_check",
+    "failures": "Timed out waiting for reply 0x9A from 0x241 on can0",
+    "ok": false,
+    "run_name": "health_check_134201",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "health_check",
+    "failures": "Timed out waiting for reply 0x9A from 0x241 on can0",
+    "ok": false,
+    "run_name": "health_check_135439",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "health_check",
+    "failures": "Timed out waiting for reply 0x9A from 0x241 on can0",
+    "ok": false,
+    "run_name": "health_check_135629",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "health_check",
+    "failures": "",
+    "ok": true,
+    "run_name": "health_check_141536",
+    "voltage_v": null
+  },
+  {
+    "angle_deg": null,
+    "date": "2026-08-24",
+    "dry_run": false,
+    "error_byte": null,
+    "experiment": "health_check",
+    "failures": "",
+    "ok": true,
+    "run_name": "health_check_131920",
+    "voltage_v": null
+  }
+]

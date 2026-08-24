@@ -1,0 +1,3 @@
+date,run_name,dry_run,ok,samples_requested,samples_recorded,interval_s,corrected_mean,corrected_stdev,corrected_min,corrected_max,corrected_unique,precheck_voltage_v,precheck_error_byte
+2026-08-23,encoder_noise_141605,False,True,20,20,0.1,11385.4,0.5026246899500346,11385,11386,2,24.0,0
+2026-08-23,encoder_noise_141856,False,True,200,200,0.05,11386.0,0.0,11386,11386,1,24.0,0

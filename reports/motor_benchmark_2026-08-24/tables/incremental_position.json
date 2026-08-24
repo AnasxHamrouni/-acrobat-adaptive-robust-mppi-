@@ -1,0 +1,72 @@
+[
+  {
+    "angle_before_deg": 1.45,
+    "command_hex": "A8 00 02 00 19 00 00 00",
+    "date": "2026-08-23",
+    "delta_deg": 0.25,
+    "dry_run": false,
+    "failures": "",
+    "ok": true,
+    "postflight_voltage_v": null,
+    "preflight_voltage_v": 24.0,
+    "run_name": "incremental_position_153312",
+    "settled_delta_deg": null,
+    "speed_dps": 2.0
+  },
+  {
+    "angle_before_deg": 1.47,
+    "command_hex": "A8 00 02 00 19 00 00 00",
+    "date": "2026-08-23",
+    "delta_deg": 0.25,
+    "dry_run": false,
+    "failures": "",
+    "ok": true,
+    "postflight_voltage_v": null,
+    "preflight_voltage_v": 24.0,
+    "run_name": "incremental_position_153442",
+    "settled_delta_deg": null,
+    "speed_dps": 2.0
+  },
+  {
+    "angle_before_deg": 1.47,
+    "command_hex": "A8 00 02 00 19 00 00 00",
+    "date": "2026-08-23",
+    "delta_deg": 0.25,
+    "dry_run": false,
+    "failures": "",
+    "ok": true,
+    "postflight_voltage_v": null,
+    "preflight_voltage_v": 24.0,
+    "run_name": "incremental_position_153453",
+    "settled_delta_deg": null,
+    "speed_dps": 2.0
+  },
+  {
+    "angle_before_deg": 1.47,
+    "command_hex": "A8 00 02 00 19 00 00 00",
+    "date": "2026-08-23",
+    "delta_deg": 0.25,
+    "dry_run": false,
+    "failures": "",
+    "ok": true,
+    "postflight_voltage_v": 24.0,
+    "preflight_voltage_v": 24.0,
+    "run_name": "incremental_position_154332",
+    "settled_delta_deg": null,
+    "speed_dps": 2.0
+  },
+  {
+    "angle_before_deg": 1.51,
+    "command_hex": "A8 00 02 00 E7 FF FF FF",
+    "date": "2026-08-23",
+    "delta_deg": -0.25,
+    "dry_run": false,
+    "failures": "",
+    "ok": true,
+    "postflight_voltage_v": 24.0,
+    "preflight_voltage_v": 24.0,
+    "run_name": "incremental_position_154427",
+    "settled_delta_deg": null,
+    "speed_dps": 2.0
+  }
+]

@@ -1,0 +1,6 @@
+date,run_name,dry_run,ok,mode,planned_steps,completed_steps,aborted_steps,abort_reason,asymmetry_plus_minus_0_25,net_final_angle_drift_deg,command_error_mean_abs,command_error_max_abs
+2026-08-23,actuator_characterize_155818,False,False,bidirectional-repeatability,6,0,6,Unexpected CAN frame id=0x141 data=81 00 00 00 00 00 00 00,,,,
+2026-08-23,actuator_characterize_160530,False,,bidirectional-repeatability,6,0,6,operator_did_not_confirm,,,,
+2026-08-23,actuator_characterize_160545,False,False,bidirectional-repeatability,6,1,5,Unexpected CAN frame id=0x141 data=81 00 00 00 00 00 00 00,,0.2400000000000002,0.009999999999999787,0.009999999999999787
+2026-08-23,actuator_characterize_161113,False,False,bidirectional-repeatability,6,0,6,Unexpected CAN frame id=0x141 data=81 00 00 00 00 00 00 00,,,,
+2026-08-23,actuator_characterize_161432,False,True,bidirectional-repeatability,6,6,0,,0.0,-0.32999999999999985,0.010000000000000009,0.010000000000000009

@@ -1,0 +1,34 @@
+[
+  {
+    "corrected_max": 11386,
+    "corrected_mean": 11385.4,
+    "corrected_min": 11385,
+    "corrected_stdev": 0.5026246899500346,
+    "corrected_unique": 2,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "interval_s": 0.1,
+    "ok": true,
+    "precheck_error_byte": 0,
+    "precheck_voltage_v": 24.0,
+    "run_name": "encoder_noise_141605",
+    "samples_recorded": 20,
+    "samples_requested": 20
+  },
+  {
+    "corrected_max": 11386,
+    "corrected_mean": 11386.0,
+    "corrected_min": 11386,
+    "corrected_stdev": 0.0,
+    "corrected_unique": 1,
+    "date": "2026-08-23",
+    "dry_run": false,
+    "interval_s": 0.05,
+    "ok": true,
+    "precheck_error_byte": 0,
+    "precheck_voltage_v": 24.0,
+    "run_name": "encoder_noise_141856",
+    "samples_recorded": 200,
+    "samples_requested": 200
+  }
+]

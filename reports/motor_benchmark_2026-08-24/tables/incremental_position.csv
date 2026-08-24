@@ -1,0 +1,6 @@
+date,run_name,dry_run,ok,delta_deg,speed_dps,command_hex,angle_before_deg,settled_delta_deg,preflight_voltage_v,postflight_voltage_v,failures
+2026-08-23,incremental_position_153312,False,True,0.25,2.0,A8 00 02 00 19 00 00 00,1.45,,24.0,,
+2026-08-23,incremental_position_153442,False,True,0.25,2.0,A8 00 02 00 19 00 00 00,1.47,,24.0,,
+2026-08-23,incremental_position_153453,False,True,0.25,2.0,A8 00 02 00 19 00 00 00,1.47,,24.0,,
+2026-08-23,incremental_position_154332,False,True,0.25,2.0,A8 00 02 00 19 00 00 00,1.47,,24.0,24.0,
+2026-08-23,incremental_position_154427,False,True,-0.25,2.0,A8 00 02 00 E7 FF FF FF,1.51,,24.0,24.0,

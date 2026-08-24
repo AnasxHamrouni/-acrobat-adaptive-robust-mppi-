@@ -1,0 +1,14 @@
+{
+  "counts_by_experiment": {
+    "actuator_characterize": 5,
+    "angle_read": 8,
+    "encoder_noise": 2,
+    "health_check": 6,
+    "incremental_position": 5,
+    "post_stop_drift": 7
+  },
+  "disclaimer": "INTERNAL MOTOR ANGLE ONLY \u2014 not output-shaft or Acrobat joint accuracy. MS12025 V3 multi-turn 0x92 uses signed little-endian DATA[1:7] at 0.01 deg/LSB; clockwise is positive. Motion uses incremental 0xA8 at 2.0 deg/s; stop is 0x81.",
+  "dry_run_count": 0,
+  "live_run_count": 33,
+  "parse_warning_count": 0
+}
