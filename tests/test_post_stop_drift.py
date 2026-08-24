@@ -12,6 +12,7 @@ import pytest
 from acrobat.cli.incremental_position import POST_COMMAND_SAMPLE_OFFSETS_S
 from acrobat.cli.post_stop_drift import (
     OPERATOR_CONFIRM,
+    OPERATOR_EXTENDED_CONFIRM,
     POST_STOP_SAMPLE_OFFSETS_S,
     main,
     run_post_stop_drift,
@@ -36,6 +37,10 @@ def _noop_countdown(*_args: object, **_kwargs: object) -> None:
 
 def _confirm() -> str:
     return OPERATOR_CONFIRM
+
+
+def _confirm_extended() -> str:
+    return OPERATOR_EXTENDED_CONFIRM
 
 
 def _tmp_config(tmp_path: Path, *, timeout_s: float | None = None):
@@ -205,6 +210,9 @@ def test_happy_path_schedule_and_one_stop(
     assert summary["drift_vs_post_stop_025_deg"]["10"] == pytest.approx(0.0)
     assert summary["stop_sent"] is True
     assert summary["config_hash_sha256"]
+    assert summary["range_level"] == "baseline"
+    assert summary["extended_range"] is False
+    assert summary["operator_confirmed_extended"] is False
     csv_text = next(tmp_path.rglob("raw.csv")).read_text()
     assert "pre_stop_sample" in csv_text
     assert "post_stop_sample" in csv_text
@@ -406,3 +414,184 @@ def test_session_timeout_sends_one_stop(
     assert rc == 1
     assert _sent_cmds(bus).count(0xA8) == 1
     assert _sent_cmds(bus).count(0x81) == 1
+
+
+def test_reject_half_degree_without_extended_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_bus(**_kwargs: object) -> None:
+        raise AssertionError("CAN must not open when ±0.50 rejected")
+
+    monkeypatch.setattr("acrobat.motor.can.Bus", fail_bus)
+    for delta in ("0.50", "-0.50"):
+        assert (
+            main(
+                [
+                    "--confirm-drift",
+                    "--live",
+                    "--delta-deg",
+                    delta,
+                    "--config",
+                    str(ROOT / "configs" / "example.yaml"),
+                ]
+            )
+            == 2
+        )
+
+
+def test_accept_half_degree_dry_run_with_extended_range(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_bus(**_kwargs: object) -> None:
+        raise AssertionError("dry-run extended must not open CAN")
+
+    monkeypatch.setattr("acrobat.motor.can.Bus", fail_bus)
+    monkeypatch.chdir(tmp_path)
+    for delta in (0.50, -0.50):
+        rc = main(
+            [
+                "--confirm-drift",
+                "--extended-range",
+                "--delta-deg",
+                str(delta),
+                "--config",
+                str(ROOT / "configs" / "example.yaml"),
+            ]
+        )
+        assert rc == 0
+    summaries = list(tmp_path.rglob("summary.json"))
+    assert len(summaries) == 2
+    for path in summaries:
+        summary = json.loads(path.read_text())
+        assert summary["dry_run"] is True
+        assert summary["extended_range"] is True
+        assert summary["range_level"] == "extended"
+        assert summary["operator_confirmed_extended"] is False
+        assert abs(summary["requested_delta_deg"]) == pytest.approx(0.50)
+        assert summary["command_hex"].startswith("A8 00 02 00")
+
+
+def test_reject_above_half_even_with_extended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_bus(**_kwargs: object) -> None:
+        raise AssertionError("CAN must not open above ±0.50")
+
+    monkeypatch.setattr("acrobat.motor.can.Bus", fail_bus)
+    assert (
+        main(
+            [
+                "--confirm-drift",
+                "--live",
+                "--extended-range",
+                "--delta-deg",
+                "0.51",
+                "--config",
+                str(ROOT / "configs" / "example.yaml"),
+            ]
+        )
+        == 2
+    )
+
+
+def test_live_extended_requires_both_confirmations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_bus(**_kwargs: object) -> None:
+        raise AssertionError("CAN must not open without EXTENDED")
+
+    monkeypatch.setattr("acrobat.motor.can.Bus", fail_bus)
+    rc = run_post_stop_drift(
+        _tmp_config(tmp_path),
+        delta_deg=0.50,
+        speed_dps=2.0,
+        dry_run=False,
+        extended_range=True,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        extended_confirm_fn=lambda: "nope",
+    )
+    assert rc == 2
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["abort_reason"] == "operator_did_not_confirm_extended"
+    assert summary["operator_confirmed_extended"] is False
+
+
+def test_live_extended_missing_confirm_blocks_can(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_bus(**_kwargs: object) -> None:
+        raise AssertionError("CAN must not open without CONFIRM")
+
+    monkeypatch.setattr("acrobat.motor.can.Bus", fail_bus)
+    rc = run_post_stop_drift(
+        _tmp_config(tmp_path),
+        delta_deg=0.50,
+        speed_dps=2.0,
+        dry_run=False,
+        extended_range=True,
+        countdown_fn=_noop_countdown,
+        confirm_fn=lambda: "nope",
+        extended_confirm_fn=_confirm_extended,
+    )
+    assert rc == 2
+
+
+def test_live_extended_happy_path_one_a8_one_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bus = FakeBus()
+    _queue_happy(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_post_stop_drift(
+        _tmp_config(tmp_path),
+        delta_deg=0.50,
+        speed_dps=2.0,
+        dry_run=False,
+        extended_range=True,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        extended_confirm_fn=_confirm_extended,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 0
+    assert _sent_cmds(bus).count(0xA8) == 1
+    assert _sent_cmds(bus).count(0x81) == 1
+    assert set(_sent_cmds(bus)) <= _ALLOWED
+    a8_idx = _sent_cmds(bus).index(0xA8)
+    assert bytes(bus.sent[a8_idx].data) == build_incremental_angle(
+        angle_deg=0.50, speed_dps=2.0
+    )
+    out = capsys.readouterr().out
+    assert "EXTENDED-RANGE CHARACTERIZATION" in out
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["range_level"] == "extended"
+    assert summary["extended_range"] is True
+    assert summary["operator_confirmed_extended"] is True
+    assert summary["requested_delta_deg"] == pytest.approx(0.50)
+    csv_text = next(tmp_path.rglob("raw.csv")).read_text()
+    assert "extended" in csv_text
+
+
+def test_baseline_tenth_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bus = FakeBus()
+    _queue_happy(bus)
+    _install_bus(monkeypatch, bus)
+    rc = run_post_stop_drift(
+        _tmp_config(tmp_path),
+        delta_deg=0.10,
+        speed_dps=2.0,
+        dry_run=False,
+        countdown_fn=_noop_countdown,
+        confirm_fn=_confirm,
+        sleep_fn=lambda _s: None,
+    )
+    assert rc == 0
+    assert _sent_cmds(bus).count(0xA8) == 1
+    assert _sent_cmds(bus).count(0x81) == 1
+    summary = json.loads(next(tmp_path.rglob("summary.json")).read_text())
+    assert summary["range_level"] == "baseline"
+    assert summary["extended_range"] is False
+    assert summary["operator_confirmed_extended"] is False

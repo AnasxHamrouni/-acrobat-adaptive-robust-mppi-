@@ -31,6 +31,8 @@ FIRST_CHARACTERIZE_SESSION_S: Final[float] = 90.0
 CHARACTERIZE_ALLOWED_ABS_DEG: Final[tuple[float, ...]] = (0.10, 0.25)
 FIRST_POST_STOP_DRIFT_SESSION_S: Final[float] = 25.0
 POST_STOP_DRIFT_ALLOWED_ABS_DEG: Final[tuple[float, ...]] = CHARACTERIZE_ALLOWED_ABS_DEG
+POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG: Final[float] = 0.50
+POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG: Final[float] = FIRST_INCREMENTAL_ABS_DEG
 
 
 def require_armed(armed: bool, *, action: str) -> None:
@@ -185,15 +187,52 @@ def validate_post_stop_drift_move(
     speed_dps: float,
     safety: SafetyConfig,
     armed: bool,
+    extended_range: bool = False,
 ) -> None:
-    """YAML caps plus post-stop-drift window (0.10/0.25 deg at 2.0 deg/s)."""
+    """YAML caps plus post-stop-drift window.
 
-    validate_characterization_step(
+    Baseline (default): magnitudes 0.10 / 0.25 deg only at 2.0 deg/s.
+    Extended (``extended_range=True``): any |delta| <= 0.50 deg at 2.0 deg/s.
+    Requests with |delta| > 0.25 deg require ``extended_range=True``.
+    """
+
+    validate_incremental_move(
         angle_deg=angle_deg,
         speed_dps=speed_dps,
         safety=safety,
         armed=armed,
     )
+    if not math.isclose(
+        speed_dps, FIRST_INCREMENTAL_SPEED_DPS, rel_tol=0.0, abs_tol=1e-9
+    ):
+        raise SafetyError(
+            f"Requested speed {speed_dps} deg/s is outside the first-version "
+            f"CLI window of {FIRST_INCREMENTAL_SPEED_DPS:.1f}–"
+            f"{FIRST_INCREMENTAL_SPEED_DPS:.1f} deg/s"
+        )
+    abs_deg = abs(angle_deg)
+    if extended_range:
+        if abs_deg > POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG:
+            raise SafetyError(
+                f"Requested |angle| {abs_deg:.4f} deg exceeds the extended-range "
+                f"post-stop-drift cap of {POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG} deg"
+            )
+        return
+    if abs_deg > POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG:
+        raise SafetyError(
+            f"Requested |angle| {abs_deg:.4f} deg exceeds the baseline "
+            f"±{POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG} deg window; pass "
+            "--extended-range for |delta| up to "
+            f"{POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG} deg"
+        )
+    if not any(
+        math.isclose(abs_deg, allowed, rel_tol=0.0, abs_tol=1e-9)
+        for allowed in POST_STOP_DRIFT_ALLOWED_ABS_DEG
+    ):
+        raise SafetyError(
+            f"Requested |angle| {abs_deg:.4f} deg is not a baseline post-stop-drift "
+            f"magnitude ({', '.join(str(v) for v in POST_STOP_DRIFT_ALLOWED_ABS_DEG)} deg)"
+        )
 
 
 def validate_characterization_sequence(

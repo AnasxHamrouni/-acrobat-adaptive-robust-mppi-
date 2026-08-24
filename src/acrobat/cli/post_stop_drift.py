@@ -33,12 +33,15 @@ from acrobat.safety import (
     FIRST_INCREMENTAL_SPEED_DPS,
     FIRST_POST_STOP_DRIFT_SESSION_S,
     POST_STOP_DRIFT_ALLOWED_ABS_DEG,
+    POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG,
+    POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG,
     require_healthy_state1,
     validate_post_stop_drift_move,
     warn_and_countdown,
 )
 
 OPERATOR_CONFIRM = "CONFIRM"
+OPERATOR_EXTENDED_CONFIRM = "EXTENDED"
 POST_STOP_SAMPLE_OFFSETS_S: tuple[float, ...] = (0.25, 0.50, 1.0, 2.0, 5.0, 10.0)
 
 CSV_FIELDS = (
@@ -52,6 +55,8 @@ CSV_FIELDS = (
     "command",
     "requested_delta_deg",
     "speed_dps",
+    "range_level",
+    "extended_range",
     "voltage_v",
     "error_byte",
     "angle_deg",
@@ -67,6 +72,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser(
         "Measure internal motor-angle drift after one incremental 0xA8 and stop 0x81. "
         "Default is dry-run. Requires --confirm-drift and --live for CAN. "
+        f"Baseline |delta| <= {POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG} deg "
+        f"(magnitudes {', '.join(str(v) for v in POST_STOP_DRIFT_ALLOWED_ABS_DEG)}); "
+        f"pass --extended-range for |delta| <= {POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG} deg. "
         "Does not send 0x88, 0xA0, 0xA1, 0xA2, or 0xA4. "
         "Internal motor-angle only, not output-shaft accuracy."
     )
@@ -75,8 +83,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=float,
         required=True,
         help=(
-            "Signed increment in degrees "
-            f"(allowed |delta|: {', '.join(str(v) for v in POST_STOP_DRIFT_ALLOWED_ABS_DEG)})"
+            "Signed increment in degrees. Baseline: "
+            f"{', '.join(str(v) for v in POST_STOP_DRIFT_ALLOWED_ABS_DEG)} deg. "
+            f"With --extended-range: |delta| <= {POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG}"
         ),
     )
     parser.add_argument(
@@ -94,6 +103,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--live",
         action="store_true",
         help="Open CAN and transmit. Without this flag the tool is dry-run.",
+    )
+    parser.add_argument(
+        "--extended-range",
+        action="store_true",
+        help=(
+            f"Permit |delta| up to {POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG} deg. "
+            "Required when |delta| > "
+            f"{POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG}. Live runs need a second "
+            f"typed {OPERATOR_EXTENDED_CONFIRM!r} after CONFIRM."
+        ),
     )
     args = parser.parse_args(argv)
     configure_logging(args.verbose)
@@ -115,6 +134,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             speed_dps=args.speed_dps,
             safety=config.safety,
             armed=True,
+            extended_range=bool(args.extended_range),
         )
     except AcrobatError as exc:
         print(f"Rejected: {exc}", file=sys.stderr)
@@ -125,6 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         delta_deg=args.delta_deg,
         speed_dps=args.speed_dps,
         dry_run=dry_run,
+        extended_range=bool(args.extended_range),
     )
 
 
@@ -134,8 +155,10 @@ def run_post_stop_drift(
     delta_deg: float,
     speed_dps: float,
     dry_run: bool,
+    extended_range: bool = False,
     countdown_fn: Callable[..., None] | None = None,
     confirm_fn: Callable[[], str] | None = None,
+    extended_confirm_fn: Callable[[], str] | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     monotonic_fn: Callable[[], float] = time.monotonic,
     drain_window_s: float | None = None,
@@ -144,12 +167,22 @@ def run_post_stop_drift(
 ) -> int:
     """Run one 0xA8 then measure post-stop angle drift. CAN only when not dry_run."""
 
+    validate_post_stop_drift_move(
+        angle_deg=delta_deg,
+        speed_dps=speed_dps,
+        safety=config.safety,
+        armed=True,
+        extended_range=extended_range,
+    )
+
     command = build_incremental_angle(angle_deg=delta_deg, speed_dps=speed_dps)
     countdown_s = max(5.0, float(config.safety.motion_countdown_s))
     do_countdown = countdown_fn or warn_and_countdown
     drain_window = STARTUP_DRAIN_S if drain_window_s is None else float(drain_window_s)
     do_drain_sleep = drain_sleep_fn or time.sleep
     do_drain_monotonic = drain_monotonic_fn or time.monotonic
+    range_level = "extended" if extended_range else "baseline"
+    operator_confirmed_extended = False
 
     run = create_run_directory(config, "post_stop_drift")
     write_config_snapshot(run, config)
@@ -161,8 +194,12 @@ def run_post_stop_drift(
         armed=True,
         extra={
             "delta_deg": delta_deg,
+            "requested_delta_deg": delta_deg,
             "speed_dps": speed_dps,
             "command_hex": payload_hex(command),
+            "range_level": range_level,
+            "extended_range": extended_range,
+            "operator_confirmed_extended": operator_confirmed_extended,
             "measurement": (
                 "internal motor-angle post-stop drift; "
                 "not external output-shaft accuracy"
@@ -185,6 +222,7 @@ def run_post_stop_drift(
         f"response ID: 0x{config.motor.response_id:03X}"
     )
     print(f"  delta: {delta_deg:+.2f} deg  speed: {speed_dps:.1f} deg/s")
+    print(f"  range_level: {range_level}  extended_range: {extended_range}")
     print(f"  packed 0xA8: {payload_hex(command)}")
     print(f"  dry-run: {dry_run}  (default dry-run; --live required for CAN)")
     print(f"  session cap: {FIRST_POST_STOP_DRIFT_SESSION_S:.0f} s")
@@ -202,6 +240,12 @@ def run_post_stop_drift(
     )
     print("  this tool never sends 0x88, 0xA0, 0xA1, 0xA2, or 0xA4", flush=True)
     print(f"  run dir: {run.path}", flush=True)
+    if extended_range:
+        print(
+            "EXTENDED-RANGE CHARACTERIZATION: requested delta exceeds the "
+            "validated ±0.25° baseline.",
+            flush=True,
+        )
 
     summary: dict[str, object] = {
         "test_name": "post_stop_drift",
@@ -213,6 +257,9 @@ def run_post_stop_drift(
         "dry_run": dry_run,
         "requested_delta_deg": delta_deg,
         "speed_dps": speed_dps,
+        "range_level": range_level,
+        "extended_range": extended_range,
+        "operator_confirmed_extended": operator_confirmed_extended,
         "command_hex": payload_hex(command),
         "config_path": str(config.source_path) if config.source_path else None,
         "config_hash_sha256": config_hash,
@@ -235,6 +282,8 @@ def run_post_stop_drift(
             command=command[0],
             requested_delta_deg=delta_deg,
             speed_dps=speed_dps,
+            range_level=range_level,
+            extended_range=extended_range,
             note="planned single 0xA8",
         )
 
@@ -267,6 +316,26 @@ def run_post_stop_drift(
             write_json(run.summary_path, summary)
             return 2
 
+        if extended_range:
+            print(
+                "EXTENDED-RANGE CHARACTERIZATION: requested delta exceeds the "
+                "validated ±0.25° baseline.",
+                flush=True,
+            )
+            typed_ext = (extended_confirm_fn or _prompt_extended_confirm)()
+            if typed_ext != OPERATOR_EXTENDED_CONFIRM:
+                print(
+                    f"Refusing extended-range live motion: expected exactly "
+                    f"{OPERATOR_EXTENDED_CONFIRM!r}. CAN was not opened.",
+                    file=sys.stderr,
+                )
+                summary["abort_reason"] = "operator_did_not_confirm_extended"
+                summary["operator_confirmed_extended"] = False
+                write_json(run.summary_path, summary)
+                return 2
+            operator_confirmed_extended = True
+            summary["operator_confirmed_extended"] = True
+
         return _live(
             config=config,
             run=run,
@@ -275,6 +344,8 @@ def run_post_stop_drift(
             command=command,
             delta_deg=delta_deg,
             speed_dps=speed_dps,
+            range_level=range_level,
+            extended_range=extended_range,
             drain_window=drain_window,
             sleep_fn=sleep_fn,
             monotonic_fn=monotonic_fn,
@@ -292,6 +363,8 @@ def _live(
     command: bytes,
     delta_deg: float,
     speed_dps: float,
+    range_level: str,
+    extended_range: bool,
     drain_window: float,
     sleep_fn: Callable[[float], None],
     monotonic_fn: Callable[[], float],
@@ -310,6 +383,7 @@ def _live(
     final_state = None
     motion_reply: bytes | None = None
     stop_sent = False
+    range_kw = {"range_level": range_level, "extended_range": extended_range}
 
     try:
         with MotorCAN(config, armed=True, dry_run=False) as motor:
@@ -325,6 +399,7 @@ def _live(
                     monotonic_fn=do_drain_monotonic,
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
+                    **range_kw,
                 )
                 _drain_exact_stop_residue(
                     motor,
@@ -337,10 +412,13 @@ def _live(
                     phase="preflight",
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
+                    **range_kw,
                 )
 
                 preflight = motor.read_state1()
-                _finish_rx(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+                _finish_rx(
+                    csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps, **range_kw
+                )
                 _csv_row(
                     csv_log,
                     event="preflight_state1",
@@ -352,6 +430,7 @@ def _live(
                     error_byte=preflight.error_byte,
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
+                    **range_kw,
                 )
                 require_healthy_state1(preflight, config.safety)
                 print(
@@ -360,7 +439,9 @@ def _live(
                 )
 
                 start_angle = motor.read_multi_turn()
-                _finish_rx(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+                _finish_rx(
+                    csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps, **range_kw
+                )
                 _csv_row(
                     csv_log,
                     event="angle_before",
@@ -373,6 +454,7 @@ def _live(
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
                     note=f"layout={start_angle.layout}",
+                    **range_kw,
                 )
                 print(f"  start angle: {start_angle.angle_deg:.4f} deg")
 
@@ -385,7 +467,9 @@ def _live(
                     angle_deg=delta_deg, speed_dps=speed_dps
                 )
                 t0 = monotonic_fn()
-                _finish_rx(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+                _finish_rx(
+                    csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps, **range_kw
+                )
                 _csv_row(
                     csv_log,
                     event="a8_reply",
@@ -397,6 +481,7 @@ def _live(
                     speed_dps=speed_dps,
                     monotonic_s=t0,
                     note="accepted",
+                    **range_kw,
                 )
                 print(f"  0xA8 reply: {payload_hex(motion_reply)}")
 
@@ -412,6 +497,7 @@ def _live(
                     speed_dps=speed_dps,
                     sleep_fn=sleep_fn,
                     monotonic_fn=monotonic_fn,
+                    **range_kw,
                 )
                 pre_stop_settled = pre_stop_samples[-1][1]
                 move_error = pre_stop_settled.angle_deg - start_angle.angle_deg - delta_deg
@@ -421,7 +507,9 @@ def _live(
                 )
 
                 postflight = motor.read_state1()
-                _finish_rx(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+                _finish_rx(
+                    csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps, **range_kw
+                )
                 _csv_row(
                     csv_log,
                     event="postflight_state1",
@@ -433,6 +521,7 @@ def _live(
                     error_byte=postflight.error_byte,
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
+                    **range_kw,
                 )
                 require_healthy_state1(postflight, config.safety)
                 print(
@@ -444,7 +533,11 @@ def _live(
                 needs_exit_stop["needed"] = False
                 stop_sent = True
                 _flush_trace(
-                    csv_log, motor, requested_delta_deg=delta_deg, speed_dps=speed_dps
+                    csv_log,
+                    motor,
+                    requested_delta_deg=delta_deg,
+                    speed_dps=speed_dps,
+                    **range_kw,
                 )
                 _csv_row(
                     csv_log,
@@ -456,6 +549,7 @@ def _live(
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
                     note="post-settled 0x81",
+                    **range_kw,
                 )
                 print("  stop 0x81: sent")
                 t_stop = monotonic_fn()
@@ -471,6 +565,7 @@ def _live(
                     phase="post_stop",
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
+                    **range_kw,
                 )
 
                 post_stop_samples = _sample_angles(
@@ -486,10 +581,13 @@ def _live(
                     sleep_fn=sleep_fn,
                     monotonic_fn=monotonic_fn,
                     pre_stop_angle_deg=pre_stop_settled.angle_deg,
+                    **range_kw,
                 )
 
                 final_state = motor.read_state1()
-                _finish_rx(csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps)
+                _finish_rx(
+                    csv_log, motor, delta_deg=delta_deg, speed_dps=speed_dps, **range_kw
+                )
                 _csv_row(
                     csv_log,
                     event="final_state1",
@@ -501,6 +599,7 @@ def _live(
                     error_byte=final_state.error_byte,
                     requested_delta_deg=delta_deg,
                     speed_dps=speed_dps,
+                    **range_kw,
                 )
                 require_healthy_state1(final_state, config.safety)
                 print(
@@ -537,6 +636,7 @@ def _live(
                             motor,
                             requested_delta_deg=delta_deg,
                             speed_dps=speed_dps,
+                            **range_kw,
                         )
                         _csv_row(
                             csv_log,
@@ -548,6 +648,7 @@ def _live(
                             requested_delta_deg=delta_deg,
                             speed_dps=speed_dps,
                             note="exit-path 0x81",
+                            **range_kw,
                         )
                     except Exception:
                         print("Failed to send stop 0x81 during cleanup", file=sys.stderr)
@@ -704,6 +805,12 @@ def _prompt_confirm() -> str:
     return input(f"Type {OPERATOR_CONFIRM} to proceed: ").strip()
 
 
+def _prompt_extended_confirm() -> str:
+    return input(
+        f"Type {OPERATOR_EXTENDED_CONFIRM} to acknowledge extended-range motion: "
+    ).strip()
+
+
 def _config_hash(config: BenchConfig) -> str:
     raw = json.dumps(config.raw, sort_keys=True, default=str).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
@@ -718,6 +825,8 @@ def _drain_startup(
     monotonic_fn: Callable[[], float],
     requested_delta_deg: float,
     speed_dps: float,
+    range_level: str,
+    extended_range: bool,
 ) -> list[dict[str, object]]:
     frames = motor.drain_receive_queue(
         window_s=window_s,
@@ -743,6 +852,8 @@ def _drain_startup(
             command=payload[0] if payload else None,
             requested_delta_deg=requested_delta_deg,
             speed_dps=speed_dps,
+            range_level=range_level,
+            extended_range=extended_range,
             note="startup residue; not a protocol reply",
         )
     print(
@@ -768,6 +879,8 @@ def _drain_exact_stop_residue(
     phase: str,
     requested_delta_deg: float,
     speed_dps: float,
+    range_level: str,
+    extended_range: bool,
 ) -> None:
     frames = motor.drain_receive_queue(
         window_s=window_s,
@@ -799,6 +912,8 @@ def _drain_exact_stop_residue(
             command=payload[0] if payload else None,
             requested_delta_deg=requested_delta_deg,
             speed_dps=speed_dps,
+            range_level=range_level,
+            extended_range=extended_range,
             note=(
                 f"expected 0x81 cleanup residue ({phase})"
                 if expected
@@ -841,12 +956,19 @@ def _finish_rx(
     *,
     delta_deg: float,
     speed_dps: float,
+    range_level: str,
+    extended_range: bool,
 ) -> None:
     """Strict: any non-accepted RX (including stop residue) aborts."""
 
     _raise_if_unexpected(motor)
     _flush_trace(
-        csv_log, motor, requested_delta_deg=delta_deg, speed_dps=speed_dps
+        csv_log,
+        motor,
+        requested_delta_deg=delta_deg,
+        speed_dps=speed_dps,
+        range_level=range_level,
+        extended_range=extended_range,
     )
 
 
@@ -884,6 +1006,8 @@ def _sample_angles(
     speed_dps: float,
     sleep_fn: Callable[[float], None],
     monotonic_fn: Callable[[], float],
+    range_level: str,
+    extended_range: bool,
     pre_stop_angle_deg: float | None = None,
 ) -> list[tuple[float, MultiTurnAngle]]:
     samples: list[tuple[float, MultiTurnAngle]] = []
@@ -913,6 +1037,8 @@ def _sample_angles(
             motor,
             delta_deg=requested_delta_deg,
             speed_dps=speed_dps,
+            range_level=range_level,
+            extended_range=extended_range,
         )
         if event == "post_stop_sample" and abs(offset - 0.25) < 1e-9:
             post_stop_025 = reading.angle_deg
@@ -935,6 +1061,8 @@ def _sample_angles(
             monotonic_s=now,
             requested_delta_deg=requested_delta_deg,
             speed_dps=speed_dps,
+            range_level=range_level,
+            extended_range=extended_range,
             drift_vs_pre_stop_deg=drift_pre,
             drift_vs_post_stop_025_deg=drift_025,
             note=f"t+{offset:.3f}s layout={reading.layout}",
@@ -956,6 +1084,8 @@ def _csv_row(
     command: object = None,
     requested_delta_deg: float | None = None,
     speed_dps: float | None = None,
+    range_level: str | None = None,
+    extended_range: bool | None = None,
     voltage_v: float | None = None,
     error_byte: int | None = None,
     angle_deg: float | None = None,
@@ -980,6 +1110,8 @@ def _csv_row(
                 "" if requested_delta_deg is None else requested_delta_deg
             ),
             "speed_dps": "" if speed_dps is None else speed_dps,
+            "range_level": "" if range_level is None else range_level,
+            "extended_range": "" if extended_range is None else extended_range,
             "voltage_v": "" if voltage_v is None else f"{voltage_v:.2f}",
             "error_byte": "" if error_byte is None else f"0x{error_byte:02X}",
             "angle_deg": "" if angle_deg is None else f"{angle_deg:.4f}",

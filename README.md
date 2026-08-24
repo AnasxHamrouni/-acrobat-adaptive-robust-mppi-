@@ -235,14 +235,14 @@ acrobat-actuator-characterize \
 
 1. Pass **`--confirm-drift`**. Default is dry-run; pass **`--live`** for CAN.
 2. Live mode: 5 s countdown, then type **`CONFIRM`** before CAN opens.
-3. Hard limits: `|delta|` is **0.10° or 0.25°** only; speed **exactly 2.0 deg/s**; one `0xA8`; session cap **25 s**.
+3. Hard limits: baseline `|delta|` is **0.10° or 0.25°** only; speed **exactly 2.0 deg/s**; one `0xA8`; session cap **25 s**. Pass **`--extended-range`** to allow `|delta| ≤ 0.50°` (required when `|delta| > 0.25°`). Live extended-range runs print a warning and require a second typed acknowledgement **`EXTENDED`** after `CONFIRM`.
 4. Abort on Ctrl+C, timeout, invalid/unexpected reply, voltage outside 22–26 V, or error byte ≠ `0x00`.
 5. Startup RX drain (ignore all leftovers), then exact-`0x81` residue drains before preflight and after stop. Stop frames are **not** accepted during active `0x9A` / `0x92` / `0xA8` waits.
 6. Send `0x81` once after the pre-stop +2.0 s settled sample (and on every opened-bus exit path).
 
 ### Procedure
 
-State 1 → start `0x92` → one `0xA8` → `0x92` at +0.25/+0.5/+1.0/+2.0 s (pre-stop settled) → State 1 → `0x81` → `0x92` at +0.25/+0.5/+1.0/+2.0/+5.0/+10.0 s → final State 1. CSV/JSON include move error and drift vs pre-stop settled and vs post-stop +0.25 s.
+State 1 → start `0x92` → one `0xA8` → `0x92` at +0.25/+0.5/+1.0/+2.0 s (pre-stop settled) → State 1 → `0x81` → `0x92` at +0.25/+0.5/+1.0/+2.0/+5.0/+10.0 s → final State 1. CSV/JSON include move error and drift vs pre-stop settled and vs post-stop +0.25 s, plus `range_level` / `extended_range` / `operator_confirmed_extended`.
 
 ```bash
 # Dry-run (default)
@@ -251,12 +251,27 @@ acrobat-post-stop-drift \
   --confirm-drift \
   --delta-deg 0.25
 
-# Live
+# Live baseline
 acrobat-post-stop-drift \
   --config configs/default.yaml \
   --confirm-drift \
   --live \
   --delta-deg 0.25
+
+# Extended-range dry-run (±0.50°): packs payload, prints warning, no CAN
+acrobat-post-stop-drift \
+  --config configs/default.yaml \
+  --confirm-drift \
+  --extended-range \
+  --delta-deg 0.50
+
+# Extended-range live: CONFIRM then EXTENDED
+acrobat-post-stop-drift \
+  --config configs/default.yaml \
+  --confirm-drift \
+  --live \
+  --extended-range \
+  --delta-deg 0.50
 ```
 
 ## Run artifacts

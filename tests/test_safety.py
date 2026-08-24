@@ -158,6 +158,45 @@ def test_post_stop_drift_move_allows_tenth_and_quarter() -> None:
     )
 
 
+def test_post_stop_drift_rejects_half_without_extended() -> None:
+    with pytest.raises(SafetyError, match="extended-range"):
+        validate_post_stop_drift_move(
+            angle_deg=0.50, speed_dps=2.0, safety=_safety(), armed=True
+        )
+    with pytest.raises(SafetyError, match="extended-range"):
+        validate_post_stop_drift_move(
+            angle_deg=-0.50, speed_dps=2.0, safety=_safety(), armed=True
+        )
+
+
+def test_post_stop_drift_extended_allows_half() -> None:
+    validate_post_stop_drift_move(
+        angle_deg=0.50,
+        speed_dps=2.0,
+        safety=_safety(),
+        armed=True,
+        extended_range=True,
+    )
+    validate_post_stop_drift_move(
+        angle_deg=-0.50,
+        speed_dps=2.0,
+        safety=_safety(),
+        armed=True,
+        extended_range=True,
+    )
+
+
+def test_post_stop_drift_extended_rejects_above_half() -> None:
+    with pytest.raises(SafetyError, match="extended-range"):
+        validate_post_stop_drift_move(
+            angle_deg=0.51,
+            speed_dps=2.0,
+            safety=_safety(),
+            armed=True,
+            extended_range=True,
+        )
+
+
 def test_post_stop_drift_rejects_other_magnitude() -> None:
     with pytest.raises(SafetyError, match="magnitude"):
         validate_post_stop_drift_move(
