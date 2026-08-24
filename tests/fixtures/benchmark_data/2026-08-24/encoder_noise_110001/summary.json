@@ -4,7 +4,7 @@
   "dry_run": false,
   "samples_requested": 20,
   "samples_recorded": 20,
-  "interval_s": 0.05,
+  "interval_s": 0.1,
   "precheck_voltage_v": 24.0,
   "precheck_error_byte": 0,
   "corrected": {

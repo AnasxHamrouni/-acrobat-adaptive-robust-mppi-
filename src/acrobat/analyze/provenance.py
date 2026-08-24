@@ -7,8 +7,9 @@ import platform
 import subprocess
 import sys
 from datetime import datetime, timezone
+from importlib import metadata
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 from acrobat.analyze.models import RunPaths
 from acrobat.analyze.tables import write_json
@@ -37,32 +38,78 @@ def git_commit(cwd: Path | None = None) -> str | None:
         return None
 
 
+def git_dirty(cwd: Path | None = None) -> bool | None:
+    try:
+        out = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=cwd,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return bool(out.strip())
+
+
+def package_versions() -> dict[str, str]:
+    # Do not list live CAN transport package names here; analysis stays offline.
+    names = ("acrobat-bench", "matplotlib", "PyYAML", "pytest")
+    out: dict[str, str] = {}
+    for name in names:
+        try:
+            out[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            continue
+    return out
+
+
 def build_provenance(
     *,
-    input_root: Path,
+    input_root: Path | None,
     output_dir: Path,
-    runs: Iterable[RunPaths],
+    runs: Iterable[RunPaths] | None,
     include_dates: list[str] | None,
     formats: list[str],
     written_artifacts: Mapping[str, Path],
+    analysis_command: Sequence[str] | None = None,
+    prior_report_dir: Path | None = None,
+    report_style: str = "high_fidelity",
+    extra_source_files: Sequence[Path] | None = None,
 ) -> dict[str, Any]:
     source_files: list[dict[str, Any]] = []
-    for run in runs:
-        for label, path in (
-            ("summary", run.summary_path),
-            ("metadata", run.metadata_path),
-            ("csv", run.csv_path),
-            ("config", run.config_path),
-        ):
-            if path is None or not path.is_file():
+    if runs is not None:
+        for run in runs:
+            for label, path in (
+                ("summary", run.summary_path),
+                ("metadata", run.metadata_path),
+                ("csv", run.csv_path),
+                ("config", run.config_path),
+            ):
+                if path is None or not path.is_file():
+                    continue
+                source_files.append(
+                    {
+                        "run": run.name,
+                        "date": run.date,
+                        "experiment": run.experiment,
+                        "role": label,
+                        "path": str(path),
+                        "sha256": sha256_file(path),
+                        "bytes": path.stat().st_size,
+                    }
+                )
+
+    if extra_source_files:
+        for path in extra_source_files:
+            if not path.is_file():
                 continue
             source_files.append(
                 {
-                    "run": run.name,
-                    "date": run.date,
-                    "experiment": run.experiment,
-                    "role": label,
-                    "path": str(path),
+                    "run": None,
+                    "date": None,
+                    "experiment": None,
+                    "role": "prior_artifact",
+                    "path": str(path.resolve()),
                     "sha256": sha256_file(path),
                     "bytes": path.stat().st_size,
                 }
@@ -84,21 +131,28 @@ def build_provenance(
     return {
         "created_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
         "tool": "acrobat-analyze-benchmarks",
+        "analysis_command": list(analysis_command) if analysis_command else None,
+        "report_style": report_style,
         "offline": True,
         "can_opened": False,
         "raw_inputs_modified": False,
-        "input_root": str(input_root.resolve()),
-        "output_dir": str(output_dir.resolve()),
+        "input_root": None if input_root is None else str(Path(input_root).resolve()),
+        "prior_report_dir": (
+            None if prior_report_dir is None else str(Path(prior_report_dir).resolve())
+        ),
+        "output_dir": str(Path(output_dir).resolve()),
         "include_dates": include_dates,
         "formats": formats,
         "git_commit": git_commit(),
+        "git_dirty": git_dirty(),
         "python": sys.version,
         "platform": platform.platform(),
+        "package_versions": package_versions(),
         "source_files": source_files,
         "artifacts": artifacts,
         "measurement_disclaimer": (
-            "Derived from INTERNAL MOTOR ANGLE characterization only; "
-            "not external output-shaft accuracy."
+            "All reported angles are internal motor angles decoded from 0x92. "
+            "These results do not establish output-shaft or Acrobat joint accuracy."
         ),
     }
 

@@ -1,0 +1,14 @@
+{
+  "test_name": "actuator_characterize",
+  "ok": true,
+  "dry_run": false,
+  "mode": "bidirectional-repeatability",
+  "planned_steps": 6,
+  "completed_steps": 6,
+  "aborted_steps": 0,
+  "abort_reason": null,
+  "command_error_mean_abs": 0.01,
+  "command_error_max_abs": 0.01,
+  "net_final_angle_drift_deg": -0.33,
+  "asymmetry_plus_minus_0_25": 0.0
+}

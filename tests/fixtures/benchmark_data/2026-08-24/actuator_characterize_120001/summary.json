@@ -1,0 +1,10 @@
+{
+  "test_name": "actuator_characterize",
+  "ok": false,
+  "dry_run": false,
+  "mode": "bidirectional-repeatability",
+  "planned_steps": 6,
+  "completed_steps": 0,
+  "aborted_steps": 6,
+  "abort_reason": "Unexpected CAN frame id=0x141 data=81 00 00 00 00 00 00 00"
+}

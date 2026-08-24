@@ -1,0 +1,13 @@
+{
+  "test_name": "post_stop_drift",
+  "ok": false,
+  "dry_run": false,
+  "requested_delta_deg": 0.25,
+  "delta_deg": 0.25,
+  "speed_dps": 2.0,
+  "range_level": "baseline",
+  "extended_range": false,
+  "command_hex": "A8 00 02 00 19 00 00 00",
+  "stop_sent": false,
+  "abort_reason": "Error receiving: Network is down [Error Code 100]"
+}

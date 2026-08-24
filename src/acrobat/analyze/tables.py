@@ -43,6 +43,8 @@ def write_tables(output_dir: Path, bundle: Mapping[str, Any]) -> dict[str, Path]
         "inventory": bundle.get("inventory") or [],
         "post_stop_drift": bundle.get("post_stop_drift") or [],
         "post_stop_drift_by_command": bundle.get("post_stop_drift_by_command") or [],
+        "post_stop_drift_successful": bundle.get("post_stop_drift_successful") or [],
+        "dataset_quality": bundle.get("dataset_quality") or [],
         "encoder_noise": bundle.get("encoder_noise") or [],
         "actuator_characterize": bundle.get("actuator_characterize") or [],
         "incremental_position": bundle.get("incremental_position") or [],

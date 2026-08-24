@@ -22,8 +22,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("data"),
-        help="Root containing YYYY-MM-DD run folders (default: data)",
+        default=None,
+        help="Root containing YYYY-MM-DD run folders (default: data, unless --from-prior-report)",
+    )
+    parser.add_argument(
+        "--from-prior-report",
+        type=Path,
+        default=None,
+        help=(
+            "Rebuild a high-fidelity report from an existing immutable report's tables/ "
+            "(does not mutate that report or raw data/)"
+        ),
     )
     parser.add_argument(
         "--output",
@@ -41,8 +50,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--formats",
         nargs="+",
-        default=["png"],
-        help="Figure formats: png svg pdf (default: png)",
+        default=["png", "svg", "pdf"],
+        help="Figure formats: png svg pdf (default: png svg pdf)",
+    )
+    parser.add_argument(
+        "--report-style",
+        choices=("high_fidelity", "high-fidelity", "legacy"),
+        default="high_fidelity",
+        help="Report layout style (default: high_fidelity)",
     )
     parser.add_argument(
         "--exclude-dry-run",
@@ -63,14 +78,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     configure_logging(args.verbose)
 
+    argv_list = list(argv) if argv is not None else list(sys.argv[1:])
+    analysis_command = ["acrobat-analyze-benchmarks", *argv_list]
+
+    input_root = args.input
+    if args.from_prior_report is None and input_root is None:
+        input_root = Path("data")
+
+    report_style = str(args.report_style).replace("-", "_")
+
     try:
         result = run_benchmark_analysis(
-            input_root=args.input,
+            input_root=input_root,
             output_dir=args.output,
             include_dates=args.include_dates,
             formats=args.formats,
             include_dry_run=not args.exclude_dry_run,
             make_pdf_report=not args.no_pdf_report,
+            report_style=report_style,
+            prior_report_dir=args.from_prior_report,
+            analysis_command=analysis_command,
         )
     except (FileNotFoundError, FileExistsError, ValueError) as exc:
         print(f"analyze-benchmarks failed: {exc}", file=sys.stderr)
@@ -81,12 +108,23 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print("Acrobat offline motor benchmark analysis")
     print("  INTERNAL MOTOR ANGLE ONLY — not output-shaft accuracy")
-    print(f"  input:  {result['input_root']}")
+    if result.get("input_root"):
+        print(f"  input:  {result['input_root']}")
+    if result.get("prior_report_dir"):
+        print(f"  prior:  {result['prior_report_dir']}")
     print(f"  output: {result['output_dir']}")
     print(f"  runs:   {result['run_count']}")
     bundle = result["bundle"]
     assert isinstance(bundle, dict)
-    print(f"  live:   {bundle.get('live_run_count', 0)}  dry-run: {bundle.get('dry_run_count', 0)}")
+    print(
+        f"  live:   {bundle.get('live_run_count', 0)}  "
+        f"dry-run: {bundle.get('dry_run_count', 0)}"
+    )
+    exclusions = result.get("exclusions") or []
+    if exclusions:
+        print(f"  exclusions: {len(exclusions)}")
+        for row in exclusions:
+            print(f"    - {row.get('item')}: {row.get('reason')}")
     if result.get("plotting_error"):
         print(f"  plotting skipped: {result['plotting_error']}", file=sys.stderr)
     artifacts = result["artifacts"]

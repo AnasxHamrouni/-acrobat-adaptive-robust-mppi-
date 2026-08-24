@@ -1,4 +1,4 @@
-"""Derived metrics from loaded run records (internal motor-angle only)."""
+"""Derived metrics for offline motor-angle benchmark analysis."""
 
 from __future__ import annotations
 
@@ -9,10 +9,70 @@ from acrobat.analyze.models import RunRecord
 
 
 DISCLAIMER = (
-    "INTERNAL MOTOR ANGLE ONLY — not output-shaft or Acrobat joint accuracy. "
-    "MS12025 V3 multi-turn 0x92 uses signed little-endian DATA[1:7] at 0.01 deg/LSB; "
-    "clockwise is positive. Motion uses incremental 0xA8 at 2.0 deg/s; stop is 0x81."
+    "All reported angles are internal motor angles decoded from 0x92. "
+    "These results do not establish output-shaft or Acrobat joint accuracy."
 )
+
+SCOPE_STATEMENT = DISCLAIMER
+
+REPORT_TITLE = "Acrobat MS12025 V3 Motor Bench Characterization"
+REPORT_SUBTITLE = (
+    "Internal motor-angle behavior during incremental commands and post-stop relaxation"
+)
+
+INTERPRETATION_FOR_CONTROL = (
+    "0xA8 can be used as the tested low-speed incremental motion primitive for "
+    "internal motor-angle experiments. After 0x81, subsequent control must assume "
+    "that the observed angle can relax from the pre-stop settled value; use a "
+    "validated active-hold command or closed-loop correction if position retention "
+    "is required."
+)
+
+LIMITATIONS_BULLETS = (
+    "internal motor angle only",
+    "n=1 for each drift command",
+    "no external output-shaft or joint reference",
+    "no load/torque/current/temperature measurement",
+    "no validated active-hold mode",
+    "one completed six-step characterization run only",
+)
+
+
+def retained_increment_deg(
+    settled_increment_deg: float | None, relaxation_deg: float | None
+) -> float | None:
+    """retained_increment = settled_increment + relaxation."""
+
+    if settled_increment_deg is None or relaxation_deg is None:
+        return None
+    return float(settled_increment_deg) + float(relaxation_deg)
+
+
+def retained_fraction(
+    retained_increment: float | None, requested_increment_deg: float | None
+) -> float | None:
+    """retained_fraction = retained_increment / requested_increment."""
+
+    if retained_increment is None or requested_increment_deg is None:
+        return None
+    if abs(float(requested_increment_deg)) < 1e-15:
+        return None
+    return float(retained_increment) / float(requested_increment_deg)
+
+
+def enrich_post_stop_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Add retained_increment_deg and retained_fraction to one post-stop row."""
+
+    out = dict(row)
+    settled = _float(out.get("pre_stop_settled_delta_deg"))
+    relax = _float(out.get("post_stop_relaxation_deg"))
+    requested = _float(out.get("requested_delta_deg"))
+    retained = retained_increment_deg(settled, relax)
+    fraction = retained_fraction(retained, requested)
+    out["retained_increment_deg"] = retained
+    out["retained_fraction"] = fraction
+    out["retained_fraction_pct"] = None if fraction is None else round(100.0 * fraction)
+    return out
 
 
 def build_inventory(runs: list[RunRecord]) -> list[dict[str, Any]]:
@@ -37,7 +97,7 @@ def build_inventory(runs: list[RunRecord]) -> list[dict[str, Any]]:
 
 
 def post_stop_drift_table(runs: list[RunRecord]) -> list[dict[str, Any]]:
-    """One row per live post-stop-drift run with settled delta and relaxation."""
+    """One row per post-stop-drift run with settled delta, relaxation, and retention."""
 
     rows: list[dict[str, Any]] = []
     for run in runs:
@@ -50,7 +110,6 @@ def post_stop_drift_table(runs: list[RunRecord]) -> list[dict[str, Any]]:
         pre_settled_delta = _float(s.get("pre_stop_settled_delta_deg"))
         move_error = _float(s.get("move_error_deg"))
         drifts = s.get("drift_vs_pre_stop_deg") or {}
-        # Prefer +10 s drift vs pre-stop settled as net relaxation; fall back to last.
         relaxation = None
         if isinstance(drifts, dict) and drifts:
             if "10" in drifts:
@@ -81,7 +140,7 @@ def post_stop_drift_table(runs: list[RunRecord]) -> list[dict[str, Any]]:
         if isinstance(drifts, dict):
             for key, value in drifts.items():
                 row[f"drift_vs_pre_stop_t{key}_deg"] = _float(value)
-        rows.append(row)
+        rows.append(enrich_post_stop_row(row))
     return rows
 
 
@@ -95,17 +154,29 @@ def post_stop_drift_by_command(rows: list[dict[str, Any]]) -> list[dict[str, Any
         requested = row.get("requested_delta_deg")
         if requested is None:
             continue
-        groups.setdefault(float(requested), []).append(row)
+        groups.setdefault(float(requested), []).append(enrich_post_stop_row(row))
 
     out: list[dict[str, Any]] = []
     for requested in sorted(groups):
         items = groups[requested]
-        settled = [r["pre_stop_settled_delta_deg"] for r in items if r.get("pre_stop_settled_delta_deg") is not None]
+        settled = [
+            r["pre_stop_settled_delta_deg"]
+            for r in items
+            if r.get("pre_stop_settled_delta_deg") is not None
+        ]
         errors = [r["move_error_deg"] for r in items if r.get("move_error_deg") is not None]
         relax = [
             r["post_stop_relaxation_deg"]
             for r in items
             if r.get("post_stop_relaxation_deg") is not None
+        ]
+        retained = [
+            r["retained_increment_deg"]
+            for r in items
+            if r.get("retained_increment_deg") is not None
+        ]
+        fractions = [
+            r["retained_fraction"] for r in items if r.get("retained_fraction") is not None
         ]
         out.append(
             {
@@ -118,9 +189,120 @@ def post_stop_drift_by_command(rows: list[dict[str, Any]]) -> list[dict[str, Any
                 "relaxation_mean_deg": _mean(relax),
                 "relaxation_stdev_deg": _stdev(relax),
                 "relaxation_mean_abs_deg": _mean([abs(v) for v in relax]),
+                "retained_increment_mean_deg": _mean(retained),
+                "retained_fraction_mean": _mean(fractions),
+                "retained_fraction_pct_mean": (
+                    None if not fractions else round(100.0 * float(_mean(fractions) or 0.0))
+                ),
             }
         )
     return out
+
+
+def successful_post_stop_results_table(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Table 2 rows: successful post-stop-drift with retention metrics."""
+
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if row.get("dry_run") or row.get("ok") is not True:
+            continue
+        enriched = enrich_post_stop_row(row)
+        out.append(
+            {
+                "requested_delta_deg": enriched.get("requested_delta_deg"),
+                "settled_increment_deg": enriched.get("pre_stop_settled_delta_deg"),
+                "command_error_deg": enriched.get("move_error_deg"),
+                "relaxation_at_10s_deg": enriched.get("post_stop_relaxation_deg"),
+                "retained_increment_deg": enriched.get("retained_increment_deg"),
+                "retained_fraction": enriched.get("retained_fraction"),
+                "retained_fraction_pct": enriched.get("retained_fraction_pct"),
+                "n": 1,
+                "run_name": enriched.get("run_name"),
+                "date": enriched.get("date"),
+            }
+        )
+    out.sort(key=lambda r: (r.get("requested_delta_deg") is None, r.get("requested_delta_deg")))
+    return out
+
+
+def dataset_quality_table(bundle: dict[str, Any]) -> list[dict[str, Any]]:
+    """Table 3: counts, exclusions, and abort reasons."""
+
+    rows: list[dict[str, Any]] = []
+    counts = bundle.get("counts_by_experiment") or {}
+    for name in sorted(counts):
+        rows.append(
+            {
+                "category": "experiment_count",
+                "item": name,
+                "n": counts[name],
+                "status": "included",
+                "reason": "",
+            }
+        )
+    rows.append(
+        {
+            "category": "dataset",
+            "item": "live_runs",
+            "n": bundle.get("live_run_count", 0),
+            "status": "included",
+            "reason": "",
+        }
+    )
+    rows.append(
+        {
+            "category": "dataset",
+            "item": "dry_runs",
+            "n": bundle.get("dry_run_count", 0),
+            "status": "included" if bundle.get("dry_run_count") else "none",
+            "reason": "",
+        }
+    )
+    rows.append(
+        {
+            "category": "dataset",
+            "item": "parse_warnings",
+            "n": bundle.get("parse_warning_count", 0),
+            "status": "none" if not bundle.get("parse_warning_count") else "warning",
+            "reason": "",
+        }
+    )
+
+    for row in bundle.get("post_stop_drift") or []:
+        if row.get("ok") is True:
+            continue
+        rows.append(
+            {
+                "category": "exclusion",
+                "item": f"post_stop_drift/{row.get('run_name')}",
+                "n": 1,
+                "status": "excluded",
+                "reason": row.get("abort_reason") or "aborted",
+            }
+        )
+
+    for row in bundle.get("actuator_characterize") or []:
+        ok = row.get("ok")
+        reason = row.get("abort_reason") or ""
+        if ok is True:
+            continue
+        status = "excluded"
+        if reason == "operator_did_not_confirm":
+            label = "not operator-confirmed"
+        elif reason and "81 00 00 00 00 00 00 00" in str(reason):
+            label = "unexpected 0x81 frame"
+        else:
+            label = reason or "incomplete"
+        rows.append(
+            {
+                "category": "exclusion",
+                "item": f"actuator_characterize/{row.get('run_name')}",
+                "n": 1,
+                "status": status,
+                "reason": label if not reason else f"{label}: {reason}" if label != reason else reason,
+            }
+        )
+    return rows
 
 
 def encoder_noise_table(runs: list[RunRecord]) -> list[dict[str, Any]]:
@@ -232,10 +414,23 @@ def health_angle_table(runs: list[RunRecord]) -> list[dict[str, Any]]:
     return rows
 
 
+def finalize_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
+    """Ensure derived retention tables and quality summary exist on a bundle."""
+
+    out = dict(bundle)
+    out["disclaimer"] = out.get("disclaimer") or DISCLAIMER
+    post_rows = [enrich_post_stop_row(r) for r in (out.get("post_stop_drift") or [])]
+    out["post_stop_drift"] = post_rows
+    out["post_stop_drift_by_command"] = post_stop_drift_by_command(post_rows)
+    out["post_stop_drift_successful"] = successful_post_stop_results_table(post_rows)
+    out["dataset_quality"] = dataset_quality_table(out)
+    return out
+
+
 def build_analysis_bundle(runs: list[RunRecord]) -> dict[str, Any]:
     inventory = build_inventory(runs)
     post_rows = post_stop_drift_table(runs)
-    return {
+    base = {
         "disclaimer": DISCLAIMER,
         "inventory": inventory,
         "counts_by_experiment": _counts(runs),
@@ -249,6 +444,7 @@ def build_analysis_bundle(runs: list[RunRecord]) -> dict[str, Any]:
         "dry_run_count": sum(1 for r in runs if r.dry_run),
         "parse_warning_count": sum(len(r.parse_warnings) for r in runs),
     }
+    return finalize_bundle(base)
 
 
 def _counts(runs: list[RunRecord]) -> dict[str, int]:

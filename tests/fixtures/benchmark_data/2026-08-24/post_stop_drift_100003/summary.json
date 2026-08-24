@@ -38,54 +38,54 @@
   "post_stop_samples": [
     {
       "offset_s": 0.25,
-      "angle_deg": 100.2225,
+      "angle_deg": 100.22125,
       "angle_lsb": 10022,
-      "drift_vs_pre_stop_deg": -0.017499999999998295,
+      "drift_vs_pre_stop_deg": -0.018749999999997158,
       "drift_vs_post_stop_025_deg": 0.0
     },
     {
       "offset_s": 0.5,
-      "angle_deg": 100.205,
+      "angle_deg": 100.2025,
       "angle_lsb": 10020,
-      "drift_vs_pre_stop_deg": -0.03499999999999659,
-      "drift_vs_post_stop_025_deg": -0.017499999999998295
+      "drift_vs_pre_stop_deg": -0.037499999999994316,
+      "drift_vs_post_stop_025_deg": -0.018749999999997158
     },
     {
       "offset_s": 1.0,
-      "angle_deg": 100.17,
-      "angle_lsb": 10017,
-      "drift_vs_pre_stop_deg": -0.06999999999999318,
-      "drift_vs_post_stop_025_deg": -0.052499999999994884
+      "angle_deg": 100.16499999999999,
+      "angle_lsb": 10016,
+      "drift_vs_pre_stop_deg": -0.07500000000000284,
+      "drift_vs_post_stop_025_deg": -0.056250000000005684
     },
     {
       "offset_s": 2.0,
-      "angle_deg": 100.1,
-      "angle_lsb": 10010,
-      "drift_vs_pre_stop_deg": -0.14000000000000057,
-      "drift_vs_post_stop_025_deg": -0.12250000000000227
+      "angle_deg": 100.08999999999999,
+      "angle_lsb": 10009,
+      "drift_vs_pre_stop_deg": -0.15000000000000568,
+      "drift_vs_post_stop_025_deg": -0.13125000000000853
     },
     {
       "offset_s": 5.0,
-      "angle_deg": 100.1,
-      "angle_lsb": 10010,
-      "drift_vs_pre_stop_deg": -0.14000000000000057,
-      "drift_vs_post_stop_025_deg": -0.12250000000000227
+      "angle_deg": 100.08999999999999,
+      "angle_lsb": 10009,
+      "drift_vs_pre_stop_deg": -0.15000000000000568,
+      "drift_vs_post_stop_025_deg": -0.13125000000000853
     },
     {
       "offset_s": 10.0,
-      "angle_deg": 100.1,
-      "angle_lsb": 10010,
-      "drift_vs_pre_stop_deg": -0.14000000000000057,
-      "drift_vs_post_stop_025_deg": -0.12250000000000227
+      "angle_deg": 100.08999999999999,
+      "angle_lsb": 10009,
+      "drift_vs_pre_stop_deg": -0.15000000000000568,
+      "drift_vs_post_stop_025_deg": -0.13125000000000853
     }
   ],
   "drift_vs_pre_stop_deg": {
-    "0.25": -0.017499999999998295,
-    "0.5": -0.03499999999999659,
-    "1": -0.06999999999999318,
-    "2": -0.14000000000000057,
-    "5": -0.14000000000000057,
-    "10": -0.14000000000000057
+    "0.25": -0.018749999999997158,
+    "0.5": -0.037499999999994316,
+    "1": -0.07500000000000284,
+    "2": -0.15000000000000568,
+    "5": -0.15000000000000568,
+    "10": -0.15000000000000568
   },
   "drift_vs_post_stop_025_deg": {
     "0.25": 0.0,

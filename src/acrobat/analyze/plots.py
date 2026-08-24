@@ -1,9 +1,15 @@
-"""Matplotlib plots for offline motor benchmarks (optional dependency)."""
+"""Publication-quality offline plots (matplotlib optional)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+
+# Accessible blue / orange (Wong-inspired) for positive vs negative motion.
+COLOR_POS = "#0072B2"
+COLOR_NEG = "#D55E00"
+COLOR_REF = "#666666"
+COLOR_MARK = "#009E73"
 
 
 class PlottingUnavailableError(RuntimeError):
@@ -16,6 +22,22 @@ def _pyplot():
 
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
+        from matplotlib import rcParams
+
+        rcParams.update(
+            {
+                "font.size": 10,
+                "axes.titlesize": 11,
+                "axes.labelsize": 10,
+                "legend.fontsize": 8,
+                "xtick.labelsize": 9,
+                "ytick.labelsize": 9,
+                "figure.dpi": 150,
+                "savefig.dpi": 300,
+                "axes.spines.top": False,
+                "axes.spines.right": False,
+            }
+        )
     except ImportError as exc:
         raise PlottingUnavailableError(
             "matplotlib is required for plots. Install with: pip install 'acrobat-bench[reports]'"
@@ -23,147 +45,222 @@ def _pyplot():
     return plt
 
 
+def _successful_post_stop(bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for row in bundle.get("post_stop_drift") or []:
+        if row.get("dry_run") or row.get("ok") is not True:
+            continue
+        if row.get("requested_delta_deg") is None:
+            continue
+        if row.get("pre_stop_settled_delta_deg") is None:
+            continue
+        rows.append(row)
+    return rows
+
+
 def render_plots(
     output_dir: Path,
     bundle: Mapping[str, Any],
     *,
     formats: Sequence[str],
+    style: str = "high_fidelity",
 ) -> dict[str, list[Path]]:
-    """Write figure files under ``output_dir/figures/`` for each requested format."""
+    """Write numbered thesis figures under ``output_dir/figures/``."""
 
     plt = _pyplot()
     figures = output_dir / "figures"
     figures.mkdir(parents=True, exist_ok=True)
     written: dict[str, list[Path]] = {}
 
-    specs = [
-        ("post_stop_settled_vs_requested", _fig_settled_vs_requested),
-        ("post_stop_relaxation_vs_requested", _fig_relaxation_vs_requested),
-        ("post_stop_drift_timelines", _fig_drift_timelines),
-        ("encoder_noise_stdev", _fig_encoder_noise),
-        ("inventory_counts", _fig_inventory_counts),
-    ]
+    if style == "high_fidelity":
+        specs = [
+            ("fig01_requested_vs_settled", _fig1_requested_vs_settled),
+            ("fig02_relaxation_vs_requested", _fig2_relaxation_vs_requested),
+            ("fig03_post_stop_timelines", _fig3_post_stop_timelines),
+            ("fig04_encoder_stability", _fig4_encoder_stability),
+        ]
+    else:
+        specs = [
+            ("post_stop_settled_vs_requested", _fig1_requested_vs_settled),
+            ("post_stop_relaxation_vs_requested", _fig2_relaxation_vs_requested),
+            ("post_stop_drift_timelines", _fig3_post_stop_timelines),
+            ("encoder_noise_stdev", _fig4_encoder_stability),
+            ("inventory_counts", _fig_inventory_counts),
+        ]
+
     for name, builder in specs:
         fig = builder(plt, bundle)
         if fig is None:
             continue
         paths: list[Path] = []
         for fmt in formats:
-            if fmt.lower() == "pdf" and name == "inventory_counts":
-                # PDF multi-page report is separate; still allow single-figure PDF.
-                pass
             out = figures / f"{name}.{fmt}"
-            fig.savefig(out, bbox_inches="tight", dpi=150)
+            save_kwargs: dict[str, Any] = {"bbox_inches": "tight"}
+            if fmt.lower() == "png":
+                save_kwargs["dpi"] = 300
+            fig.savefig(out, **save_kwargs)
             paths.append(out)
         plt.close(fig)
         written[name] = paths
     return written
 
 
-def _fig_settled_vs_requested(plt, bundle: Mapping[str, Any]):
-    rows = [
-        r
-        for r in (bundle.get("post_stop_drift") or [])
-        if not r.get("dry_run") and r.get("ok") is not False
-    ]
+def _fig1_requested_vs_settled(plt, bundle: Mapping[str, Any]):
+    rows = _successful_post_stop(bundle)
     if not rows:
         return None
-    xs = [r["requested_delta_deg"] for r in rows if r.get("requested_delta_deg") is not None]
-    ys = [
-        r["pre_stop_settled_delta_deg"]
-        for r in rows
-        if r.get("pre_stop_settled_delta_deg") is not None
-    ]
-    if len(xs) != len(ys) or not xs:
-        # Align by filtering both present
-        pairs = [
-            (r["requested_delta_deg"], r["pre_stop_settled_delta_deg"])
-            for r in rows
-            if r.get("requested_delta_deg") is not None
-            and r.get("pre_stop_settled_delta_deg") is not None
-        ]
-        if not pairs:
-            return None
-        xs, ys = zip(*pairs)
-    fig, ax = plt.subplots(figsize=(6.5, 4.5))
-    lim = max(abs(min(xs + ys)), abs(max(xs + ys)), 0.1) * 1.15
-    ax.plot([-lim, lim], [-lim, lim], color="0.7", linestyle="--", label="ideal 1:1")
-    ax.scatter(xs, ys, color="#1f4e79", zorder=3, label="runs")
-    ax.set_xlabel("Requested delta (deg)")
-    ax.set_ylabel("Pre-stop settled delta (deg)")
-    ax.set_title("Post-stop drift: settled vs requested\n(internal motor angle)")
-    ax.grid(True, alpha=0.3)
-    ax.legend(frameon=False)
-    ax.set_aspect("equal", adjustable="box")
-    return fig
-
-
-def _fig_relaxation_vs_requested(plt, bundle: Mapping[str, Any]):
-    rows = [
-        r
-        for r in (bundle.get("post_stop_drift") or [])
-        if not r.get("dry_run")
-        and r.get("ok") is not False
-        and r.get("requested_delta_deg") is not None
-        and r.get("post_stop_relaxation_deg") is not None
-    ]
-    if not rows:
-        return None
-    xs = [r["requested_delta_deg"] for r in rows]
-    ys = [r["post_stop_relaxation_deg"] for r in rows]
-    fig, ax = plt.subplots(figsize=(6.5, 4.5))
-    ax.axhline(0.0, color="0.7", linestyle="--")
-    ax.scatter(xs, ys, color="#9c2a1b", zorder=3)
-    ax.set_xlabel("Requested delta (deg)")
-    ax.set_ylabel("Post-stop relaxation at +10 s (deg)")
-    ax.set_title(
-        "Direction-dependent post-stop relaxation after 0x81\n(internal motor angle)"
+    pos = [r for r in rows if float(r["requested_delta_deg"]) > 0]
+    neg = [r for r in rows if float(r["requested_delta_deg"]) < 0]
+    fig, ax = plt.subplots(figsize=(5.8, 4.6))
+    lim = max(
+        abs(float(r["requested_delta_deg"])) for r in rows
     )
-    ax.grid(True, alpha=0.3)
+    lim = max(lim, max(abs(float(r["pre_stop_settled_delta_deg"])) for r in rows)) * 1.2
+    ax.plot([-lim, lim], [-lim, lim], color=COLOR_REF, linestyle="--", linewidth=1.0, label="y = x")
+    if pos:
+        ax.scatter(
+            [float(r["requested_delta_deg"]) for r in pos],
+            [float(r["pre_stop_settled_delta_deg"]) for r in pos],
+            color=COLOR_POS,
+            s=55,
+            zorder=3,
+            label="Positive increment",
+        )
+    if neg:
+        ax.scatter(
+            [float(r["requested_delta_deg"]) for r in neg],
+            [float(r["pre_stop_settled_delta_deg"]) for r in neg],
+            color=COLOR_NEG,
+            s=55,
+            marker="s",
+            zorder=3,
+            label="Negative increment",
+        )
+    ax.set_xlabel("Requested increment (deg)")
+    ax.set_ylabel("Settled increment at 2 s after 0xA8 (deg)")
+    ax.set_title("Figure 1. Requested versus 2-second pre-stop settled increment")
+    ax.set_aspect("equal", adjustable="box")
+    ax.grid(True, alpha=0.25)
+    ax.legend(frameon=False, loc="upper left")
+    ax.text(
+        0.02,
+        0.02,
+        "n=1 per command; internal motor angle",
+        transform=ax.transAxes,
+        fontsize=8,
+        color=COLOR_REF,
+        va="bottom",
+    )
     return fig
 
 
-def _fig_drift_timelines(plt, bundle: Mapping[str, Any]):
+def _fig2_relaxation_vs_requested(plt, bundle: Mapping[str, Any]):
     rows = [
         r
-        for r in (bundle.get("post_stop_drift") or [])
-        if not r.get("dry_run") and r.get("ok") is not False
+        for r in _successful_post_stop(bundle)
+        if r.get("post_stop_relaxation_deg") is not None
     ]
     if not rows:
         return None
-    fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    plotted = False
-    for row in rows:
-        series: list[tuple[float, float]] = []
-        for key, value in row.items():
-            if not key.startswith("drift_vs_pre_stop_t") or value is None:
-                continue
-            token = key.removeprefix("drift_vs_pre_stop_t").removesuffix("_deg")
-            try:
-                series.append((float(token), float(value)))
-            except ValueError:
-                continue
-        if not series:
-            continue
-        series.sort()
-        xs = [p[0] for p in series]
-        ys = [p[1] for p in series]
-        label = f"{row.get('requested_delta_deg'):+.2f}°"
-        ax.plot(xs, ys, marker="o", label=label)
-        plotted = True
-    if not plotted:
-        plt.close(fig)
-        return None
-    ax.axhline(0.0, color="0.7", linestyle="--")
-    ax.set_xlabel("Time after stop (s)")
-    ax.set_ylabel("Drift vs pre-stop settled (deg)")
-    ax.set_title("Post-stop drift timelines (internal motor angle)")
-    ax.grid(True, alpha=0.3)
-    ax.legend(frameon=False, fontsize=8, ncol=2)
+    pos = [r for r in rows if float(r["requested_delta_deg"]) > 0]
+    neg = [r for r in rows if float(r["requested_delta_deg"]) < 0]
+    fig, ax = plt.subplots(figsize=(5.8, 4.6))
+    ax.axhline(0.0, color=COLOR_REF, linestyle="--", linewidth=1.0)
+    if pos:
+        ax.scatter(
+            [float(r["requested_delta_deg"]) for r in pos],
+            [float(r["post_stop_relaxation_deg"]) for r in pos],
+            color=COLOR_POS,
+            s=55,
+            zorder=3,
+            label="Positive increment",
+        )
+    if neg:
+        ax.scatter(
+            [float(r["requested_delta_deg"]) for r in neg],
+            [float(r["post_stop_relaxation_deg"]) for r in neg],
+            color=COLOR_NEG,
+            s=55,
+            marker="s",
+            zorder=3,
+            label="Negative increment",
+        )
+    ax.set_xlabel("Requested increment (deg)")
+    ax.set_ylabel("Relaxation at 10 s after 0x81 (deg)")
+    ax.set_title("Figure 2. Signed 10-second post-stop relaxation versus requested increment")
+    ax.grid(True, alpha=0.25)
+    ax.legend(frameon=False, loc="best")
+    ax.text(
+        0.02,
+        0.02,
+        "0x81 issued after pre-stop measurement; n=1 per command",
+        transform=ax.transAxes,
+        fontsize=8,
+        color=COLOR_REF,
+        va="bottom",
+    )
     return fig
 
 
-def _fig_encoder_noise(plt, bundle: Mapping[str, Any]):
+def _timeline_series(row: dict[str, Any]) -> list[tuple[float, float]]:
+    series: list[tuple[float, float]] = []
+    for key, value in row.items():
+        if not str(key).startswith("drift_vs_pre_stop_t") or value is None:
+            continue
+        token = str(key).removeprefix("drift_vs_pre_stop_t").removesuffix("_deg")
+        try:
+            series.append((float(token), float(value)))
+        except ValueError:
+            continue
+    series.sort()
+    return series
+
+
+def _fig3_post_stop_timelines(plt, bundle: Mapping[str, Any]):
+    rows = [r for r in _successful_post_stop(bundle) if _timeline_series(r)]
+    if not rows:
+        return None
+    pos = [r for r in rows if float(r["requested_delta_deg"]) > 0]
+    neg = [r for r in rows if float(r["requested_delta_deg"]) < 0]
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 4.2), sharey=True)
+    panels = (
+        (axes[0], pos, COLOR_POS, "Positive increments"),
+        (axes[1], neg, COLOR_NEG, "Negative increments"),
+    )
+    for ax, group, color, title in panels:
+        ax.axhline(0.0, color=COLOR_REF, linestyle="--", linewidth=1.0)
+        ax.axvline(0.25, color=COLOR_MARK, linestyle=":", linewidth=1.0, alpha=0.8)
+        for row in sorted(group, key=lambda r: float(r["requested_delta_deg"])):
+            series = _timeline_series(row)
+            xs = [p[0] for p in series]
+            ys = [p[1] for p in series]
+            label = f"{float(row['requested_delta_deg']):+.2f}° (n=1)"
+            ax.plot(xs, ys, marker="o", color=color, linewidth=1.4, markersize=4.5, label=label)
+        ax.set_title(title)
+        ax.set_xlabel("Time after 0x81 (s)")
+        ax.grid(True, alpha=0.25)
+        ax.legend(frameon=False, fontsize=7)
+        ax.text(
+            0.25,
+            0.98,
+            "first sample 0.25 s",
+            transform=ax.get_xaxis_transform(),
+            fontsize=7,
+            color=COLOR_MARK,
+            ha="left",
+            va="top",
+        )
+    axes[0].set_ylabel("Drift vs pre-stop settled angle (deg)")
+    fig.suptitle(
+        "Figure 3. Post-stop relaxation timeline relative to pre-stop settled angle",
+        fontsize=11,
+        y=1.02,
+    )
+    fig.tight_layout()
+    return fig
+
+
+def _fig4_encoder_stability(plt, bundle: Mapping[str, Any]):
     rows = [
         r
         for r in (bundle.get("encoder_noise") or [])
@@ -171,15 +268,58 @@ def _fig_encoder_noise(plt, bundle: Mapping[str, Any]):
     ]
     if not rows:
         return None
-    labels = [r["run_name"] for r in rows]
-    values = [float(r["corrected_stdev"]) for r in rows]
-    fig, ax = plt.subplots(figsize=(max(6.0, 0.55 * len(labels) + 2), 4.2))
-    ax.bar(range(len(values)), values, color="#2e7d32")
-    ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=8)
-    ax.set_ylabel("Corrected encoder stdev (counts)")
-    ax.set_title("Encoder noise (0x90 corrected counts)")
-    ax.grid(True, axis="y", alpha=0.3)
+    fig, axes = plt.subplots(
+        1, 2, figsize=(8.4, 3.8), gridspec_kw={"width_ratios": [1.15, 1.0]}
+    )
+    ax = axes[0]
+    y_pos = list(range(len(rows)))
+    stdevs = [float(r["corrected_stdev"]) for r in rows]
+    labels = []
+    for r in rows:
+        n = r.get("samples_recorded") or r.get("samples_requested")
+        interval = r.get("interval_s")
+        labels.append(f"n={n}, Δt={interval}s")
+    ax.hlines(y_pos, 0, stdevs, color=COLOR_POS, linewidth=2.0)
+    ax.plot(stdevs, y_pos, "o", color=COLOR_POS, markersize=8)
+    for y, s in zip(y_pos, stdevs):
+        ax.text(s + max(stdevs + [0.05]) * 0.03, y, f"{s:.3f}", va="center", fontsize=8)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(labels)
+    ax.set_xlabel("Corrected encoder standard deviation (counts)")
+    ax.set_xlim(left=0)
+    ax.set_title("Standard deviation (lollipop)")
+    ax.grid(True, axis="x", alpha=0.25)
+
+    ax2 = axes[1]
+    ax2.axis("off")
+    table_data = []
+    for r in rows:
+        table_data.append(
+            [
+                str(r.get("samples_recorded")),
+                f"{float(r.get('interval_s')):.2f}",
+                f"{float(r['corrected_mean']):.1f}",
+                f"{float(r['corrected_stdev']):.3f}",
+                f"{int(r['corrected_min'])}–{int(r['corrected_max'])}",
+            ]
+        )
+    table = ax2.table(
+        cellText=table_data,
+        colLabels=["N", "Interval (s)", "Mean", "Stdev", "Range"],
+        loc="center",
+        cellLoc="center",
+    )
+    table.auto_set_font_size(False)
+    table.set_fontsize(8)
+    table.scale(1.15, 1.35)
+    ax2.set_title("Discrete count summary", pad=12)
+
+    fig.suptitle(
+        "Figure 4. Encoder stability (corrected 0x90 counts; two runs)",
+        fontsize=11,
+        y=1.03,
+    )
+    fig.tight_layout()
     return fig
 
 

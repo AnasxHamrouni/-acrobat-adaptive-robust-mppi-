@@ -323,15 +323,25 @@ acrobat-analyze-benchmarks \
   --formats png svg pdf
 ```
 
+Rebuild a thesis-quality report from an existing immutable analysis directory (does not modify that directory or raw `data/`):
+
+```bash
+acrobat-analyze-benchmarks \
+  --from-prior-report reports/motor_benchmark_2026-08-24 \
+  --output reports/motor_benchmark_2026-08-24_high_fidelity \
+  --formats png svg pdf \
+  --report-style high_fidelity
+```
+
 Outputs under `--output` (must be a new/empty directory):
 
 | Path | Contents |
 |------|----------|
-| `tables/*.csv` / `*.json` | Inventory, post-stop drift, encoder noise, characterize, etc. |
-| `figures/*.{png,svg,pdf}` | Settled-vs-requested, relaxation, drift timelines, noise bars |
-| `REPORT.md` | Narrative summary with table excerpts |
-| `motor_benchmark_report.pdf` | Multi-page PDF (matplotlib; omit with `--no-pdf-report`) |
-| `provenance.json` | Source file SHA-256 hashes, git commit (if available), tool metadata |
+| `tables/*.csv` / `*.json` | Inventory, post-stop drift (+ retention), encoder noise, quality/exclusions |
+| `figures/fig0{1-4}.*` | Settled-vs-requested, relaxation, timelines, encoder stability (PNG 300 DPI + SVG/PDF) |
+| `REPORT.md` | Thesis-style narrative with numbered tables/figures |
+| `Acrobat_MS12025_V3_Motor_Bench_Characterization.pdf` | Multi-page PDF report |
+| `provenance.json` | Analysis command, source/output SHA-256, git commit/dirty, package versions, `can_opened: false` |
 | `analysis_bundle.json` | Full in-memory analysis payload |
 
 All derived numbers remain **internal motor-angle** characterization only, not output-shaft or Acrobat joint accuracy. Use `--exclude-dry-run` to drop packing-only sessions from tables and plots.

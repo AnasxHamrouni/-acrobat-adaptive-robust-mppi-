@@ -6,6 +6,11 @@ existing run directories under ``data/`` and writes derived artifacts.
 
 from __future__ import annotations
 
+from acrobat.analyze.metrics import retained_fraction, retained_increment_deg
 from acrobat.analyze.pipeline import run_benchmark_analysis
 
-__all__ = ["run_benchmark_analysis"]
+__all__ = [
+    "run_benchmark_analysis",
+    "retained_increment_deg",
+    "retained_fraction",
+]
