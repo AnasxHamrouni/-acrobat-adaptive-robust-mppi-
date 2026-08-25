@@ -32,6 +32,7 @@ from acrobat.campaign.schema import (
     PHASE_ABORT,
     PHASE_ABORT_CLEANUP,
     PHASE_HEALTH,
+    PHASE_INTER_TRIAL_DRAIN,
     PHASE_MOTION,
     PHASE_PAUSE,
     PHASE_POST_STOP,
@@ -45,6 +46,7 @@ from acrobat.campaign.schema import (
 from acrobat.cli.actuator_characterize import (
     STARTUP_DRAIN_POLL_S,
     STARTUP_DRAIN_S,
+    STOP_RESIDUE_DRAIN_S,
     is_expected_stop_residue,
 )
 from acrobat.config import BenchConfig
@@ -255,11 +257,20 @@ def run_campaign(
         session_t0 = monotonic_fn()
         _ = session_t0
 
+        previous_trial_completed = False
         for plan in plans:
             if not live_envelope.can_accept(plan.requested_delta_deg):
                 raise SafetyError(
                     "live travel-bound breach before command "
                     f"{plan.trial_id}: remaining {live_envelope.remaining_deg():.4f} deg"
+                )
+            if previous_trial_completed:
+                _inter_trial_drain(
+                    motor,
+                    row,
+                    next_trial_id=plan.trial_id,
+                    sleep_fn=sleep_fn,
+                    monotonic_fn=monotonic_fn,
                 )
             trial = _run_trial(
                 motor,
@@ -288,6 +299,7 @@ def run_campaign(
             summary["active_trial_id"] = plan.trial_id
             if plan.cycle_id is not None:
                 summary["completed_cycles"] = plan.cycle_id
+            previous_trial_completed = not trial.get("abort_reason")
             if trial.get("abort_reason"):
                 abort_reason = str(trial["abort_reason"])
                 summary["abort_phase"] = trial.get("abort_phase") or session.get("abort_phase")
@@ -477,6 +489,49 @@ def _emit_cleanup_stop(
 
 def _write_empty_csv(path) -> None:
     CsvLogger(path, RAW_CSV_FIELDS).close()
+
+
+def _inter_trial_drain(
+    motor: MotorCAN,
+    row: Callable[..., None],
+    *,
+    next_trial_id: int,
+    sleep_fn: Callable[[float], None],
+    monotonic_fn: Callable[[], float],
+) -> None:
+    """Read-only 80 ms RX drain before trial N>1. Exact 0x81 residue only."""
+
+    leftover = motor.drain_receive_queue(
+        window_s=STOP_RESIDUE_DRAIN_S,
+        poll_s=STARTUP_DRAIN_POLL_S,
+        monotonic_fn=monotonic_fn,
+        sleep_fn=sleep_fn,
+    )
+    unexpected: list[tuple[int, bytes]] = []
+    for can_id, payload in leftover:
+        expected = is_expected_stop_residue(
+            can_id=int(can_id),
+            payload=payload,
+            response_id=motor.response_id,
+        )
+        hex_payload = payload_hex(payload)
+        row(
+            phase=PHASE_INTER_TRIAL_DRAIN,
+            event_type=EVENT_NOTE,
+            trial_id=next_trial_id,
+            quality_flag="expected_stop_residue" if expected else "unexpected_residue",
+            response_id=f"0x{int(can_id):03X}",
+            response_hex=hex_payload,
+            command_hex=hex_payload,
+        )
+        if not expected:
+            unexpected.append((int(can_id), bytes(payload)))
+    if unexpected:
+        can_id, payload = unexpected[0]
+        raise CommunicationError(
+            "Unexpected leftover CAN frame before trial "
+            f"{next_trial_id}: 0x{can_id:03X} {payload_hex(payload)}"
+        )
 
 
 def _startup_drain(motor: MotorCAN, row: Callable[..., None]) -> None:

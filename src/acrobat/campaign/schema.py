@@ -45,6 +45,7 @@ PHASE_PAUSE = "pause"
 PHASE_ABORT = "abort"
 PHASE_ABORT_CLEANUP = "abort_cleanup"
 PHASE_HEALTH = "health"
+PHASE_INTER_TRIAL_DRAIN = "inter_trial_drain"
 
 EVENT_SAMPLE = "sample"
 EVENT_STATE = "state"
