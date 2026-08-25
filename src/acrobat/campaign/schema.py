@@ -34,6 +34,13 @@ RAW_CSV_FIELDS: Final[tuple[str, ...]] = (
     "t_command_monotonic_s",
     "t_stop_monotonic_s",
     "stop_attempt_status",
+    "consecutive_loss_count",
+    "max_consecutive_loss",
+    "total_loss_count",
+    "candidate_count",
+    "rejection_reason",
+    "reply_latency_s",
+    "timeout_duration_s",
 )
 
 PHASE_PREFLIGHT = "preflight"
@@ -53,6 +60,12 @@ EVENT_COMMAND = "command_0xA8"
 EVENT_STOP = "stop_0x81"
 EVENT_NOTE = "note"
 EVENT_ABORT = "abort"
+EVENT_SAMPLE_ATTEMPT = "sample_attempt"
+EVENT_SAMPLE_VALID = "sample_valid"
+EVENT_SAMPLE_LOSS = "sample_loss"
+EVENT_INVALID_CANDIDATE = "invalid_candidate"
+EVENT_RECOVERY_AFTER_LOSS = "recovery_after_loss"
+EVENT_TELEMETRY_LOSS_ABORT = "telemetry_loss_abort"
 
 TEST_TRAVEL_ENVELOPE = "travel_envelope"
 TEST_STEP_RESPONSE = "step_response"
@@ -60,6 +73,7 @@ TEST_SPEED_AGILITY = "speed_agility"
 TEST_REVERSAL_CYCLE = "reversal_cycle"
 TEST_STOP_RESPONSE = "stop_response"
 TEST_ENDURANCE_CYCLE = "endurance_cycle"
+TEST_MOTION_TELEMETRY_LOSS = "motion_telemetry_loss"
 
 CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_TRAVEL_ENVELOPE,
@@ -68,6 +82,7 @@ CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_REVERSAL_CYCLE,
     TEST_STOP_RESPONSE,
     TEST_ENDURANCE_CYCLE,
+    TEST_MOTION_TELEMETRY_LOSS,
 )
 
 CAMPAIGN_EVENT_TYPES: Final[tuple[str, ...]] = (
@@ -77,6 +92,15 @@ CAMPAIGN_EVENT_TYPES: Final[tuple[str, ...]] = (
     EVENT_STOP,
     EVENT_NOTE,
     EVENT_ABORT,
+)
+
+TELEMETRY_LOSS_EVENT_TYPES: Final[tuple[str, ...]] = (
+    EVENT_SAMPLE_ATTEMPT,
+    EVENT_SAMPLE_VALID,
+    EVENT_SAMPLE_LOSS,
+    EVENT_INVALID_CANDIDATE,
+    EVENT_RECOVERY_AFTER_LOSS,
+    EVENT_TELEMETRY_LOSS_ABORT,
 )
 
 

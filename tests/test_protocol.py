@@ -46,6 +46,13 @@ from acrobat.protocol import (
     wrap_encoder,
     is_host_query_payload,
     is_matching_reply,
+    classify_reply_frame,
+    REPLY_ACCEPTED,
+    REPLY_HOST_QUERY,
+    REPLY_WRONG_ID,
+    REPLY_WRONG_DLC,
+    REPLY_WRONG_OPCODE,
+    REPLY_ERROR_FRAME,
 )
 
 
@@ -354,4 +361,82 @@ def test_matching_reply_rejects_wrong_id_and_command() -> None:
         expected_id=0x141,
         expected_command=CMD_READ_STATE1,
         request=request,
+    )
+
+
+def test_query_shaped_0x92_is_never_a_matching_reply() -> None:
+    request = build_read_multi_turn()
+    assert request == bytes([0x92, 0, 0, 0, 0, 0, 0, 0])
+    assert (
+        classify_reply_frame(
+            arbitration_id=0x141,
+            data=request,
+            expected_id=0x141,
+            expected_command=CMD_READ_MULTI_TURN,
+            request=request,
+        )
+        == REPLY_HOST_QUERY
+    )
+    assert not is_matching_reply(
+        arbitration_id=0x141,
+        data=request,
+        expected_id=0x141,
+        expected_command=CMD_READ_MULTI_TURN,
+        request=request,
+    )
+
+
+def test_classify_reply_reasons() -> None:
+    request = build_read_multi_turn()
+    valid = MS12025_V3_0X92_AFTER_CW
+    assert (
+        classify_reply_frame(
+            arbitration_id=0x141,
+            data=valid,
+            expected_id=0x141,
+            expected_command=CMD_READ_MULTI_TURN,
+            request=request,
+        )
+        == REPLY_ACCEPTED
+    )
+    assert (
+        classify_reply_frame(
+            arbitration_id=0x241,
+            data=valid,
+            expected_id=0x141,
+            expected_command=CMD_READ_MULTI_TURN,
+            request=request,
+        )
+        == REPLY_WRONG_ID
+    )
+    assert (
+        classify_reply_frame(
+            arbitration_id=0x141,
+            data=valid[:7],
+            expected_id=0x141,
+            expected_command=CMD_READ_MULTI_TURN,
+            request=request,
+        )
+        == REPLY_WRONG_DLC
+    )
+    assert (
+        classify_reply_frame(
+            arbitration_id=0x141,
+            data=bytes([0x9A, 0, 0, 0, 0, 0, 0, 0]),
+            expected_id=0x141,
+            expected_command=CMD_READ_MULTI_TURN,
+            request=request,
+        )
+        == REPLY_WRONG_OPCODE
+    )
+    assert (
+        classify_reply_frame(
+            arbitration_id=0x141,
+            data=valid,
+            expected_id=0x141,
+            expected_command=CMD_READ_MULTI_TURN,
+            request=request,
+            is_error_frame=True,
+        )
+        == REPLY_ERROR_FRAME
     )

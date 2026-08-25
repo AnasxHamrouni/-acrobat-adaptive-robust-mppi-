@@ -43,6 +43,13 @@ from acrobat.campaign.schema import (
     RAW_SCHEMA_VERSION,
     stamp_raw_event,
 )
+from acrobat.campaign.telemetry_loss import (
+    PERFORMANCE_EXCLUSION_STATEMENT,
+    TELEMETRY_LOSS_WARNING,
+    empty_telemetry_state,
+    sample_telemetry_loss,
+    telemetry_summary,
+)
 from acrobat.cli.actuator_characterize import (
     STARTUP_DRAIN_POLL_S,
     STARTUP_DRAIN_S,
@@ -81,6 +88,7 @@ def run_campaign(
     sleep_fn: Callable[[float], None] = time.sleep,
     monotonic_fn: Callable[[], float] = time.monotonic,
     utc_fn: Callable[[], str] = utc_now_iso,
+    telemetry_loss_mode: bool = False,
 ) -> int:
     """Execute a planned campaign. Default is dry-run; live opens CAN after CONFIRM."""
 
@@ -117,6 +125,10 @@ def run_campaign(
         "raw_schema_version": RAW_SCHEMA_VERSION,
         **(extra_metadata or {}),
     }
+    if telemetry_loss_mode:
+        extra["telemetry_loss_mode"] = True
+        extra["telemetry_loss_warning"] = TELEMETRY_LOSS_WARNING
+        extra["performance_exclusion"] = PERFORMANCE_EXCLUSION_STATEMENT
     metadata = collect_metadata(
         config,
         test_name=test_type,
@@ -160,6 +172,8 @@ def run_campaign(
         "raw_schema_version": RAW_SCHEMA_VERSION,
         "trials": [],
         "derived": {},
+        "telemetry_loss_mode": bool(telemetry_loss_mode),
+        "telemetry_reliability": telemetry_summary(empty_telemetry_state()) if telemetry_loss_mode else None,
     }
 
     print(f"Acrobat {test_type} (pre-mount internal motor-angle campaign)", flush=True)
@@ -168,11 +182,16 @@ def run_campaign(
     print(f"  dry-run: {dry_run}  (default dry-run; --confirm-live required for CAN)")
     print(f"  packed 0xA8 count: {len(command_hexes)}")
     print("  verified TX only: 0x92, 0xA8, 0x81 (never 0x88/0xA0/0xA1/0xA2/0xA4)")
+    if telemetry_loss_mode:
+        print(f"  {TELEMETRY_LOSS_WARNING}", flush=True)
     print(f"  run dir: {run.path}", flush=True)
 
     if dry_run:
         summary["ok"] = True
         summary["note"] = "dry-run: no CAN open, no transmit, no countdown"
+        if telemetry_loss_mode:
+            summary["performance_exclusion"] = PERFORMANCE_EXCLUSION_STATEMENT
+            summary["telemetry_reliability"] = telemetry_summary(empty_telemetry_state())
         summary["finished_at_utc"] = utc_now_iso()
         _write_empty_csv(run.csv_path)
         write_json(run.summary_path, summary)
@@ -217,6 +236,7 @@ def run_campaign(
         "last_valid_angle_deg": None,
         "timeout_duration_s": None,
         "stop_cleanup_attempted": False,
+        "telemetry": empty_telemetry_state() if telemetry_loss_mode else None,
     }
 
     def row(**fields: Any) -> None:
@@ -253,6 +273,11 @@ def run_campaign(
         motor = MotorCAN(config, armed=True, dry_run=False)
         motor.connect()
         motor._stop_on_exit = False
+        if telemetry_loss_mode:
+            try:
+                summary["can_interface_startup"] = motor.interface_diagnostics()
+            except Exception:
+                summary["can_interface_startup"] = {"note": "interface diagnostics unavailable"}
         _startup_drain(motor, row)
         session_t0 = monotonic_fn()
         _ = session_t0
@@ -284,6 +309,7 @@ def run_campaign(
                 test_type=test_type,
                 session=session,
                 emit_cleanup_fn=emit_cleanup_if_needed,
+                telemetry_loss_mode=telemetry_loss_mode,
             )
             if session.get("active_a8_sent"):
                 live_envelope.consume(plan.requested_delta_deg)
@@ -360,6 +386,12 @@ def run_campaign(
         summary["timeout_interpretation"] = (
             "A 0x92 communication timeout is not evidence of motor failure."
         )
+    if telemetry_loss_mode:
+        tel = session.get("telemetry") or empty_telemetry_state()
+        summary["telemetry_reliability"] = telemetry_summary(tel)
+        summary["performance_exclusion"] = PERFORMANCE_EXCLUSION_STATEMENT
+        if abort_reason:
+            summary["can_interface_abort"] = summary.get("can_interface")
     summary["derived"] = derive_campaign_summary(test_type, trials_out, initial_angle)
     summary["finished_at_utc"] = utc_now_iso()
     if abort_reason:
@@ -379,24 +411,25 @@ def derive_campaign_summary(
     trials: list[dict[str, Any]],
     initial_angle: float | None,
 ) -> dict[str, Any]:
+    usable = [t for t in trials if not t.get("degraded_telemetry")]
     errors = [
         t["active_error_deg"]
-        for t in trials
+        for t in usable
         if t.get("active_error_deg") is not None
     ]
-    delays = [t["motion_delay_s"] for t in trials if t.get("motion_delay_s") is not None]
+    delays = [t["motion_delay_s"] for t in usable if t.get("motion_delay_s") is not None]
     pos_err = [
         t["active_error_deg"]
-        for t in trials
+        for t in usable
         if t.get("active_error_deg") is not None and float(t.get("requested_delta_deg") or 0) > 0
     ]
     neg_err = [
         t["active_error_deg"]
-        for t in trials
+        for t in usable
         if t.get("active_error_deg") is not None and float(t.get("requested_delta_deg") or 0) < 0
     ]
     last_angle = None
-    for trial in reversed(trials):
+    for trial in reversed(usable):
         if trial.get("final_angle_deg") is not None:
             last_angle = trial["final_angle_deg"]
             break
@@ -408,7 +441,9 @@ def derive_campaign_summary(
         asymmetry = (sum(pos_err) / len(pos_err)) - (sum(neg_err) / len(neg_err))
     return {
         "test_type": test_type,
-        "n_trials": len(trials),
+        "n_trials": len(usable),
+        "n_trials_excluded_degraded_telemetry": sum(1 for t in trials if t.get("degraded_telemetry")),
+        "performance_exclusion": PERFORMANCE_EXCLUSION_STATEMENT,
         "active_error_mean_deg": _mean(errors),
         "active_error_max_abs_deg": max((abs(v) for v in errors), default=None),
         "motion_delay_mean_s": _mean(delays),
@@ -419,9 +454,9 @@ def derive_campaign_summary(
             "not output-side backlash or friction"
         ),
         "accumulated_drift_deg": drift,
-        "unresolved_delay_count": sum(1 for t in trials if t.get("motion_delay_s") is None),
-        "unresolved_rise_count": sum(1 for t in trials if t.get("rise_time_10_90_s") is None),
-        "unresolved_settle_count": sum(1 for t in trials if t.get("settling_time_s") is None),
+        "unresolved_delay_count": sum(1 for t in usable if t.get("motion_delay_s") is None),
+        "unresolved_rise_count": sum(1 for t in usable if t.get("rise_time_10_90_s") is None),
+        "unresolved_settle_count": sum(1 for t in usable if t.get("settling_time_s") is None),
     }
 
 
@@ -566,6 +601,7 @@ def _run_trial(
     test_type: str,
     session: dict[str, Any],
     emit_cleanup_fn: Callable[[], None],
+    telemetry_loss_mode: bool = False,
 ) -> dict[str, Any]:
     command = build_incremental_angle(
         angle_deg=plan.requested_delta_deg, speed_dps=plan.command_speed_dps
@@ -579,6 +615,7 @@ def _run_trial(
         "stop_fraction": plan.stop_fraction,
         "abort_reason": None,
         "stop_issued": False,
+        "degraded_telemetry": False,
     }
     session["active_trial_id"] = plan.trial_id
     session["active_a8_sent"] = False
@@ -593,7 +630,30 @@ def _run_trial(
     t_cmd: float | None = None
     t_stop: float | None = None
 
-    def sample(phase: str, *, extra: dict[str, Any] | None = None) -> float:
+    def sample(phase: str, *, extra: dict[str, Any] | None = None) -> float | None:
+        if telemetry_loss_mode:
+            angle = sample_telemetry_loss(
+                motor,
+                phase=phase,
+                plan=plan,
+                session=session,
+                record=record,
+                row=row,
+                monotonic_fn=monotonic_fn,
+                utc_fn=utc_fn,
+                timeout_s=float(config.can.timeout_s),
+                t_cmd=t_cmd,
+                t_stop=t_stop,
+            )
+            if angle is None:
+                return None
+            t = monotonic_fn()
+            times.append(t)
+            angles.append(angle)
+            phases.append(phase)
+            session["last_valid_0x92_monotonic_s"] = t
+            session["last_valid_angle_deg"] = angle
+            return angle
         try:
             reading = motor.read_multi_turn()
         except CommunicationError as exc:
@@ -723,7 +783,7 @@ def _run_trial(
                 while monotonic_fn() < settle_deadline:
                     sample(PHASE_SETTLE)
                     sleep_fn(interval)
-                settled_angle = angles[-1]
+                settled_angle = angles[-1] if angles else start_angle
             t_stop = monotonic_fn()
             t_stop_utc = utc_fn()
             motor.stop()
@@ -754,7 +814,7 @@ def _run_trial(
             while monotonic_fn() < settle_deadline:
                 sample(PHASE_REVERSAL_SETTLE)
                 sleep_fn(interval)
-            settled_angle = angles[-1]
+            settled_angle = angles[-1] if angles else start_angle
 
         if plan.pause_s > 0:
             row(
@@ -765,18 +825,24 @@ def _run_trial(
             )
             sleep_fn(plan.pause_s)
 
-        _complete_trial_metrics(
-            record,
-            plan=plan,
-            times=times,
-            angles=angles,
-            phases=phases,
-            t_cmd=t_cmd,
-            t_stop=t_stop,
-            start_angle=start_angle,
-            settled_angle=settled_angle,
-            motion_budget=motion_budget,
-        )
+        if record.get("degraded_telemetry") or start_angle is None or t_cmd is None:
+            record["performance_excluded"] = True
+            record["performance_exclusion"] = PERFORMANCE_EXCLUSION_STATEMENT
+            if angles:
+                record["final_angle_deg"] = angles[-1]
+        else:
+            _complete_trial_metrics(
+                record,
+                plan=plan,
+                times=times,
+                angles=angles,
+                phases=phases,
+                t_cmd=t_cmd,
+                t_stop=t_stop,
+                start_angle=start_angle,
+                settled_angle=settled_angle if settled_angle is not None else start_angle,
+                motion_budget=motion_budget,
+            )
         return record
     except KeyboardInterrupt:
         emit_cleanup_fn()

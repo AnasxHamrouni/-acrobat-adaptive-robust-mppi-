@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass
 from types import TracebackType
 from typing import Callable, Type
 
@@ -43,6 +44,8 @@ from acrobat.protocol import (
     DLC,
     EncoderReading,
     MultiTurnAngle,
+    REPLY_ACCEPTED,
+    REPLY_ERROR_FRAME,
     SingleTurnAngle,
     State1,
     State2,
@@ -54,6 +57,7 @@ from acrobat.protocol import (
     build_read_state1,
     build_read_state2,
     build_stop,
+    classify_reply_frame,
     parse_encoder,
     parse_multi_turn,
     parse_single_turn,
@@ -76,6 +80,34 @@ _READ_COMMANDS = frozenset(
         CMD_READ_STATE2,
     }
 )
+
+
+@dataclass(frozen=True)
+class RejectedCandidate:
+    """One RX frame that was not a valid matching motor reply."""
+
+    can_id: int
+    payload: bytes
+    reason: str
+    is_error_frame: bool = False
+    is_remote_frame: bool = False
+
+
+@dataclass(frozen=True)
+class MultiTurnAttempt:
+    """Outcome of exactly one ``0x92`` transaction (no retry send)."""
+
+    reading: MultiTurnAngle | None
+    timed_out: bool
+    error_frame: bool
+    latency_s: float | None
+    timeout_s: float
+    t_request_monotonic_s: float
+    candidates: tuple[RejectedCandidate, ...]
+
+    @property
+    def valid(self) -> bool:
+        return self.reading is not None and not self.timed_out and not self.error_frame
 
 
 class MotorCAN:
@@ -249,6 +281,18 @@ class MotorCAN:
         payload = self._transact(build_read_multi_turn())
         return parse_multi_turn(payload)
 
+    def observe_multi_turn(self) -> MultiTurnAttempt:
+        """One ``0x92`` TX and wait until a valid reply, timeout, or error frame.
+
+        Does not resend on timeout. Query-shaped ``92 00 00 00 00 00 00 00`` is
+        never decoded as an angle. Does not change ``_recv_matching``.
+        """
+
+        request = build_read_multi_turn()
+        t_request = time.monotonic()
+        self._send(request, expect_reply=False)
+        return self._recv_observed(request, t_request=t_request)
+
     def read_state1(self) -> State1:
         """Query motor state 1 ``0x9A`` (voltage, error byte)."""
 
@@ -404,6 +448,80 @@ class MotorCAN:
                 )
                 continue
             return data
+
+    def _recv_observed(self, request: bytes, *, t_request: float) -> MultiTurnAttempt:
+        """Wait for one valid matching reply; collect rejects; never resend."""
+
+        assert self._bus is not None
+        command = request[0]
+        timeout_s = float(self.config.can.timeout_s)
+        deadline = t_request + timeout_s
+        candidates: list[RejectedCandidate] = []
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return MultiTurnAttempt(
+                    reading=None,
+                    timed_out=True,
+                    error_frame=False,
+                    latency_s=None,
+                    timeout_s=timeout_s,
+                    t_request_monotonic_s=t_request,
+                    candidates=tuple(candidates),
+                )
+            message = self._bus.recv(timeout=remaining)
+            if message is None:
+                continue
+            data = bytes(message.data)
+            is_error = bool(getattr(message, "is_error_frame", False))
+            is_remote = bool(getattr(message, "is_remote_frame", False))
+            reason = classify_reply_frame(
+                arbitration_id=int(message.arbitration_id),
+                data=data,
+                expected_id=self.response_id,
+                expected_command=command,
+                request=request,
+                is_error_frame=is_error,
+                is_remote_frame=is_remote,
+            )
+            accepted = reason == REPLY_ACCEPTED
+            self._record(
+                event="rx",
+                direction="rx",
+                can_id=int(message.arbitration_id),
+                payload=data,
+                accepted=accepted,
+            )
+            if accepted:
+                now = time.monotonic()
+                return MultiTurnAttempt(
+                    reading=parse_multi_turn(data),
+                    timed_out=False,
+                    error_frame=False,
+                    latency_s=max(0.0, now - t_request),
+                    timeout_s=timeout_s,
+                    t_request_monotonic_s=t_request,
+                    candidates=tuple(candidates),
+                )
+            candidates.append(
+                RejectedCandidate(
+                    can_id=int(message.arbitration_id),
+                    payload=data,
+                    reason=reason,
+                    is_error_frame=is_error,
+                    is_remote_frame=is_remote,
+                )
+            )
+            if reason == REPLY_ERROR_FRAME:
+                return MultiTurnAttempt(
+                    reading=None,
+                    timed_out=False,
+                    error_frame=True,
+                    latency_s=None,
+                    timeout_s=timeout_s,
+                    t_request_monotonic_s=t_request,
+                    candidates=tuple(candidates),
+                )
 
     def _record(
         self,

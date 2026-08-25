@@ -16,7 +16,7 @@ from acrobat.exceptions import (
     DryRunError,
     MotorNotArmedError,
 )
-from acrobat.motor import MotorCAN
+from acrobat.motor import MotorCAN, MultiTurnAttempt
 from acrobat.protocol import (
     build_enable,
     build_incremental_angle,
@@ -410,3 +410,42 @@ def test_read_multi_turn_rejects_wrong_dlc(monkeypatch: pytest.MonkeyPatch) -> N
             motor.read_multi_turn()
     finally:
         motor.disconnect()
+
+
+def test_observe_multi_turn_rejects_query_and_accepts_valid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    query = build_read_multi_turn()
+    bus.replies.extend(
+        [
+            can.Message(arbitration_id=0x141, data=query, is_extended_id=False),
+            can.Message(arbitration_id=0x141, data=_MULTI_TURN_REPLY, is_extended_id=False),
+        ]
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert attempt.valid
+    assert attempt.reading is not None
+    assert attempt.reading.angle_deg != 0.0
+    assert len(attempt.candidates) == 1
+    assert attempt.candidates[0].reason == "query_shaped_host_query"
+    assert bytes(bus.sent[0].data) == query
+    assert attempt.reading.payload != query
+
+
+def test_observe_multi_turn_timeout_does_not_resend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.02))
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert attempt.timed_out
+    assert attempt.reading is None
+    assert [bytes(msg.data)[0] for msg in bus.sent] == [0x92]

@@ -398,6 +398,7 @@ Console scripts after install:
 - `acrobat-reversal-cycle-test`
 - `acrobat-stop-response-test`
 - `acrobat-endurance-cycle-test`
+- `acrobat-motion-telemetry-loss-benchmark`
 - `acrobat-analyze-benchmarks`
 
 ## Pre-mount motor performance campaign
@@ -409,6 +410,8 @@ Verified TX only: `0x92`, `0xA8`, `0x81`. Default is **dry-run**. Live requires 
 YAML `safety.max_incremental_angle_deg` (1.0°) still binds the original first-version CLIs. Campaign CLIs use the operator travel envelope plus a 90° / 10 deg/s ceiling.
 
 After a trial's `0xA8` is accepted, timeout, interrupt, or exception issues **exactly one** best-effort `0x81` (no reply wait) and logs `phase=abort_cleanup` `event_type=stop_0x81`. A completed trial's normal stop does not suppress cleanup for a later aborted trial. Cleanup is not sent if `0xA8` never left the host. A single `0x92` timeout is a communication timeout, not motor failure; abort metadata records last valid `0x92` time/angle, CAN receive timeout, time since the last valid angle, and interface counters when sysfs is available.
+
+`acrobat-motion-telemetry-loss-benchmark` is a **separate, opt-in, bench-only** tool. It does **not** change `acrobat-travel-envelope-test`, which still aborts on the first missing valid `0x92`. The telemetry-loss CLI uses a fixed 10 deg / 2 deg/s / 3-rep / 20 Hz / 2 s settle / 10 s post-stop profile, continues through isolated missing `0x92` replies, and hard-aborts after five consecutive misses. Live requires `--confirm-live` and `--confirm-telemetry-loss-benchmark`. Trials with degraded telemetry are excluded from standard motor-performance metrics. This is not a production-safe control policy.
 
 Recommended **live** order (do not run from this agent; review after each speed step):
 
@@ -430,6 +433,7 @@ acrobat-speed-agility-sweep --config configs/example.yaml --allow-large-travel -
 acrobat-reversal-cycle-test --config configs/example.yaml --allow-large-travel --allow-moderate-speed
 acrobat-stop-response-test --config configs/example.yaml --allow-mid-motion-stop --allow-large-travel --allow-moderate-speed
 acrobat-endurance-cycle-test --config configs/example.yaml --allow-endurance --allow-moderate-speed --cycles 2
+acrobat-motion-telemetry-loss-benchmark --config configs/example.yaml
 ```
 
 Offline report style:

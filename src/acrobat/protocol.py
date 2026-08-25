@@ -125,6 +125,47 @@ def is_host_query_payload(data: Payload) -> bool:
     return len(raw) == DLC and raw[1:] == bytes(7)
 
 
+REPLY_ACCEPTED: Final[str] = "accepted"
+REPLY_WRONG_ID: Final[str] = "wrong_id"
+REPLY_WRONG_DLC: Final[str] = "wrong_dlc"
+REPLY_WRONG_OPCODE: Final[str] = "wrong_opcode"
+REPLY_HOST_QUERY: Final[str] = "query_shaped_host_query"
+REPLY_ERROR_FRAME: Final[str] = "error_frame"
+REPLY_REMOTE_FRAME: Final[str] = "remote_frame"
+
+
+def classify_reply_frame(
+    *,
+    arbitration_id: int,
+    data: Payload,
+    expected_id: int,
+    expected_command: int,
+    request: bytes,
+    is_error_frame: bool = False,
+    is_remote_frame: bool = False,
+) -> str:
+    """Classify one RX frame against an expected motor reply.
+
+    A host-query echo (command byte plus seven zeros), including
+    ``92 00 00 00 00 00 00 00``, is never accepted as a valid reply.
+    """
+
+    if is_error_frame:
+        return REPLY_ERROR_FRAME
+    if is_remote_frame:
+        return REPLY_REMOTE_FRAME
+    raw = bytes(data)
+    if arbitration_id != expected_id:
+        return REPLY_WRONG_ID
+    if len(raw) != DLC:
+        return REPLY_WRONG_DLC
+    if raw[0] != expected_command:
+        return REPLY_WRONG_OPCODE
+    if raw == bytes(request) or is_host_query_payload(raw):
+        return REPLY_HOST_QUERY
+    return REPLY_ACCEPTED
+
+
 def is_matching_reply(
     *,
     arbitration_id: int,
@@ -139,14 +180,13 @@ def is_matching_reply(
     local echo of the host query (``9A 00 00 00 00 00 00 00`` for State 1).
     """
 
-    raw = bytes(data)
-    if arbitration_id != expected_id:
-        return False
-    if len(raw) != DLC or raw[0] != expected_command:
-        return False
-    if raw == bytes(request) or is_host_query_payload(raw):
-        return False
-    return True
+    return classify_reply_frame(
+        arbitration_id=arbitration_id,
+        data=data,
+        expected_id=expected_id,
+        expected_command=expected_command,
+        request=request,
+    ) == REPLY_ACCEPTED
 
 
 def _zeros_command(command: int) -> bytes:

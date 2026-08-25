@@ -40,6 +40,7 @@ acrobat-speed-agility-sweep = "acrobat.cli.speed_agility:main"
 acrobat-reversal-cycle-test = "acrobat.cli.reversal_cycle:main"
 acrobat-stop-response-test = "acrobat.cli.stop_response:main"
 acrobat-endurance-cycle-test = "acrobat.cli.endurance_cycle:main"
+acrobat-motion-telemetry-loss-benchmark = "acrobat.cli.motion_telemetry_loss:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

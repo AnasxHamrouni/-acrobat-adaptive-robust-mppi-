@@ -20,6 +20,7 @@ EXPERIMENT_PREFIXES: tuple[str, ...] = (
     "reversal_cycle",
     "stop_response",
     "endurance_cycle",
+    "motion_telemetry_loss",
 )
 
 

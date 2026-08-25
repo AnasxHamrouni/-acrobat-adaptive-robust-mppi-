@@ -14,7 +14,13 @@ from acrobat.campaign.metrics import (
     trial_timing_from_csv_rows,
     trial_velocity_from_csv_rows,
 )
-from acrobat.campaign.schema import CAMPAIGN_TEST_TYPES, RAW_SCHEMA_VERSION, RAW_SCHEMA_VERSION_LEGACY
+from acrobat.campaign.schema import (
+    CAMPAIGN_TEST_TYPES,
+    RAW_SCHEMA_VERSION,
+    RAW_SCHEMA_VERSION_LEGACY,
+    TEST_MOTION_TELEMETRY_LOSS,
+)
+from acrobat.campaign.telemetry_loss import PERFORMANCE_EXCLUSION_STATEMENT
 
 PRELIMINARY = "preliminary/internal-motor-angle only"
 INVALID_PRIOR_SIGNED_COMBINED_DPS = -0.0013
@@ -116,6 +122,8 @@ def flatten_campaign_trials(runs: list[RunRecord]) -> list[dict[str, Any]]:
     for run in runs:
         if run.experiment not in CAMPAIGN_TEST_TYPES:
             continue
+        if run.experiment == TEST_MOTION_TELEMETRY_LOSS:
+            continue
         if run.dry_run:
             continue
         trials = run.summary.get("trials") or []
@@ -125,6 +133,8 @@ def flatten_campaign_trials(runs: list[RunRecord]) -> list[dict[str, Any]]:
             if not isinstance(trial, dict):
                 continue
             row = dict(trial)
+            if row.get("degraded_telemetry"):
+                continue
             row["run_name"] = run.paths.name
             row["date"] = run.paths.date
             row["test_type"] = run.experiment
@@ -598,4 +608,48 @@ def attach_campaign(bundle: dict[str, Any], runs: list[RunRecord]) -> dict[str, 
     bundle["validated_operating_envelope"] = envelope
     bundle["estimated_velocity_samples"] = estimated_velocity_sample_rows(trials)
     bundle["mppi_motor_bench_bounds"] = mppi_bounds(runs, trials)
+    bundle["telemetry_loss_reliability"] = telemetry_loss_reliability_rows(runs)
     return bundle
+
+
+def telemetry_loss_reliability_rows(runs: list[RunRecord]) -> list[dict[str, Any]]:
+    """Dedicated 0x92 reliability summary; not mixed into motor-performance tables."""
+
+    rows: list[dict[str, Any]] = []
+    for run in runs:
+        if run.experiment != TEST_MOTION_TELEMETRY_LOSS:
+            continue
+        tel = run.summary.get("telemetry_reliability") or {}
+        if not isinstance(tel, dict):
+            tel = {}
+        latency = tel.get("valid_reply_latency_s") or {}
+        rows.append(
+            {
+                "date": run.paths.date,
+                "run_name": run.paths.name,
+                "dry_run": run.dry_run,
+                "ok": run.ok,
+                "label": tel.get("label")
+                or "internal motor-angle / CAN 0x92 telemetry reliability only",
+                "performance_exclusion": tel.get("performance_exclusion")
+                or PERFORMANCE_EXCLUSION_STATEMENT,
+                "not_a_production_control_policy": True,
+                "total_sample_attempts": tel.get("total_sample_attempts"),
+                "valid_first_attempt_samples": tel.get("valid_first_attempt_samples"),
+                "missed_valid_replies": tel.get("missed_valid_replies"),
+                "loss_rate": tel.get("loss_rate"),
+                "invalid_candidates": tel.get("invalid_candidates"),
+                "recovery_after_loss_events": tel.get("recovery_after_loss_events"),
+                "maximum_consecutive_loss_streak": tel.get("maximum_consecutive_loss_streak"),
+                "n_trials_with_degraded_telemetry": tel.get("n_trials_with_degraded_telemetry"),
+                "loss_count_by_trial": tel.get("loss_count_by_trial") or {},
+                "loss_count_by_phase": tel.get("loss_count_by_phase") or {},
+                "loss_burst_histogram": tel.get("loss_burst_histogram") or {},
+                "valid_reply_latency_n": (latency or {}).get("n") if isinstance(latency, dict) else None,
+                "valid_reply_latency_min_s": (latency or {}).get("min_s") if isinstance(latency, dict) else None,
+                "valid_reply_latency_max_s": (latency or {}).get("max_s") if isinstance(latency, dict) else None,
+                "valid_reply_latency_mean_s": (latency or {}).get("mean_s") if isinstance(latency, dict) else None,
+                "abort_reason": run.summary.get("abort_reason"),
+            }
+        )
+    return rows
