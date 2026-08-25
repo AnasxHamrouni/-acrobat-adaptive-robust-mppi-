@@ -114,6 +114,9 @@ def test_velocity_fixture_recomputes_from_motion_phase_csv() -> None:
     assert by_dir["positive"]["achieved_velocity_signed_mean_deg_s"] == pytest.approx(2.0, abs=0.08)
     assert by_dir["negative"]["achieved_velocity_signed_mean_deg_s"] == pytest.approx(-2.0, abs=0.08)
     assert by_dir["positive"]["velocity_tracking_error_magnitude_deg_s"] == pytest.approx(0.0, abs=0.08)
+    assert by_dir["positive"]["motion_delay_s"] == pytest.approx(0.05, abs=0.03)
+    assert by_dir["positive"]["rise_time_10_90_s"] == pytest.approx(4.0, abs=0.2)
+    assert by_dir["positive"]["timing_quality_flag"] == "ok"
     envelope = bundle["validated_operating_envelope"]
     combined = next(r for r in envelope if r["row_kind"] == "combined_magnitude")
     assert combined["achieved_speed_magnitude_mean_deg_s"] == pytest.approx(2.0, abs=0.08)
@@ -153,7 +156,24 @@ def test_premount_report_flags_invalid_signed_combined(tmp_path: Path) -> None:
     assert mag["mean"] == pytest.approx(2.0, abs=0.08)
     if not result.get("plotting_error"):
         assert (out / "figures" / "commanded_vs_achieved_speed.png").is_file()
+    assert "schema v1" in report.lower() or "Schema v1" in report
 
+
+def test_legacy_blank_timestamps_are_angle_only() -> None:
+    records = load_runs(discover_runs(FIXTURE_ROOT, include_dates=["2026-08-27"]))
+    bundle = build_analysis_bundle(records)
+    trials = bundle["campaign_trials"]
+    assert len(trials) == 2
+    for trial in trials:
+        assert trial["active_error_deg"] is not None
+        assert trial["achieved_velocity_magnitude_mean_deg_s"] is None
+        assert trial["motion_delay_s"] is None
+        assert trial["rise_time_10_90_s"] is None
+        assert trial["velocity_quality_flag"] == "unavailable_missing_timestamps"
+    mag = next(
+        b for b in bundle["mppi_motor_bench_bounds"]["bounds"] if b["name"] == "achieved_speed_magnitude_dps"
+    )
+    assert mag["available"] is False
 
 
 def test_analyze_does_not_import_campaign_session() -> None:

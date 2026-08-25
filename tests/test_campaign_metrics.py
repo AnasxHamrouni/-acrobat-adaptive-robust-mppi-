@@ -140,3 +140,23 @@ def test_trial_velocity_unavailable_without_motion_phase() -> None:
     )
     assert metrics["velocity_quality_flag"] == "unavailable_no_active_motion_interval"
     assert metrics["achieved_velocity_magnitude_mean_deg_s"] is None
+
+
+def test_trial_velocity_missing_csv_timestamps() -> None:
+    from acrobat.campaign.metrics import trial_velocity_from_csv_rows
+
+    rows = [
+        {
+            "trial_id": "1",
+            "phase": "motion",
+            "event_type": "sample",
+            "timestamp_monotonic_s": "",
+            "angle_deg": str(0.1 * i),
+        }
+        for i in range(20)
+    ]
+    metrics = trial_velocity_from_csv_rows(
+        rows, 1, commanded_speed_dps=2.0, requested_delta_deg=10.0
+    )
+    assert metrics["velocity_quality_flag"] == "unavailable_missing_timestamps"
+    assert metrics["achieved_velocity_magnitude_mean_deg_s"] is None

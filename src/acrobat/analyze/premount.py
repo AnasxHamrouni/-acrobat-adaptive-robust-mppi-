@@ -7,11 +7,14 @@ from typing import Any
 
 from acrobat.analyze.models import RunRecord
 from acrobat.campaign.metrics import (
+    TIMING_QUALITY_OK,
     VELOCITY_ESTIMATION_METHOD,
+    VELOCITY_QUALITY_MISSING_TIMESTAMPS,
     VELOCITY_QUALITY_OK,
+    trial_timing_from_csv_rows,
     trial_velocity_from_csv_rows,
 )
-from acrobat.campaign.schema import CAMPAIGN_TEST_TYPES
+from acrobat.campaign.schema import CAMPAIGN_TEST_TYPES, RAW_SCHEMA_VERSION, RAW_SCHEMA_VERSION_LEGACY
 
 PRELIMINARY = "preliminary/internal-motor-angle only"
 INVALID_PRIOR_SIGNED_COMBINED_DPS = -0.0013
@@ -29,6 +32,16 @@ def campaign_inventory(runs: list[RunRecord]) -> list[dict[str, Any]]:
         s = run.summary
         planned = s.get("planned_trials")
         completed = s.get("completed_trials")
+        schema = s.get("raw_schema_version")
+        if schema is None:
+            extra = run.metadata.get("extra") if isinstance(run.metadata.get("extra"), dict) else {}
+            schema = extra.get("raw_schema_version")
+        if schema is None:
+            schema = (
+                RAW_SCHEMA_VERSION
+                if _csv_has_monotonic_timestamps(run.csv_rows)
+                else RAW_SCHEMA_VERSION_LEGACY
+            )
         rows.append(
             {
                 "date": run.paths.date,
@@ -41,26 +54,60 @@ def campaign_inventory(runs: list[RunRecord]) -> list[dict[str, Any]]:
                 "completed_cycles": s.get("completed_cycles"),
                 "abort_reason": s.get("abort_reason"),
                 "predicted_travel_deg": s.get("predicted_travel_deg"),
+                "raw_schema_version": schema,
+                "timestamps_present": _csv_has_monotonic_timestamps(run.csv_rows),
             }
         )
     return rows
 
 
-def _enrich_trial_velocity(trial: dict[str, Any], csv_rows: list[dict[str, str]]) -> dict[str, Any]:
-    """Overlay direction-aware velocity from raw.csv; never use all-sample signed means."""
+def _csv_has_monotonic_timestamps(csv_rows: list[dict[str, str]]) -> bool:
+    for row in csv_rows:
+        value = str(row.get("timestamp_monotonic_s") or "").strip()
+        if value:
+            try:
+                float(value)
+                return True
+            except ValueError:
+                continue
+    return False
+
+
+def _enrich_trial_from_csv(trial: dict[str, Any], csv_rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Overlay CSV-derived velocity/timing. Missing clocks => angle-only metrics."""
 
     requested = trial.get("requested_delta_deg")
     speed = trial.get("command_speed_dps")
     if requested is None or speed is None:
         return trial
+    out = dict(trial)
     metrics = trial_velocity_from_csv_rows(
         csv_rows,
         trial.get("trial_id"),
         commanded_speed_dps=float(speed),
         requested_delta_deg=float(requested),
     )
-    out = dict(trial)
     out.update(metrics)
+    timing = trial_timing_from_csv_rows(
+        csv_rows,
+        trial.get("trial_id"),
+        requested_delta_deg=float(requested),
+    )
+    if timing.get("timing_quality_flag") == TIMING_QUALITY_OK:
+        out["motion_delay_s"] = timing["motion_delay_s"]
+        out["rise_time_10_90_s"] = timing["rise_time_10_90_s"]
+        out["settling_time_s"] = timing["settling_time_s"]
+        out["t_command_monotonic_s"] = timing.get("t_command_monotonic_s")
+        out["t_stop_monotonic_s"] = timing.get("t_stop_monotonic_s")
+        out["timing_quality_flag"] = TIMING_QUALITY_OK
+    elif metrics.get("velocity_quality_flag") == VELOCITY_QUALITY_MISSING_TIMESTAMPS:
+        out["motion_delay_s"] = None
+        out["rise_time_10_90_s"] = None
+        out["settling_time_s"] = None
+        out["timing_quality_flag"] = VELOCITY_QUALITY_MISSING_TIMESTAMPS
+        out["raw_schema_version"] = RAW_SCHEMA_VERSION_LEGACY
+    else:
+        out["timing_quality_flag"] = timing.get("timing_quality_flag")
     return out
 
 
@@ -82,7 +129,7 @@ def flatten_campaign_trials(runs: list[RunRecord]) -> list[dict[str, Any]]:
             row["date"] = run.paths.date
             row["test_type"] = run.experiment
             row["run_ok"] = run.ok
-            row = _enrich_trial_velocity(row, run.csv_rows)
+            row = _enrich_trial_from_csv(row, run.csv_rows)
             rows.append(row)
     return rows
 

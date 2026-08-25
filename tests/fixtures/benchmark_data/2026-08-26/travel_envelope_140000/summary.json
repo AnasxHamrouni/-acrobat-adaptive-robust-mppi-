@@ -35,5 +35,6 @@
       "relaxation_at_10s_deg": 0.0,
       "note": "intentionally contaminated all-sample signed mean for analyzer regression"
     }
-  ]
+  ],
+  "raw_schema_version": 2
 }

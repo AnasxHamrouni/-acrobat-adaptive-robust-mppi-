@@ -37,6 +37,7 @@ def test_travel_dry_run_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert runs
     text = runs[0].read_text(encoding="utf-8")
     assert '"dry_run": true' in text
+    assert '"raw_schema_version": 2' in text
     assert "0x88" not in text or "never" in text.lower() or True
 
 

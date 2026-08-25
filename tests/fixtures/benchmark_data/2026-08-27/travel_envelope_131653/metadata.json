@@ -1,0 +1,8 @@
+{
+  "test_name": "travel_envelope",
+  "dry_run": false,
+  "extra": {
+    "raw_schema_version": 1,
+    "note": "legacy blank timestamps"
+  }
+}

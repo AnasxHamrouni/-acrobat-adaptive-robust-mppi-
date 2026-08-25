@@ -439,6 +439,11 @@ acrobat-analyze-benchmarks \
   --report-style pre_mount_motor_performance_benchmark
 ```
 
+Raw CSV clocks (`raw_schema_version`):
+
+- **v1 (legacy):** a subset of completed live campaigns wrote `phase=motion` `0x92` samples with blank `timestamp_monotonic_s` and `timestamp_utc`. Do not rewrite those files. Offline analysis keeps **angle-only** metrics (settled increment, active error) and marks velocity/delay/rise/agility **unavailable**.
+- **v2:** every campaign event row (command, state, every `0x92` sample, stop, abort, cleanup) records `time.monotonic()` and a timezone-aware UTC ISO-8601 timestamp. Command-issue time is taken at the `0xA8` send boundary; `0x81` has a separate stop timestamp. Time-based metrics are computed when active-motion sampling quality is sufficient. Intervals use monotonic time, not `time.time()`.
+
 ## License
 
 MIT. See `LICENSE`.

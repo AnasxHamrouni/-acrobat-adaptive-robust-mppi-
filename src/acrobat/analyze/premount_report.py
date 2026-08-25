@@ -55,6 +55,21 @@ def write_premount_markdown(output_dir: Path, bundle: Mapping[str, Any]) -> Path
         "Achieved speed is estimated from internal motor-angle samples; **not** "
         "output-shaft speed.",
         "",
+        "### Raw CSV schema versions",
+        "",
+        "- **Schema v1** (legacy): some completed live runs wrote `phase=motion` "
+        "samples with **blank** `timestamp_monotonic_s` / `timestamp_utc`. Those "
+        "runs remain valid for **angle-only** metrics (settled increment, active "
+        "error). Time-based velocity, delay, rise, and agility metrics are "
+        "`unavailable_missing_timestamps` and must not be fabricated. Do not "
+        "modify those raw files.",
+        "- **Schema v2** (`raw_schema_version: 2`): every event and `0x92` sample "
+        "row has a monotonic clock (`time.monotonic()`) and a timezone-aware UTC "
+        "ISO-8601 timestamp. Command-issue time is captured at the `0xA8` send "
+        "boundary; `0x81` has a separate stop-issued timestamp. Velocity/delay/"
+        "agility metrics are derived when active-motion sampling quality is "
+        "sufficient.",
+        "",
         "## Test matrix",
         "",
         "| Run | Type | Planned | Completed | Dry-run | OK | Abort |",
@@ -138,8 +153,8 @@ def write_premount_markdown(output_dir: Path, bundle: Mapping[str, Any]) -> Path
             "- no supply-current or motor-temperature logging",
             "- no calibrated load/torque fixture",
             "- `0x81` is stop, not active hold or braking",
-            "- velocity is estimated from `0x92` samples; quality is flagged when "
-            "the active-motion interval cannot be determined",
+            "- velocity is estimated from timestamped `0x92` samples (schema v2); "
+            "schema-v1 timestamp-missing runs stay angle-only",
             "",
             "## Next instrumentation",
             "",

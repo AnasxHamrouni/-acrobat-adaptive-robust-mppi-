@@ -38,6 +38,8 @@ from acrobat.campaign.schema import (
     PHASE_REVERSAL_SETTLE,
     PHASE_SETTLE,
     RAW_CSV_FIELDS,
+    RAW_SCHEMA_VERSION,
+    stamp_raw_event,
 )
 from acrobat.cli.actuator_characterize import (
     STARTUP_DRAIN_POLL_S,
@@ -75,6 +77,7 @@ def run_campaign(
     confirm_fn: Callable[[], str] | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     monotonic_fn: Callable[[], float] = time.monotonic,
+    utc_fn: Callable[[], str] = utc_now_iso,
 ) -> int:
     """Execute a planned campaign. Default is dry-run; live opens CAN after CONFIRM."""
 
@@ -108,6 +111,7 @@ def run_campaign(
         "command_hex": command_hexes,
         "predicted_travel_deg": envelope.predicted_travel_deg,
         "config_hash_sha256": config_hash,
+        "raw_schema_version": RAW_SCHEMA_VERSION,
         **(extra_metadata or {}),
     }
     metadata = collect_metadata(
@@ -138,6 +142,7 @@ def run_campaign(
         "started_at_utc": utc_now_iso(),
         "git_commit": metadata.get("git_commit"),
         "config_hash_sha256": config_hash,
+        "raw_schema_version": RAW_SCHEMA_VERSION,
         "trials": [],
         "derived": {},
     }
@@ -189,14 +194,14 @@ def run_campaign(
     live_envelope = TravelEnvelope(max_travel_deg=envelope.max_travel_deg)
 
     def row(**fields: Any) -> None:
-        payload = {key: "" for key in RAW_CSV_FIELDS}
-        payload.update(fields)
-        payload.setdefault("run_id", run_id)
-        payload.setdefault("test_type", test_type)
-        payload.setdefault("timestamp_utc", utc_now_iso())
-        payload.setdefault("timestamp_monotonic_s", monotonic_fn())
-        payload.setdefault("command_issued", False)
-        payload.setdefault("stop_issued", stop_issued)
+        payload = stamp_raw_event(
+            fields,
+            run_id=run_id,
+            test_type=test_type,
+            monotonic_s=monotonic_fn(),
+            timestamp_utc=utc_fn(),
+            stop_issued=stop_issued,
+        )
         csv_log.write(payload)
 
     try:
@@ -220,6 +225,7 @@ def run_campaign(
                 row=row,
                 sleep_fn=sleep_fn,
                 monotonic_fn=monotonic_fn,
+                utc_fn=utc_fn,
                 run_id=run_id,
                 test_type=test_type,
             )
@@ -254,6 +260,8 @@ def run_campaign(
             motion_started=motion_started, stop_issued=stop_issued
         ):
             try:
+                t_cleanup = monotonic_fn()
+                t_cleanup_utc = utc_fn()
                 motor.stop()
                 stop_issued = True
                 summary["stop_issued_count"] = int(summary["stop_issued_count"]) + 1
@@ -265,14 +273,22 @@ def run_campaign(
                     stop_issued=True,
                     quality_flag="best_effort_stop",
                     command_hex=payload_hex(build_stop()),
+                    timestamp_monotonic_s=t_cleanup,
+                    timestamp_utc=t_cleanup_utc,
+                    t_stop_monotonic_s=t_cleanup,
                 )
             except Exception:
                 row(
                     phase=PHASE_ABORT,
                     event_type=EVENT_NOTE,
                     quality_flag="stop_failed",
-                    notes="best-effort 0x81 failed",
                 )
+        if abort_reason:
+            row(
+                phase=PHASE_ABORT,
+                event_type=EVENT_ABORT,
+                quality_flag=abort_reason,
+            )
         if motor is not None:
             try:
                 motor.disconnect()
@@ -287,17 +303,6 @@ def run_campaign(
     summary["finished_at_utc"] = utc_now_iso()
     if abort_reason:
         summary["failures"] = [abort_reason]
-        row_abort = {
-            "phase": PHASE_ABORT,
-            "event_type": EVENT_ABORT,
-            "quality_flag": abort_reason,
-        }
-        try:
-            with run.csv_path.open("a", encoding="utf-8") as handle:
-                handle.write("")
-        except OSError:
-            pass
-        _ = row_abort
     write_json(run.summary_path, summary)
     print(f"  completed trials: {summary['completed_trials']} / {len(plans)}")
     if abort_reason:
@@ -394,6 +399,7 @@ def _run_trial(
     row: Callable[..., None],
     sleep_fn: Callable[[float], None],
     monotonic_fn: Callable[[], float],
+    utc_fn: Callable[[], str],
     run_id: str,
     test_type: str,
 ) -> dict[str, Any]:
@@ -413,10 +419,13 @@ def _run_trial(
     times: list[float] = []
     angles: list[float] = []
     phases: list[str] = []
+    t_cmd: float | None = None
+    t_stop: float | None = None
 
     def sample(phase: str, *, extra: dict[str, Any] | None = None) -> float:
         reading = motor.read_multi_turn()
         t = monotonic_fn()
+        utc = utc_fn()
         times.append(t)
         angles.append(reading.angle_deg)
         phases.append(phase)
@@ -431,7 +440,13 @@ def _run_trial(
             "response_id": f"0x{motor.response_id:03X}",
             "response_hex": payload_hex(reading.payload),
             "quality_flag": "ok",
+            "timestamp_monotonic_s": t,
+            "timestamp_utc": utc,
         }
+        if t_cmd is not None:
+            payload["t_command_monotonic_s"] = t_cmd
+        if t_stop is not None:
+            payload["t_stop_monotonic_s"] = t_stop
         if extra:
             payload.update(extra)
         row(**payload)
@@ -475,6 +490,7 @@ def _run_trial(
         )
 
     t_cmd = monotonic_fn()
+    t_cmd_utc = utc_fn()
     reply = motor.send_payload(command, expect_reply=True)
     row(
         phase=PHASE_MOTION,
@@ -487,8 +503,12 @@ def _run_trial(
         command_issued=True,
         response_hex="" if reply is None else payload_hex(reply),
         quality_flag="ok",
+        timestamp_monotonic_s=t_cmd,
+        timestamp_utc=t_cmd_utc,
+        t_command_monotonic_s=t_cmd,
     )
     record["t_command_s"] = t_cmd
+    record["t_command_utc"] = t_cmd_utc
 
     deadline = t_cmd + motion_budget
     while monotonic_fn() < deadline:
@@ -505,8 +525,10 @@ def _run_trial(
                 sleep_fn(interval)
             settled_angle = angles[-1]
         t_stop = monotonic_fn()
+        t_stop_utc = utc_fn()
         motor.stop()
         record["stop_issued"] = True
+        record["t_stop_utc"] = t_stop_utc
         row(
             phase=PHASE_POST_STOP,
             event_type=EVENT_STOP,
@@ -515,6 +537,10 @@ def _run_trial(
             command_hex=payload_hex(build_stop()),
             stop_issued=True,
             quality_flag="ok",
+            timestamp_monotonic_s=t_stop,
+            timestamp_utc=t_stop_utc,
+            t_command_monotonic_s=t_cmd,
+            t_stop_monotonic_s=t_stop,
         )
         if plan.post_stop_s > 0:
             post_deadline = t_stop + float(plan.post_stop_s)

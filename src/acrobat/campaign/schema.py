@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Any, Final, Mapping
 
 UNRESOLVED: Final[str] = "unresolved"
+
+# v1: live CSVs that left timestamp columns blank (angle-only offline metrics).
+# v2: every event/sample row has monotonic + timezone-aware UTC timestamps.
+RAW_SCHEMA_VERSION: Final[int] = 2
+RAW_SCHEMA_VERSION_LEGACY: Final[int] = 1
 
 RAW_CSV_FIELDS: Final[tuple[str, ...]] = (
     "timestamp_monotonic_s",
@@ -26,6 +31,8 @@ RAW_CSV_FIELDS: Final[tuple[str, ...]] = (
     "command_issued",
     "stop_issued",
     "quality_flag",
+    "t_command_monotonic_s",
+    "t_stop_monotonic_s",
 )
 
 PHASE_PREFLIGHT = "preflight"
@@ -59,3 +66,51 @@ CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_STOP_RESPONSE,
     TEST_ENDURANCE_CYCLE,
 )
+
+CAMPAIGN_EVENT_TYPES: Final[tuple[str, ...]] = (
+    EVENT_SAMPLE,
+    EVENT_STATE,
+    EVENT_COMMAND,
+    EVENT_STOP,
+    EVENT_NOTE,
+    EVENT_ABORT,
+)
+
+
+def _is_blank(value: Any) -> bool:
+    return value is None or value == ""
+
+
+def stamp_raw_event(
+    fields: Mapping[str, Any] | None = None,
+    *,
+    run_id: str,
+    test_type: str,
+    monotonic_s: float,
+    timestamp_utc: str,
+    stop_issued: bool = False,
+) -> dict[str, Any]:
+    """Fill one campaign CSV row, always including monotonic and UTC timestamps.
+
+    Empty-string placeholders must not suppress timestamps (``setdefault`` on a
+    pre-initialized ``""`` is how live schema-v1 CSVs lost all clocks).
+    """
+
+    payload: dict[str, Any] = {key: "" for key in RAW_CSV_FIELDS}
+    if fields:
+        for key, value in fields.items():
+            if key in payload and value is not None:
+                payload[key] = value
+    if _is_blank(payload.get("run_id")):
+        payload["run_id"] = run_id
+    if _is_blank(payload.get("test_type")):
+        payload["test_type"] = test_type
+    if _is_blank(payload.get("timestamp_monotonic_s")):
+        payload["timestamp_monotonic_s"] = monotonic_s
+    if _is_blank(payload.get("timestamp_utc")):
+        payload["timestamp_utc"] = timestamp_utc
+    if _is_blank(payload.get("command_issued")):
+        payload["command_issued"] = False
+    if _is_blank(payload.get("stop_issued")):
+        payload["stop_issued"] = stop_issued
+    return payload

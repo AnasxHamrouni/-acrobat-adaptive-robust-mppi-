@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
-from acrobat.campaign.schema import EVENT_SAMPLE, PHASE_MOTION
+from acrobat.campaign.schema import EVENT_COMMAND, EVENT_SAMPLE, EVENT_STOP, PHASE_MOTION
 
 UNRESOLVED = None
 MOTION_DETECT_DEG = 0.02
@@ -19,6 +19,11 @@ VELOCITY_QUALITY_OK = "ok"
 VELOCITY_QUALITY_UNAVAILABLE = "unavailable_no_active_motion_interval"
 VELOCITY_QUALITY_INSUFFICIENT = "insufficient_active_motion_samples"
 VELOCITY_QUALITY_NEAR_ZERO = "active_motion_near_zero_or_no_motion"
+VELOCITY_QUALITY_MISSING_TIMESTAMPS = "unavailable_missing_timestamps"
+
+TIMING_QUALITY_OK = "ok"
+TIMING_QUALITY_MISSING_TIMESTAMPS = "unavailable_missing_timestamps"
+TIMING_QUALITY_UNAVAILABLE = "unavailable_no_command_timestamp"
 
 VELOCITY_ESTIMATION_METHOD = (
     "windowed ordinary-least-squares / local-regression slope of timestamped "
@@ -346,6 +351,7 @@ def trial_velocity_from_csv_rows(
     times: list[float] = []
     angles: list[float] = []
     phases: list[str] = []
+    motion_angles_without_time = 0
     want = str(trial_id)
     for row in csv_rows:
         if str(row.get("trial_id", "")).strip() != want:
@@ -353,18 +359,26 @@ def trial_velocity_from_csv_rows(
         event = str(row.get("event_type") or "").strip()
         if event and event != EVENT_SAMPLE:
             continue
+        phase = str(row.get("phase") or "").strip()
         t = _f(row.get("timestamp_monotonic_s"))
         angle = _f(row.get("angle_deg"))
+        if angle is not None and t is None and phase == PHASE_MOTION:
+            motion_angles_without_time += 1
         if t is None or angle is None:
             continue
         times.append(t)
         angles.append(angle)
-        phases.append(str(row.get("phase") or "").strip())
+        phases.append(phase)
     if not times:
+        quality = (
+            VELOCITY_QUALITY_MISSING_TIMESTAMPS
+            if motion_angles_without_time
+            else VELOCITY_QUALITY_UNAVAILABLE
+        )
         return _empty_trial_velocity(
             requested_delta_deg=requested_delta_deg,
             commanded_speed_dps=commanded_speed_dps,
-            quality_flag=VELOCITY_QUALITY_UNAVAILABLE,
+            quality_flag=quality,
         )
     return trial_velocity_metrics(
         times,
@@ -375,6 +389,92 @@ def trial_velocity_from_csv_rows(
         window=window,
         near_zero_dps=near_zero_dps,
     )
+
+
+def trial_timing_from_csv_rows(
+    csv_rows: Sequence[Mapping[str, Any]],
+    trial_id: Any,
+    *,
+    requested_delta_deg: float,
+) -> dict[str, Any]:
+    """Delay/rise/settle from timestamped CSV samples; unavailable if clocks are blank."""
+
+    want = str(trial_id)
+    t_cmd: float | None = None
+    start_angle: float | None = None
+    times: list[float] = []
+    angles: list[float] = []
+    motion_angles_without_time = 0
+    empty = {
+        "motion_delay_s": None,
+        "rise_time_10_90_s": None,
+        "settling_time_s": None,
+        "timing_quality_flag": TIMING_QUALITY_UNAVAILABLE,
+        "t_command_monotonic_s": None,
+        "t_stop_monotonic_s": None,
+    }
+    t_stop: float | None = None
+    for row in csv_rows:
+        if str(row.get("trial_id", "")).strip() != want:
+            continue
+        event = str(row.get("event_type") or "").strip()
+        phase = str(row.get("phase") or "").strip()
+        t = _f(row.get("timestamp_monotonic_s"))
+        t_cmd_row = _f(row.get("t_command_monotonic_s"))
+        t_stop_row = _f(row.get("t_stop_monotonic_s"))
+        if t_cmd is None and t_cmd_row is not None:
+            t_cmd = t_cmd_row
+        if t_stop is None and t_stop_row is not None:
+            t_stop = t_stop_row
+        if event == EVENT_COMMAND:
+            if t is not None:
+                t_cmd = t
+            continue
+        if event and event != EVENT_SAMPLE:
+            if event == EVENT_STOP and t is not None:
+                t_stop = t
+            continue
+        angle = _f(row.get("angle_deg"))
+        if angle is not None and t is None and phase == PHASE_MOTION:
+            motion_angles_without_time += 1
+        if t is None or angle is None:
+            continue
+        if start_angle is None and phase in ("preflight", PHASE_MOTION, ""):
+            start_angle = angle
+        times.append(t)
+        angles.append(angle)
+    if t_cmd is None:
+        empty["timing_quality_flag"] = (
+            TIMING_QUALITY_MISSING_TIMESTAMPS
+            if motion_angles_without_time
+            else TIMING_QUALITY_UNAVAILABLE
+        )
+        return empty
+    if start_angle is None:
+        start_angle = angles[0] if angles else 0.0
+    t_end = times[-1] if times else t_cmd
+    empty["t_command_monotonic_s"] = t_cmd
+    empty["t_stop_monotonic_s"] = t_stop
+    empty["motion_delay_s"] = first_detectable_motion_delay_s(
+        times, angles, t_command_s=t_cmd, start_angle_deg=start_angle
+    )
+    empty["rise_time_10_90_s"] = rise_time_10_90_s(
+        times,
+        angles,
+        t_command_s=t_cmd,
+        start_angle_deg=start_angle,
+        requested_delta_deg=requested_delta_deg,
+    )
+    empty["settling_time_s"] = settling_time_s(
+        times,
+        angles,
+        t_command_s=t_cmd,
+        start_angle_deg=start_angle,
+        requested_delta_deg=requested_delta_deg,
+        t_end_s=t_end,
+    )
+    empty["timing_quality_flag"] = TIMING_QUALITY_OK
+    return empty
 
 
 def nearest_offset_angle(
