@@ -426,3 +426,63 @@ class MotorCAN:
                 "monotonic_s": time.monotonic(),
             }
         )
+
+    def interface_diagnostics(self) -> dict[str, object]:
+        """Best-effort CAN interface state; never infers motor failure."""
+
+        return can_interface_diagnostics(
+            channel=self.config.can.channel,
+            timeout_s=self.config.can.timeout_s,
+            bus=self._bus,
+        )
+
+
+def can_interface_diagnostics(
+    *,
+    channel: str,
+    timeout_s: float | None = None,
+    bus: object | None = None,
+) -> dict[str, object]:
+    """Read SocketCAN/sysfs counters when present. Offline-safe if files missing."""
+
+    from pathlib import Path
+
+    out: dict[str, object] = {"channel": channel}
+    if timeout_s is not None:
+        out["can_timeout_s"] = float(timeout_s)
+    if bus is not None:
+        state = getattr(bus, "state", None)
+        if state is not None:
+            out["bus_state"] = str(state)
+        channel_info = getattr(bus, "channel_info", None)
+        if channel_info is not None:
+            out["channel_info"] = str(channel_info)
+    base = Path("/sys/class/net") / str(channel)
+    for name in ("operstate", "carrier"):
+        path = base / name
+        if path.is_file():
+            try:
+                out[name] = path.read_text(encoding="utf-8").strip()
+            except OSError:
+                continue
+    stats = base / "statistics"
+    for name in (
+        "rx_errors",
+        "tx_errors",
+        "rx_dropped",
+        "tx_dropped",
+        "rx_over_errors",
+        "rx_crc_errors",
+        "collisions",
+    ):
+        path = stats / name
+        if path.is_file():
+            try:
+                out[name] = path.read_text(encoding="utf-8").strip()
+            except OSError:
+                continue
+    out["note"] = (
+        "Interface counters and a single 0x92 communication timeout do not "
+        "establish motor failure."
+    )
+    return out

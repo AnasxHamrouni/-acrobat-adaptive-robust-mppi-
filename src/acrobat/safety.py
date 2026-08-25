@@ -367,6 +367,11 @@ def validate_campaign_plan(
 
 
 def should_emit_campaign_stop(*, motion_started: bool, stop_issued: bool) -> bool:
-    """Exactly one best-effort 0x81 after motion has started, never otherwise."""
+    """Best-effort 0x81 for the *active* trial after a successful 0xA8.
+
+    ``motion_started`` means this trial's 0xA8 was accepted. ``stop_issued``
+    means this trial already sent its 0x81. Prior completed trials' stops must
+    not suppress cleanup for a later aborted trial.
+    """
 
     return bool(motion_started) and not bool(stop_issued)

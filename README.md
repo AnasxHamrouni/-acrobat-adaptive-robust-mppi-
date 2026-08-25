@@ -408,6 +408,8 @@ Verified TX only: `0x92`, `0xA8`, `0x81`. Default is **dry-run**. Live requires 
 
 YAML `safety.max_incremental_angle_deg` (1.0°) still binds the original first-version CLIs. Campaign CLIs use the operator travel envelope plus a 90° / 10 deg/s ceiling.
 
+After a trial's `0xA8` is accepted, timeout, interrupt, or exception issues **exactly one** best-effort `0x81` (no reply wait) and logs `phase=abort_cleanup` `event_type=stop_0x81`. A completed trial's normal stop does not suppress cleanup for a later aborted trial. Cleanup is not sent if `0xA8` never left the host. A single `0x92` timeout is a communication timeout, not motor failure; abort metadata records last valid `0x92` time/angle, CAN receive timeout, time since the last valid angle, and interface counters when sysfs is available.
+
 Recommended **live** order (do not run from this agent; review after each speed step):
 
 1. Travel envelope at 2 deg/s (add `--allow-large-travel` when including >30°)

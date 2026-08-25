@@ -33,6 +33,7 @@ RAW_CSV_FIELDS: Final[tuple[str, ...]] = (
     "quality_flag",
     "t_command_monotonic_s",
     "t_stop_monotonic_s",
+    "stop_attempt_status",
 )
 
 PHASE_PREFLIGHT = "preflight"
@@ -42,6 +43,7 @@ PHASE_POST_STOP = "post_stop"
 PHASE_REVERSAL_SETTLE = "reversal_settle"
 PHASE_PAUSE = "pause"
 PHASE_ABORT = "abort"
+PHASE_ABORT_CLEANUP = "abort_cleanup"
 PHASE_HEALTH = "health"
 
 EVENT_SAMPLE = "sample"

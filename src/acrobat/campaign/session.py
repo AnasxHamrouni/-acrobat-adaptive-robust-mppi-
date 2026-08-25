@@ -30,6 +30,7 @@ from acrobat.campaign.schema import (
     EVENT_STATE,
     EVENT_STOP,
     PHASE_ABORT,
+    PHASE_ABORT_CLEANUP,
     PHASE_HEALTH,
     PHASE_MOTION,
     PHASE_PAUSE,
@@ -139,6 +140,18 @@ def run_campaign(
         "predicted_travel_deg": envelope.predicted_travel_deg,
         "stop_issued_count": 0,
         "motion_started": False,
+        "active_trial_id": None,
+        "stop_cleanup_attempted": False,
+        "stop_cleanup_succeeded": None,
+        "stop_cleanup_failure": None,
+        "abort_phase": None,
+        "abort_event": None,
+        "last_valid_0x92_monotonic_s": None,
+        "last_valid_angle_deg": None,
+        "timeout_duration_s": None,
+        "time_since_last_valid_0x92_s": None,
+        "can_interface": None,
+        "motor_failure_inferred": False,
         "started_at_utc": utc_now_iso(),
         "git_commit": metadata.get("git_commit"),
         "config_hash_sha256": config_hash,
@@ -185,13 +198,24 @@ def run_campaign(
 
     csv_log = CsvLogger(run.csv_path, RAW_CSV_FIELDS)
     motor: MotorCAN | None = None
-    motion_started = False
-    stop_issued = False
     abort_reason: str | None = None
     trials_out: list[dict[str, Any]] = []
     run_id = run.path.name
     initial_angle: float | None = None
     live_envelope = TravelEnvelope(max_travel_deg=envelope.max_travel_deg)
+    session: dict[str, Any] = {
+        "active_trial_id": None,
+        "active_a8_sent": False,
+        "active_trial_stop_issued": False,
+        "active_trial_record": None,
+        "t_command_s": None,
+        "abort_phase": None,
+        "abort_event": None,
+        "last_valid_0x92_monotonic_s": None,
+        "last_valid_angle_deg": None,
+        "timeout_duration_s": None,
+        "stop_cleanup_attempted": False,
+    }
 
     def row(**fields: Any) -> None:
         payload = stamp_raw_event(
@@ -200,9 +224,28 @@ def run_campaign(
             test_type=test_type,
             monotonic_s=monotonic_fn(),
             timestamp_utc=utc_fn(),
-            stop_issued=stop_issued,
+            stop_issued=bool(fields.get("stop_issued", False)),
         )
         csv_log.write(payload)
+
+    def emit_cleanup_if_needed() -> None:
+        if motor is None:
+            return
+        if session.get("stop_cleanup_attempted"):
+            return
+        if not should_emit_campaign_stop(
+            motion_started=bool(session.get("active_a8_sent")),
+            stop_issued=bool(session.get("active_trial_stop_issued")),
+        ):
+            return
+        _emit_cleanup_stop(
+            motor,
+            row=row,
+            session=session,
+            summary=summary,
+            monotonic_fn=monotonic_fn,
+            utc_fn=utc_fn,
+        )
 
     try:
         motor = MotorCAN(config, armed=True, dry_run=False)
@@ -228,21 +271,27 @@ def run_campaign(
                 utc_fn=utc_fn,
                 run_id=run_id,
                 test_type=test_type,
+                session=session,
+                emit_cleanup_fn=emit_cleanup_if_needed,
             )
-            live_envelope.consume(plan.requested_delta_deg)
-            motion_started = True
-            summary["motion_started"] = True
+            if session.get("active_a8_sent"):
+                live_envelope.consume(plan.requested_delta_deg)
+                summary["motion_started"] = True
             if trial.get("stop_issued"):
-                stop_issued = True
                 summary["stop_issued_count"] = int(summary["stop_issued_count"]) + 1
             if initial_angle is None:
                 initial_angle = trial.get("start_angle_deg")
             trials_out.append(trial)
-            summary["completed_trials"] = len(trials_out)
+            summary["completed_trials"] = sum(
+                1 for t in trials_out if not t.get("abort_reason")
+            )
+            summary["active_trial_id"] = plan.trial_id
             if plan.cycle_id is not None:
                 summary["completed_cycles"] = plan.cycle_id
             if trial.get("abort_reason"):
                 abort_reason = str(trial["abort_reason"])
+                summary["abort_phase"] = trial.get("abort_phase") or session.get("abort_phase")
+                summary["abort_event"] = trial.get("abort_event") or session.get("abort_event")
                 break
 
         if abort_reason is None:
@@ -251,42 +300,25 @@ def run_campaign(
                 abort_reason = "incomplete_plan"
     except KeyboardInterrupt:
         abort_reason = "interrupted"
+        _append_active_trial(trials_out, session)
     except (AcrobatError, OSError, TimeoutError) as exc:
         abort_reason = str(exc)
+        _append_active_trial(trials_out, session)
     except Exception as exc:  # noqa: BLE001
         abort_reason = f"unexpected: {exc}"
+        _append_active_trial(trials_out, session)
     finally:
-        if motor is not None and should_emit_campaign_stop(
-            motion_started=motion_started, stop_issued=stop_issued
-        ):
+        emit_cleanup_if_needed()
+        if motor is not None:
             try:
-                t_cleanup = monotonic_fn()
-                t_cleanup_utc = utc_fn()
-                motor.stop()
-                stop_issued = True
-                summary["stop_issued_count"] = int(summary["stop_issued_count"]) + 1
-                row(
-                    phase=PHASE_ABORT,
-                    event_type=EVENT_STOP,
-                    trial_id="",
-                    cycle_id="",
-                    stop_issued=True,
-                    quality_flag="best_effort_stop",
-                    command_hex=payload_hex(build_stop()),
-                    timestamp_monotonic_s=t_cleanup,
-                    timestamp_utc=t_cleanup_utc,
-                    t_stop_monotonic_s=t_cleanup,
-                )
+                summary["can_interface"] = motor.interface_diagnostics()
             except Exception:
-                row(
-                    phase=PHASE_ABORT,
-                    event_type=EVENT_NOTE,
-                    quality_flag="stop_failed",
-                )
+                summary["can_interface"] = {"note": "interface diagnostics unavailable"}
         if abort_reason:
             row(
                 phase=PHASE_ABORT,
                 event_type=EVENT_ABORT,
+                trial_id=session.get("active_trial_id") or "",
                 quality_flag=abort_reason,
             )
         if motor is not None:
@@ -297,8 +329,25 @@ def run_campaign(
         csv_log.close()
 
     summary["abort_reason"] = abort_reason
-    summary["ok"] = abort_reason is None and len(trials_out) == len(plans)
+    summary["ok"] = abort_reason is None and len(
+        [t for t in trials_out if not t.get("abort_reason")]
+    ) == len(plans)
     summary["trials"] = trials_out
+    summary["active_trial_id"] = session.get("active_trial_id")
+    summary["motion_started"] = bool(summary.get("motion_started")) or bool(
+        session.get("active_a8_sent")
+    )
+    summary["last_valid_0x92_monotonic_s"] = session.get("last_valid_0x92_monotonic_s")
+    summary["last_valid_angle_deg"] = session.get("last_valid_angle_deg")
+    summary["timeout_duration_s"] = session.get("timeout_duration_s")
+    summary["time_since_last_valid_0x92_s"] = session.get("time_since_last_valid_0x92_s")
+    summary["abort_phase"] = summary.get("abort_phase") or session.get("abort_phase")
+    summary["abort_event"] = summary.get("abort_event") or session.get("abort_event")
+    if abort_reason and "timed out" in str(abort_reason).lower():
+        summary["motor_failure_inferred"] = False
+        summary["timeout_interpretation"] = (
+            "A 0x92 communication timeout is not evidence of motor failure."
+        )
     summary["derived"] = derive_campaign_summary(test_type, trials_out, initial_angle)
     summary["finished_at_utc"] = utc_now_iso()
     if abort_reason:
@@ -368,6 +417,64 @@ def _mean(values: list[float]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+def _append_active_trial(trials_out: list[dict[str, Any]], session: dict[str, Any]) -> None:
+    record = session.get("active_trial_record")
+    if not isinstance(record, dict):
+        return
+    if trials_out and trials_out[-1] is record:
+        return
+    if any(t.get("trial_id") == record.get("trial_id") for t in trials_out):
+        return
+    trials_out.append(record)
+
+
+def _emit_cleanup_stop(
+    motor: MotorCAN,
+    *,
+    row: Callable[..., None],
+    session: dict[str, Any],
+    summary: dict[str, Any],
+    monotonic_fn: Callable[[], float],
+    utc_fn: Callable[[], str],
+) -> None:
+    """Exactly one best-effort 0x81; do not wait for a reply to classify it."""
+
+    session["stop_cleanup_attempted"] = True
+    summary["stop_cleanup_attempted"] = True
+    t_stop = monotonic_fn()
+    t_stop_utc = utc_fn()
+    status = "attempted"
+    failure: str | None = None
+    try:
+        motor.stop()
+        status = "sent"
+        summary["stop_cleanup_succeeded"] = True
+        summary["stop_issued_count"] = int(summary.get("stop_issued_count") or 0) + 1
+        session["active_trial_stop_issued"] = True
+    except Exception as exc:  # noqa: BLE001
+        status = "failed"
+        failure = f"{type(exc).__name__}: {exc}"
+        summary["stop_cleanup_succeeded"] = False
+        summary["stop_cleanup_failure"] = failure
+    row(
+        phase=PHASE_ABORT_CLEANUP,
+        event_type=EVENT_STOP,
+        trial_id=session.get("active_trial_id") or "",
+        cycle_id="",
+        stop_issued=True,
+        quality_flag="cleanup_sent" if status == "sent" else f"cleanup_failed:{failure}",
+        command_hex=payload_hex(build_stop()),
+        timestamp_monotonic_s=t_stop,
+        timestamp_utc=t_stop_utc,
+        t_command_monotonic_s=session.get("t_command_s") or "",
+        t_stop_monotonic_s=t_stop,
+        stop_attempt_status=status,
+        angle_deg=session.get("last_valid_angle_deg")
+        if session.get("last_valid_angle_deg") is not None
+        else "",
+    )
+
+
 def _write_empty_csv(path) -> None:
     CsvLogger(path, RAW_CSV_FIELDS).close()
 
@@ -402,6 +509,8 @@ def _run_trial(
     utc_fn: Callable[[], str],
     run_id: str,
     test_type: str,
+    session: dict[str, Any],
+    emit_cleanup_fn: Callable[[], None],
 ) -> dict[str, Any]:
     command = build_incremental_angle(
         angle_deg=plan.requested_delta_deg, speed_dps=plan.command_speed_dps
@@ -416,6 +525,13 @@ def _run_trial(
         "abort_reason": None,
         "stop_issued": False,
     }
+    session["active_trial_id"] = plan.trial_id
+    session["active_a8_sent"] = False
+    session["active_trial_stop_issued"] = False
+    session["active_trial_record"] = record
+    session["t_command_s"] = None
+    session["abort_phase"] = None
+    session["abort_event"] = None
     times: list[float] = []
     angles: list[float] = []
     phases: list[str] = []
@@ -423,12 +539,33 @@ def _run_trial(
     t_stop: float | None = None
 
     def sample(phase: str, *, extra: dict[str, Any] | None = None) -> float:
-        reading = motor.read_multi_turn()
+        try:
+            reading = motor.read_multi_turn()
+        except CommunicationError as exc:
+            now = monotonic_fn()
+            session["abort_phase"] = phase
+            session["abort_event"] = EVENT_SAMPLE
+            session["timeout_duration_s"] = float(config.can.timeout_s)
+            last_valid = session.get("last_valid_0x92_monotonic_s")
+            if last_valid is not None:
+                elapsed = now - float(last_valid)
+                session["time_since_last_valid_0x92_s"] = elapsed
+                record["time_since_last_valid_0x92_s"] = elapsed
+            record["abort_reason"] = str(exc)
+            record["abort_phase"] = phase
+            record["abort_event"] = EVENT_SAMPLE
+            record["timeout_duration_s"] = float(config.can.timeout_s)
+            record["last_valid_0x92_monotonic_s"] = last_valid
+            record["last_valid_angle_deg"] = session.get("last_valid_angle_deg")
+            record["motor_failure_inferred"] = False
+            raise
         t = monotonic_fn()
         utc = utc_fn()
         times.append(t)
         angles.append(reading.angle_deg)
         phases.append(phase)
+        session["last_valid_0x92_monotonic_s"] = t
+        session["last_valid_angle_deg"] = reading.angle_deg
         payload = {
             "phase": phase,
             "event_type": EVENT_SAMPLE,
@@ -452,11 +589,25 @@ def _run_trial(
         row(**payload)
         return reading.angle_deg
 
-    if plan.health_read:
+    start_angle: float | None = None
+    try:
+        if plan.health_read:
+            state = motor.read_state1()
+            require_healthy_state1(state, config.safety)
+            row(
+                phase=PHASE_HEALTH,
+                event_type=EVENT_STATE,
+                trial_id=plan.trial_id,
+                cycle_id=plan.cycle_id if plan.cycle_id is not None else "",
+                state_voltage_v=state.voltage_v,
+                state_error_byte=state.error_byte,
+                quality_flag="ok",
+            )
+
         state = motor.read_state1()
         require_healthy_state1(state, config.safety)
         row(
-            phase=PHASE_HEALTH,
+            phase=PHASE_PREFLIGHT,
             event_type=EVENT_STATE,
             trial_id=plan.trial_id,
             cycle_id=plan.cycle_id if plan.cycle_id is not None else "",
@@ -464,100 +615,174 @@ def _run_trial(
             state_error_byte=state.error_byte,
             quality_flag="ok",
         )
+        start_angle = sample(PHASE_PREFLIGHT)
+        record["start_angle_deg"] = start_angle
+        record["preflight_voltage_v"] = state.voltage_v
+        record["preflight_error_byte"] = state.error_byte
 
-    state = motor.read_state1()
-    require_healthy_state1(state, config.safety)
-    row(
-        phase=PHASE_PREFLIGHT,
-        event_type=EVENT_STATE,
-        trial_id=plan.trial_id,
-        cycle_id=plan.cycle_id if plan.cycle_id is not None else "",
-        state_voltage_v=state.voltage_v,
-        state_error_byte=state.error_byte,
-        quality_flag="ok",
-    )
-    start_angle = sample(PHASE_PREFLIGHT)
-    record["start_angle_deg"] = start_angle
-    record["preflight_voltage_v"] = state.voltage_v
-    record["preflight_error_byte"] = state.error_byte
+        interval = 1.0 / max(float(plan.sample_hz), 1.0)
+        motion_budget = predicted_motion_duration_s(plan.requested_delta_deg, plan.command_speed_dps)
+        if plan.stop_fraction is not None:
+            motion_budget = max(
+                0.05,
+                abs(plan.requested_delta_deg) / plan.command_speed_dps * float(plan.stop_fraction),
+            )
 
-    interval = 1.0 / max(float(plan.sample_hz), 1.0)
-    motion_budget = predicted_motion_duration_s(plan.requested_delta_deg, plan.command_speed_dps)
-    if plan.stop_fraction is not None:
-        motion_budget = max(
-            0.05,
-            abs(plan.requested_delta_deg) / plan.command_speed_dps * float(plan.stop_fraction),
-        )
-
-    t_cmd = monotonic_fn()
-    t_cmd_utc = utc_fn()
-    reply = motor.send_payload(command, expect_reply=True)
-    row(
-        phase=PHASE_MOTION,
-        event_type=EVENT_COMMAND,
-        trial_id=plan.trial_id,
-        cycle_id=plan.cycle_id if plan.cycle_id is not None else "",
-        requested_delta_deg=plan.requested_delta_deg,
-        command_speed_dps=plan.command_speed_dps,
-        command_hex=payload_hex(command),
-        command_issued=True,
-        response_hex="" if reply is None else payload_hex(reply),
-        quality_flag="ok",
-        timestamp_monotonic_s=t_cmd,
-        timestamp_utc=t_cmd_utc,
-        t_command_monotonic_s=t_cmd,
-    )
-    record["t_command_s"] = t_cmd
-    record["t_command_utc"] = t_cmd_utc
-
-    deadline = t_cmd + motion_budget
-    while monotonic_fn() < deadline:
-        sample(PHASE_MOTION)
-        sleep_fn(interval)
-
-    t_stop = None
-    settled_angle = angles[-1] if angles else start_angle
-    if plan.issue_stop_after:
-        if plan.settle_s > 0 and plan.stop_fraction is None:
-            settle_deadline = monotonic_fn() + float(plan.settle_s)
-            while monotonic_fn() < settle_deadline:
-                sample(PHASE_SETTLE)
-                sleep_fn(interval)
-            settled_angle = angles[-1]
-        t_stop = monotonic_fn()
-        t_stop_utc = utc_fn()
-        motor.stop()
-        record["stop_issued"] = True
-        record["t_stop_utc"] = t_stop_utc
+        t_cmd = monotonic_fn()
+        t_cmd_utc = utc_fn()
+        try:
+            reply = motor.send_payload(command, expect_reply=True)
+        except CommunicationError as exc:
+            if "timed out waiting for reply" in str(exc).lower():
+                session["active_a8_sent"] = True
+            raise
+        session["active_a8_sent"] = True
+        session["t_command_s"] = t_cmd
         row(
-            phase=PHASE_POST_STOP,
-            event_type=EVENT_STOP,
+            phase=PHASE_MOTION,
+            event_type=EVENT_COMMAND,
             trial_id=plan.trial_id,
             cycle_id=plan.cycle_id if plan.cycle_id is not None else "",
-            command_hex=payload_hex(build_stop()),
-            stop_issued=True,
+            requested_delta_deg=plan.requested_delta_deg,
+            command_speed_dps=plan.command_speed_dps,
+            command_hex=payload_hex(command),
+            command_issued=True,
+            response_hex="" if reply is None else payload_hex(reply),
             quality_flag="ok",
-            timestamp_monotonic_s=t_stop,
-            timestamp_utc=t_stop_utc,
+            timestamp_monotonic_s=t_cmd,
+            timestamp_utc=t_cmd_utc,
             t_command_monotonic_s=t_cmd,
-            t_stop_monotonic_s=t_stop,
         )
-        if plan.post_stop_s > 0:
-            post_deadline = t_stop + float(plan.post_stop_s)
-            while monotonic_fn() < post_deadline:
-                sample(PHASE_POST_STOP)
-                sleep_fn(interval)
-    elif plan.settle_s > 0:
-        settle_deadline = monotonic_fn() + float(plan.settle_s)
-        while monotonic_fn() < settle_deadline:
-            sample(PHASE_REVERSAL_SETTLE)
+        record["t_command_s"] = t_cmd
+        record["t_command_utc"] = t_cmd_utc
+
+        deadline = t_cmd + motion_budget
+        while monotonic_fn() < deadline:
+            sample(PHASE_MOTION)
             sleep_fn(interval)
-        settled_angle = angles[-1]
 
-    if plan.pause_s > 0:
-        row(phase=PHASE_PAUSE, event_type=EVENT_NOTE, trial_id=plan.trial_id, quality_flag="pause")
-        sleep_fn(plan.pause_s)
+        settled_angle = angles[-1] if angles else start_angle
+        if plan.issue_stop_after:
+            if plan.settle_s > 0 and plan.stop_fraction is None:
+                settle_deadline = monotonic_fn() + float(plan.settle_s)
+                while monotonic_fn() < settle_deadline:
+                    sample(PHASE_SETTLE)
+                    sleep_fn(interval)
+                settled_angle = angles[-1]
+            t_stop = monotonic_fn()
+            t_stop_utc = utc_fn()
+            motor.stop()
+            record["stop_issued"] = True
+            session["active_trial_stop_issued"] = True
+            record["t_stop_utc"] = t_stop_utc
+            row(
+                phase=PHASE_POST_STOP,
+                event_type=EVENT_STOP,
+                trial_id=plan.trial_id,
+                cycle_id=plan.cycle_id if plan.cycle_id is not None else "",
+                command_hex=payload_hex(build_stop()),
+                stop_issued=True,
+                quality_flag="ok",
+                timestamp_monotonic_s=t_stop,
+                timestamp_utc=t_stop_utc,
+                t_command_monotonic_s=t_cmd,
+                t_stop_monotonic_s=t_stop,
+                stop_attempt_status="sent",
+            )
+            if plan.post_stop_s > 0:
+                post_deadline = t_stop + float(plan.post_stop_s)
+                while monotonic_fn() < post_deadline:
+                    sample(PHASE_POST_STOP)
+                    sleep_fn(interval)
+        elif plan.settle_s > 0:
+            settle_deadline = monotonic_fn() + float(plan.settle_s)
+            while monotonic_fn() < settle_deadline:
+                sample(PHASE_REVERSAL_SETTLE)
+                sleep_fn(interval)
+            settled_angle = angles[-1]
 
+        if plan.pause_s > 0:
+            row(
+                phase=PHASE_PAUSE,
+                event_type=EVENT_NOTE,
+                trial_id=plan.trial_id,
+                quality_flag="pause",
+            )
+            sleep_fn(plan.pause_s)
+
+        _complete_trial_metrics(
+            record,
+            plan=plan,
+            times=times,
+            angles=angles,
+            phases=phases,
+            t_cmd=t_cmd,
+            t_stop=t_stop,
+            start_angle=start_angle,
+            settled_angle=settled_angle,
+            motion_budget=motion_budget,
+        )
+        return record
+    except KeyboardInterrupt:
+        emit_cleanup_fn()
+        record["abort_reason"] = record.get("abort_reason") or "interrupted"
+        session["abort_phase"] = session.get("abort_phase") or PHASE_MOTION
+        session["abort_event"] = session.get("abort_event") or EVENT_ABORT
+        _complete_partial_trial(record, plan, times, angles, phases, t_cmd, start_angle)
+        return record
+    except (CommunicationError, OSError, TimeoutError) as exc:
+        emit_cleanup_fn()
+        record["abort_reason"] = record.get("abort_reason") or str(exc)
+        if session.get("abort_phase") is None:
+            session["abort_phase"] = PHASE_MOTION
+            session["abort_event"] = EVENT_SAMPLE
+            record["abort_phase"] = PHASE_MOTION
+            record["abort_event"] = EVENT_SAMPLE
+        _complete_partial_trial(record, plan, times, angles, phases, t_cmd, start_angle)
+        return record
+
+
+def _complete_partial_trial(
+    record: dict[str, Any],
+    plan: TrialPlan,
+    times: list[float],
+    angles: list[float],
+    phases: list[str],
+    t_cmd: float | None,
+    start_angle: float | None,
+) -> None:
+    if angles:
+        record["final_angle_deg"] = angles[-1]
+    if start_angle is not None and angles:
+        record["settled_angle_deg"] = angles[-1]
+        record["settled_delta_deg"] = angles[-1] - start_angle
+    if times and angles and t_cmd is not None and start_angle is not None:
+        record.update(
+            trial_velocity_metrics(
+                times,
+                angles,
+                commanded_speed_dps=plan.command_speed_dps,
+                requested_delta_deg=plan.requested_delta_deg,
+                phases=phases,
+            )
+        )
+    record.setdefault("relaxation_vs_settled_deg", {f"{o:g}": None for o in RELAXATION_OFFSETS_S})
+    _ = CommunicationError, DryRunError
+
+
+def _complete_trial_metrics(
+    record: dict[str, Any],
+    *,
+    plan: TrialPlan,
+    times: list[float],
+    angles: list[float],
+    phases: list[str],
+    t_cmd: float,
+    t_stop: float | None,
+    start_angle: float,
+    settled_angle: float,
+    motion_budget: float,
+) -> None:
     record["settled_angle_deg"] = settled_angle
     record["settled_delta_deg"] = settled_angle - start_angle
     record["active_error_deg"] = record["settled_delta_deg"] - plan.requested_delta_deg
@@ -606,8 +831,6 @@ def _run_trial(
         record["relaxation_at_10s_deg"] = rec10
     else:
         record["relaxation_vs_settled_deg"] = {f"{o:g}": None for o in RELAXATION_OFFSETS_S}
-    _ = run_id, test_type, CommunicationError, DryRunError
-    return record
 
 
 def nearest_before(times: list[float], angles: list[float], t: float) -> float | None:
