@@ -13,6 +13,7 @@ from acrobat.campaign.metrics import (
     relaxation_timeline,
     rise_time_10_90_s,
     settling_time_s,
+    trial_velocity_metrics,
     windowed_velocity_dps,
 )
 
@@ -76,3 +77,66 @@ def test_relaxation_timeline() -> None:
 def test_hysteresis_proxy() -> None:
     proxy = hysteresis_proxy_deg([0.04, 0.06], [-0.02, -0.04])
     assert proxy == pytest.approx(0.04, abs=1e-6)
+
+
+def _constant_velocity_trace(
+    *,
+    sign: float,
+    speed_dps: float = 2.0,
+    travel_deg: float = 10.0,
+    dt: float = 0.05,
+) -> tuple[list[float], list[float], list[str]]:
+    times: list[float] = []
+    angles: list[float] = []
+    phases: list[str] = []
+    t = 0.0
+    angle = 0.0
+    for _ in range(8):
+        times.append(t)
+        angles.append(angle)
+        phases.append("preflight")
+        t += dt
+    motion_s = travel_deg / speed_dps
+    n_motion = int(round(motion_s / dt))
+    for _ in range(n_motion):
+        times.append(t)
+        angles.append(angle)
+        phases.append("motion")
+        t += dt
+        angle += sign * speed_dps * dt
+    for phase in ("settle", "post_stop"):
+        for _ in range(40):
+            times.append(t)
+            angles.append(angle)
+            phases.append(phase)
+            t += dt
+    return times, angles, phases
+
+
+def test_trial_velocity_excludes_settle_and_post_stop() -> None:
+    times, angles, phases = _constant_velocity_trace(sign=1.0)
+    metrics = trial_velocity_metrics(
+        times, angles, commanded_speed_dps=2.0, requested_delta_deg=10.0, phases=phases
+    )
+    assert metrics["velocity_quality_flag"] == "ok"
+    assert metrics["achieved_velocity_signed_mean_deg_s"] == pytest.approx(2.0, abs=0.05)
+    assert metrics["achieved_velocity_magnitude_mean_deg_s"] == pytest.approx(2.0, abs=0.05)
+    assert metrics["velocity_tracking_error_magnitude_deg_s"] == pytest.approx(0.0, abs=0.05)
+    all_series = windowed_velocity_dps(times, angles, window=5)
+    contaminated = mean_velocity_dps(all_series)
+    assert contaminated is not None
+    assert contaminated < 1.2
+
+
+def test_trial_velocity_unavailable_without_motion_phase() -> None:
+    times = [i * 0.05 for i in range(20)]
+    angles = [2.0 * t for t in times]
+    metrics = trial_velocity_metrics(
+        times,
+        angles,
+        commanded_speed_dps=2.0,
+        requested_delta_deg=10.0,
+        phases=["post_stop"] * len(times),
+    )
+    assert metrics["velocity_quality_flag"] == "unavailable_no_active_motion_interval"
+    assert metrics["achieved_velocity_magnitude_mean_deg_s"] is None

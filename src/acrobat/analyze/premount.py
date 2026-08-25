@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import statistics
 from typing import Any
 
 from acrobat.analyze.models import RunRecord
+from acrobat.campaign.metrics import (
+    VELOCITY_ESTIMATION_METHOD,
+    VELOCITY_QUALITY_OK,
+    trial_velocity_from_csv_rows,
+)
 from acrobat.campaign.schema import CAMPAIGN_TEST_TYPES
 
 PRELIMINARY = "preliminary/internal-motor-angle only"
+INVALID_PRIOR_SIGNED_COMBINED_DPS = -0.0013
+SIGNED_BALANCE_NOTE = (
+    "signed_directional_balance_mean_deg_s is not a speed-performance metric; "
+    "opposite-direction signed velocities cancel when averaged together"
+)
 
 
 def campaign_inventory(runs: list[RunRecord]) -> list[dict[str, Any]]:
@@ -35,6 +46,24 @@ def campaign_inventory(runs: list[RunRecord]) -> list[dict[str, Any]]:
     return rows
 
 
+def _enrich_trial_velocity(trial: dict[str, Any], csv_rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Overlay direction-aware velocity from raw.csv; never use all-sample signed means."""
+
+    requested = trial.get("requested_delta_deg")
+    speed = trial.get("command_speed_dps")
+    if requested is None or speed is None:
+        return trial
+    metrics = trial_velocity_from_csv_rows(
+        csv_rows,
+        trial.get("trial_id"),
+        commanded_speed_dps=float(speed),
+        requested_delta_deg=float(requested),
+    )
+    out = dict(trial)
+    out.update(metrics)
+    return out
+
+
 def flatten_campaign_trials(runs: list[RunRecord]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for run in runs:
@@ -53,8 +82,39 @@ def flatten_campaign_trials(runs: list[RunRecord]) -> list[dict[str, Any]]:
             row["date"] = run.paths.date
             row["test_type"] = run.experiment
             row["run_ok"] = run.ok
+            row = _enrich_trial_velocity(row, run.csv_rows)
             rows.append(row)
     return rows
+
+
+def estimated_velocity_sample_rows(trials: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per-window signed velocity from 0x92; derived table only (raw data untouched)."""
+
+    out: list[dict[str, Any]] = []
+    for trial in trials:
+        values = trial.get("estimated_velocity_signed_deg_s") or []
+        times = trial.get("estimated_velocity_window_times_s") or []
+        if not isinstance(values, list):
+            continue
+        for i, vel in enumerate(values):
+            t = times[i] if i < len(times) else None
+            out.append(
+                {
+                    "run_name": trial.get("run_name"),
+                    "trial_id": trial.get("trial_id"),
+                    "test_type": trial.get("test_type"),
+                    "motion_direction": trial.get("motion_direction"),
+                    "window_index": i,
+                    "window_center_s": t,
+                    "estimated_velocity_signed_deg_s": vel,
+                    "velocity_estimation_method": trial.get("velocity_estimation_method")
+                    or VELOCITY_ESTIMATION_METHOD,
+                    "units": "deg/s",
+                    "source": "timestamped 0x92 internal motor-angle samples",
+                    "note": "clockwise positive; not output-shaft speed",
+                }
+            )
+    return out
 
 
 def coverage_table(trials: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -126,7 +186,66 @@ def delay_rise_settle_table(trials: list[dict[str, Any]]) -> list[dict[str, Any]
     return rows
 
 
+def _mean(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return sum(values) / len(values)
+
+
+def _stdev(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return None
+    return statistics.stdev(values)
+
+
+def _velocity_ok(trial: dict[str, Any]) -> bool:
+    return (
+        trial.get("velocity_quality_flag") == VELOCITY_QUALITY_OK
+        and trial.get("achieved_velocity_magnitude_mean_deg_s") is not None
+    )
+
+
+def _envelope_base(
+    items: list[dict[str, Any]],
+    *,
+    amp: float,
+    speed: float,
+    row_kind: str,
+    direction: str,
+) -> dict[str, Any]:
+    errors = [i["active_error_deg"] for i in items if i.get("active_error_deg") is not None]
+    delays = [i["motion_delay_s"] for i in items if i.get("motion_delay_s") is not None]
+    relax = [
+        i.get("relaxation_at_10s_deg")
+        for i in items
+        if i.get("relaxation_at_10s_deg") is not None
+    ]
+    flags = sorted({str(i.get("velocity_quality_flag") or "unavailable") for i in items})
+    return {
+        "row_kind": row_kind,
+        "motion_direction": direction,
+        "tested_amplitude_deg": amp,
+        "tested_speed_dps": speed,
+        "repetitions": len(items),
+        "successful_n": len(items),
+        "active_motion_error_mean_abs_deg": (
+            None if not errors else sum(abs(e) for e in errors) / len(errors)
+        ),
+        "delay_mean_s": _mean([float(d) for d in delays]),
+        "post_stop_relaxation_mean_deg": _mean([float(r) for r in relax]),
+        "velocity_quality_flag": ",".join(flags),
+        "velocity_estimation_method": VELOCITY_ESTIMATION_METHOD,
+        "signed_directional_balance_is_speed_metric": False,
+        "units": "deg and deg/s; internal motor angle only",
+    }
+
+
 def operating_envelope_table(trials: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Magnitude-based combined rows plus direction-stratified rows.
+
+    Never reports a sign-cancelled signed average as achieved motor speed.
+    """
+
     groups: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
     for t in trials:
         amp = t.get("requested_delta_deg")
@@ -134,35 +253,87 @@ def operating_envelope_table(trials: list[dict[str, Any]]) -> list[dict[str, Any
         if amp is None or speed is None:
             continue
         groups.setdefault((abs(float(amp)), float(speed)), []).append(t)
-    out = []
+    out: list[dict[str, Any]] = []
     for (amp, speed), items in sorted(groups.items()):
-        errors = [i["active_error_deg"] for i in items if i.get("active_error_deg") is not None]
-        delays = [i["motion_delay_s"] for i in items if i.get("motion_delay_s") is not None]
-        vels = [
-            i["achieved_mean_velocity_dps"]
-            for i in items
-            if i.get("achieved_mean_velocity_dps") is not None
+        ok_vel = [i for i in items if _velocity_ok(i)]
+        pos = [i for i in ok_vel if i.get("motion_direction") == "positive"]
+        neg = [i for i in ok_vel if i.get("motion_direction") == "negative"]
+        mag = [float(i["achieved_velocity_magnitude_mean_deg_s"]) for i in ok_vel]
+        mag_err = [
+            float(i["velocity_tracking_error_magnitude_deg_s"])
+            for i in ok_vel
+            if i.get("velocity_tracking_error_magnitude_deg_s") is not None
         ]
-        relax = [
-            i.get("relaxation_at_10s_deg")
-            for i in items
-            if i.get("relaxation_at_10s_deg") is not None
+        pos_signed = [
+            float(i["achieved_velocity_signed_mean_deg_s"])
+            for i in pos
+            if i.get("achieved_velocity_signed_mean_deg_s") is not None
         ]
-        out.append(
+        neg_signed = [
+            float(i["achieved_velocity_signed_mean_deg_s"])
+            for i in neg
+            if i.get("achieved_velocity_signed_mean_deg_s") is not None
+        ]
+        all_signed = pos_signed + neg_signed
+        combined = _envelope_base(
+            items, amp=amp, speed=speed, row_kind="combined_magnitude", direction="combined"
+        )
+        combined.update(
             {
-                "tested_amplitude_deg": amp,
-                "tested_speed_dps": speed,
-                "repetitions": len(items),
-                "successful_n": len(items),
-                "active_motion_error_mean_abs_deg": (
-                    None if not errors else sum(abs(e) for e in errors) / len(errors)
+                "n_positive": len(pos),
+                "n_negative": len(neg),
+                "n_velocity_ok": len(ok_vel),
+                "achieved_speed_magnitude_mean_deg_s": _mean(mag),
+                "achieved_speed_magnitude_stdev_deg_s": _stdev(mag),
+                "positive_achieved_velocity_mean_deg_s": _mean(pos_signed),
+                "negative_achieved_velocity_mean_deg_s": _mean(neg_signed),
+                "speed_magnitude_tracking_error_mean_deg_s": _mean(mag_err),
+                "signed_directional_balance_mean_deg_s": _mean(all_signed),
+                "notes": (
+                    "internal motor angle only; achieved speed is mean(|v|) over "
+                    "active-motion 0x92 windows. " + SIGNED_BALANCE_NOTE
                 ),
-                "delay_mean_s": None if not delays else sum(delays) / len(delays),
-                "achieved_velocity_mean_dps": None if not vels else sum(vels) / len(vels),
-                "post_stop_relaxation_mean_deg": None if not relax else sum(relax) / len(relax),
-                "notes": "internal motor angle only; n from completed trials in this corpus",
             }
         )
+        out.append(combined)
+        for direction, subset, signed_vals in (
+            ("positive", pos, pos_signed),
+            ("negative", neg, neg_signed),
+        ):
+            if not subset:
+                continue
+            mags = [float(i["achieved_velocity_magnitude_mean_deg_s"]) for i in subset]
+            mag_errs = [
+                float(i["velocity_tracking_error_magnitude_deg_s"])
+                for i in subset
+                if i.get("velocity_tracking_error_magnitude_deg_s") is not None
+            ]
+            row = _envelope_base(
+                subset, amp=amp, speed=speed, row_kind="direction", direction=direction
+            )
+            row.update(
+                {
+                    "n_positive": len(subset) if direction == "positive" else 0,
+                    "n_negative": len(subset) if direction == "negative" else 0,
+                    "n_velocity_ok": len(subset),
+                    "achieved_velocity_signed_mean_deg_s": _mean(signed_vals),
+                    "achieved_speed_magnitude_mean_deg_s": _mean(mags),
+                    "achieved_speed_magnitude_stdev_deg_s": _stdev(mags),
+                    "positive_achieved_velocity_mean_deg_s": (
+                        _mean(signed_vals) if direction == "positive" else None
+                    ),
+                    "negative_achieved_velocity_mean_deg_s": (
+                        _mean(signed_vals) if direction == "negative" else None
+                    ),
+                    "speed_magnitude_tracking_error_mean_deg_s": _mean(mag_errs),
+                    "signed_directional_balance_mean_deg_s": None,
+                    "notes": (
+                        f"direction-stratified {direction} signed velocity; "
+                        "internal motor angle only; not output-shaft speed"
+                    ),
+                }
+            )
+            out.append(row)
     return out
 
 
@@ -173,32 +344,31 @@ def _bound(
     values: list[float],
     source_run_ids: list[str],
     method: str,
+    quality_flag: str | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if not values:
-        return {
-            "name": name,
-            "unit": unit,
-            "available": False,
-            "n": 0,
-            "min": None,
-            "max": None,
-            "mean": None,
-            "source_run_ids": source_run_ids,
-            "method": method,
-            "flag": PRELIMINARY,
-        }
-    return {
+    payload: dict[str, Any] = {
         "name": name,
         "unit": unit,
-        "available": True,
+        "available": bool(values),
         "n": len(values),
-        "min": min(values),
-        "max": max(values),
-        "mean": sum(values) / len(values),
+        "min": None if not values else min(values),
+        "max": None if not values else max(values),
+        "mean": None if not values else sum(values) / len(values),
         "source_run_ids": sorted(set(source_run_ids)),
         "method": method,
         "flag": PRELIMINARY,
+        "quality_flag": quality_flag
+        or ("ok" if values else "insufficient_active_motion_sampling"),
+        "do_not_fabricate": not bool(values),
+        "internal_motor_angle_only": True,
+        "preliminary": True,
     }
+    if extra:
+        payload.update(extra)
+    if not values:
+        payload["available"] = False
+    return payload
 
 
 def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str, Any]:
@@ -206,11 +376,26 @@ def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str
     ids = [r.paths.name for r in live]
     delays = [t["motion_delay_s"] for t in trials if t.get("motion_delay_s") is not None]
     errors = [t["active_error_deg"] for t in trials if t.get("active_error_deg") is not None]
-    vels = [
-        t["achieved_mean_velocity_dps"]
-        for t in trials
-        if t.get("achieved_mean_velocity_dps") is not None
+    ok_vel = [t for t in trials if _velocity_ok(t)]
+    pos_vel = [
+        float(t["achieved_velocity_signed_mean_deg_s"])
+        for t in ok_vel
+        if t.get("motion_direction") == "positive"
+        and t.get("achieved_velocity_signed_mean_deg_s") is not None
     ]
+    neg_vel = [
+        float(t["achieved_velocity_signed_mean_deg_s"])
+        for t in ok_vel
+        if t.get("motion_direction") == "negative"
+        and t.get("achieved_velocity_signed_mean_deg_s") is not None
+    ]
+    mag_vel = [float(t["achieved_velocity_magnitude_mean_deg_s"]) for t in ok_vel]
+    mag_err = [
+        float(t["velocity_tracking_error_magnitude_deg_s"])
+        for t in ok_vel
+        if t.get("velocity_tracking_error_magnitude_deg_s") is not None
+    ]
+    vel_run_ids = sorted({str(t.get("run_name")) for t in ok_vel if t.get("run_name")})
     acc = [
         t["peak_estimated_acceleration_dps2"]
         for t in trials
@@ -235,12 +420,30 @@ def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str
     if pos_err and neg_err:
         asymmetry = [sum(pos_err) / len(pos_err) - sum(neg_err) / len(neg_err)]
     aborts = [1 for r in live if r.ok is False]
+    vel_method = VELOCITY_ESTIMATION_METHOD
     return {
         "disclaimer": (
             "Preliminary internal-motor-angle bounds for later adaptive robust MPPI. "
             "Not torque, thermal, current, output-shaft, elbow-joint, or shoulder bounds."
         ),
         "can_opened": False,
+        "velocity_aggregation_note": (
+            "Velocity is directional (clockwise positive). Mixing positive and negative "
+            "signed velocities into one combined average can cancel to near zero and is "
+            "not a speed-performance metric. Speed summaries use magnitude and "
+            "direction-stratified signed values from active-motion 0x92 windows only."
+        ),
+        "invalid_prior_signed_combined_achieved_velocity_dps": {
+            "example_value": INVALID_PRIOR_SIGNED_COMBINED_DPS,
+            "unit": "deg/s",
+            "valid_as_speed_performance_metric": False,
+            "valid_as_mppi_bound": False,
+            "reason": (
+                "The prior operating-envelope field Achieved vel. (deg/s) ≈ -0.0013 "
+                "came from averaging signed velocities of opposite directions and "
+                "must not be used as motor speed or as an MPPI bound."
+            ),
+        },
         "bounds": [
             _bound(
                 name="internal_angle_delay_s",
@@ -257,11 +460,34 @@ def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str
                 method="settled_delta - requested_delta",
             ),
             _bound(
-                name="achieved_velocity_dps",
+                name="achieved_velocity_signed_positive_dps",
                 unit="deg/s",
-                values=vels,
-                source_run_ids=ids,
-                method="windowed OLS slope of 0x92 samples",
+                values=pos_vel,
+                source_run_ids=vel_run_ids or ids,
+                method=vel_method,
+                extra={"direction": "positive", "clockwise_positive": True},
+            ),
+            _bound(
+                name="achieved_velocity_signed_negative_dps",
+                unit="deg/s",
+                values=neg_vel,
+                source_run_ids=vel_run_ids or ids,
+                method=vel_method,
+                extra={"direction": "negative", "clockwise_positive": True},
+            ),
+            _bound(
+                name="achieved_speed_magnitude_dps",
+                unit="deg/s",
+                values=mag_vel,
+                source_run_ids=vel_run_ids or ids,
+                method=vel_method + "; mean(|v|) over valid active-motion windows",
+            ),
+            _bound(
+                name="speed_magnitude_tracking_error_dps",
+                unit="deg/s",
+                values=mag_err,
+                source_run_ids=vel_run_ids or ids,
+                method="mean(|v|) - commanded_speed_dps; active-motion 0x92 only",
             ),
             _bound(
                 name="acceleration_proxy_dps2",
@@ -308,17 +534,21 @@ def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str
             "thermal bounds",
             "current bounds",
             "output-shaft bounds",
+            "combined signed achieved-speed bound (invalid; opposite directions cancel)",
         ],
     }
 
 
 def attach_campaign(bundle: dict[str, Any], runs: list[RunRecord]) -> dict[str, Any]:
     trials = flatten_campaign_trials(runs)
+    envelope = operating_envelope_table(trials)
     bundle["campaign_inventory"] = campaign_inventory(runs)
     bundle["campaign_trials"] = trials
     bundle["campaign_coverage"] = coverage_table(trials)
     bundle["campaign_accuracy"] = accuracy_table(trials)
     bundle["campaign_delay_rise_settle"] = delay_rise_settle_table(trials)
-    bundle["operating_envelope"] = operating_envelope_table(trials)
+    bundle["operating_envelope"] = envelope
+    bundle["validated_operating_envelope"] = envelope
+    bundle["estimated_velocity_samples"] = estimated_velocity_sample_rows(trials)
     bundle["mppi_motor_bench_bounds"] = mppi_bounds(runs, trials)
     return bundle

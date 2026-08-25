@@ -14,15 +14,12 @@ from acrobat.campaign.metrics import (
     RELAXATION_OFFSETS_S,
     first_detectable_motion_delay_s,
     hysteresis_proxy_deg,
-    mean_velocity_dps,
     overshoot_deg,
-    peak_acceleration_dps2,
-    peak_velocity_dps,
     relaxation_timeline,
     rise_time_10_90_s,
     settling_time_s,
     still_time_s,
-    windowed_velocity_dps,
+    trial_velocity_metrics,
 )
 from acrobat.campaign.plans import TrialPlan
 from acrobat.campaign.schema import (
@@ -415,12 +412,14 @@ def _run_trial(
     }
     times: list[float] = []
     angles: list[float] = []
+    phases: list[str] = []
 
     def sample(phase: str, *, extra: dict[str, Any] | None = None) -> float:
         reading = motor.read_multi_turn()
         t = monotonic_fn()
         times.append(t)
         angles.append(reading.angle_deg)
+        phases.append(phase)
         payload = {
             "phase": phase,
             "event_type": EVENT_SAMPLE,
@@ -559,17 +558,15 @@ def _run_trial(
         requested_delta_deg=plan.requested_delta_deg,
         t_end_s=t_end,
     )
-    vel = windowed_velocity_dps(times, angles)
-    record["achieved_mean_velocity_dps"] = mean_velocity_dps(vel)
-    record["peak_estimated_velocity_dps"] = peak_velocity_dps(vel)
-    record["peak_estimated_acceleration_dps2"] = peak_acceleration_dps2(vel)
-    if record["achieved_mean_velocity_dps"] is not None:
-        sign = 1.0 if plan.requested_delta_deg >= 0 else -1.0
-        record["velocity_tracking_error_dps"] = (
-            record["achieved_mean_velocity_dps"] - sign * plan.command_speed_dps
+    record.update(
+        trial_velocity_metrics(
+            times,
+            angles,
+            commanded_speed_dps=plan.command_speed_dps,
+            requested_delta_deg=plan.requested_delta_deg,
+            phases=phases,
         )
-    else:
-        record["velocity_tracking_error_dps"] = None
+    )
     if t_stop is not None:
         record["t_stop_s"] = t_stop
         record["command_to_stop_s"] = t_stop - t_cmd

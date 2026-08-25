@@ -81,7 +81,7 @@ def render_plots(
         ]
     elif style == "pre_mount_motor_performance_benchmark":
         specs = [
-            ("fig01_speed_command_vs_achieved", _fig_speed_cmd_vs_achieved),
+            ("commanded_vs_achieved_speed", _fig_speed_cmd_vs_achieved),
             ("fig02_acceleration_proxy", _fig_accel_proxy),
             ("fig03_direction_asymmetry", _fig_direction_asymmetry),
             ("fig04_reversal_closure_drift", _fig_reversal_drift),
@@ -356,41 +356,57 @@ def _fig_speed_cmd_vs_achieved(plt, bundle: Mapping[str, Any]):
         r
         for r in _campaign_trials(bundle)
         if r.get("command_speed_dps") is not None
-        and r.get("achieved_mean_velocity_dps") is not None
+        and r.get("achieved_velocity_magnitude_mean_deg_s") is not None
+        and r.get("velocity_quality_flag") == "ok"
     ]
     if not rows:
         return None
-    fig, ax = plt.subplots(figsize=(6.2, 4.6))
-    pos = [r for r in rows if float(r.get("requested_delta_deg") or 0) >= 0]
-    neg = [r for r in rows if float(r.get("requested_delta_deg") or 0) < 0]
+    fig, ax = plt.subplots(figsize=(6.4, 5.0))
+    pos = [r for r in rows if r.get("motion_direction") == "positive"]
+    neg = [r for r in rows if r.get("motion_direction") == "negative"]
     if pos:
         ax.scatter(
             [abs(float(r["command_speed_dps"])) for r in pos],
-            [abs(float(r["achieved_mean_velocity_dps"])) for r in pos],
+            [float(r["achieved_velocity_magnitude_mean_deg_s"]) for r in pos],
             color=COLOR_POS,
-            label="Positive (n per point in corpus)",
+            marker="o",
+            s=48,
+            label=f"Positive (n={len(pos)})",
+            zorder=3,
         )
     if neg:
         ax.scatter(
             [abs(float(r["command_speed_dps"])) for r in neg],
-            [abs(float(r["achieved_mean_velocity_dps"])) for r in neg],
+            [float(r["achieved_velocity_magnitude_mean_deg_s"]) for r in neg],
             color=COLOR_NEG,
             marker="s",
-            label="Negative",
+            s=48,
+            label=f"Negative (n={len(neg)})",
+            zorder=3,
         )
-    ax.set_xlabel("Commanded speed (deg/s)")
-    ax.set_ylabel("Achieved |mean velocity| from 0x92 (deg/s)")
-    ax.set_title("Figure 1. Commanded speed versus achieved internal-angle velocity")
+    xs = [abs(float(r["command_speed_dps"])) for r in rows]
+    ys = [float(r["achieved_velocity_magnitude_mean_deg_s"]) for r in rows]
+    lim = max(xs + ys + [0.0]) * 1.15
+    if lim <= 0:
+        lim = 1.0
+    ax.plot([0.0, lim], [0.0, lim], color=COLOR_REF, linestyle="--", linewidth=1.0, label="y = x")
+    ax.set_xlim(0.0, lim)
+    ax.set_ylim(0.0, lim)
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_xlabel("Commanded speed magnitude (deg/s)")
+    ax.set_ylabel("Achieved speed magnitude from internal 0x92 (deg/s)")
+    ax.set_title("Commanded versus achieved speed (internal motor angle)")
     ax.grid(True, alpha=0.25)
-    ax.legend(frameon=False)
-    ax.text(
-        0.02,
-        0.02,
-        "Not output-shaft speed; internal motor angle only",
-        transform=ax.transAxes,
-        fontsize=8,
-        color=COLOR_REF,
+    ax.legend(frameon=False, loc="upper left")
+    caption = (
+        "Achieved speed is estimated from internal motor-angle samples; not output-shaft speed.\n"
+        f"n={len(rows)} trials. Aggregation: mean(|v|) over documented active-motion "
+        "(phase=motion) 0x92 windows only; pre-command, settle, post-stop, and near-zero "
+        "excluded. Clockwise positive. Opposite-direction signed velocities are not averaged "
+        "into one achieved-speed value."
     )
+    fig.text(0.02, 0.01, caption, fontsize=7.5, color=COLOR_REF, wrap=True, va="bottom")
+    fig.subplots_adjust(bottom=0.28)
     return fig
 
 

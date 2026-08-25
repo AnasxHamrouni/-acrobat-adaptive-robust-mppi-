@@ -1,0 +1,39 @@
+{
+  "test_name": "travel_envelope",
+  "ok": true,
+  "dry_run": false,
+  "planned_trials": 2,
+  "completed_trials": 2,
+  "abort_reason": null,
+  "disclaimer": "INTERNAL MOTOR ANGLE ONLY",
+  "trials": [
+    {
+      "trial_id": 1,
+      "requested_delta_deg": 10.0,
+      "command_speed_dps": 2.0,
+      "active_error_deg": 0.0,
+      "motion_delay_s": 0.05,
+      "rise_time_10_90_s": 4.0,
+      "settling_time_s": 5.1,
+      "achieved_mean_velocity_dps": 0.0013,
+      "peak_estimated_velocity_dps": 0.02,
+      "peak_estimated_acceleration_dps2": 0.1,
+      "relaxation_at_10s_deg": 0.0,
+      "note": "intentionally contaminated all-sample signed mean for analyzer regression"
+    },
+    {
+      "trial_id": 2,
+      "requested_delta_deg": -10.0,
+      "command_speed_dps": 2.0,
+      "active_error_deg": 0.0,
+      "motion_delay_s": 0.05,
+      "rise_time_10_90_s": 4.0,
+      "settling_time_s": 5.1,
+      "achieved_mean_velocity_dps": -0.0013,
+      "peak_estimated_velocity_dps": -0.02,
+      "peak_estimated_acceleration_dps2": -0.1,
+      "relaxation_at_10s_deg": 0.0,
+      "note": "intentionally contaminated all-sample signed mean for analyzer regression"
+    }
+  ]
+}

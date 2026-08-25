@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
+
+from acrobat.campaign.schema import EVENT_SAMPLE, PHASE_MOTION
 
 UNRESOLVED = None
 MOTION_DETECT_DEG = 0.02
@@ -11,6 +13,19 @@ SETTLE_BAND_FRAC = 0.02
 VELOCITY_WINDOW = 5
 ACCEL_MIN_POINTS = 4
 RELAXATION_OFFSETS_S: tuple[float, ...] = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)
+NEAR_ZERO_VELOCITY_DPS = 0.1
+
+VELOCITY_QUALITY_OK = "ok"
+VELOCITY_QUALITY_UNAVAILABLE = "unavailable_no_active_motion_interval"
+VELOCITY_QUALITY_INSUFFICIENT = "insufficient_active_motion_samples"
+VELOCITY_QUALITY_NEAR_ZERO = "active_motion_near_zero_or_no_motion"
+
+VELOCITY_ESTIMATION_METHOD = (
+    "windowed ordinary-least-squares / local-regression slope of timestamped "
+    "0x92 internal motor-angle samples; clockwise positive; aggregated over "
+    "the documented active-motion phase only (pre-command, settle, post-stop, "
+    "and near-zero/no-motion windows excluded)"
+)
 
 
 def _f(value: Any) -> float | None:
@@ -180,6 +195,186 @@ def peak_velocity_dps(velocity_series: Sequence[tuple[float, float]]) -> float |
     if not velocity_series:
         return None
     return max(velocity_series, key=lambda p: abs(p[1]))[1]
+
+
+def motion_direction_label(requested_delta_deg: float) -> str:
+    """Clockwise (positive increment) vs counterclockwise (negative increment)."""
+
+    return "positive" if float(requested_delta_deg) >= 0.0 else "negative"
+
+
+def expected_signed_speed_deg_s(
+    requested_delta_deg: float, commanded_speed_dps: float
+) -> float:
+    """Commanded speed magnitude with the requested-increment sign (clockwise +)."""
+
+    sign = 1.0 if float(requested_delta_deg) >= 0.0 else -1.0
+    return sign * abs(float(commanded_speed_dps))
+
+
+def _empty_trial_velocity(
+    *,
+    requested_delta_deg: float | None,
+    commanded_speed_dps: float | None,
+    quality_flag: str,
+) -> dict[str, Any]:
+    direction = None
+    expected = None
+    if requested_delta_deg is not None:
+        direction = motion_direction_label(float(requested_delta_deg))
+        if commanded_speed_dps is not None:
+            expected = expected_signed_speed_deg_s(
+                float(requested_delta_deg), float(commanded_speed_dps)
+            )
+    return {
+        "motion_direction": direction,
+        "estimated_velocity_signed_deg_s": [],
+        "estimated_velocity_window_times_s": [],
+        "achieved_velocity_signed_mean_deg_s": None,
+        "achieved_velocity_magnitude_mean_deg_s": None,
+        "achieved_velocity_magnitude_peak_deg_s": None,
+        "velocity_tracking_error_signed_deg_s": None,
+        "velocity_tracking_error_magnitude_deg_s": None,
+        "velocity_estimation_method": VELOCITY_ESTIMATION_METHOD,
+        "velocity_quality_flag": quality_flag,
+        "active_motion_velocity_window_n": 0,
+        "expected_signed_speed_deg_s": expected,
+        "achieved_mean_velocity_dps": None,
+        "peak_estimated_velocity_dps": None,
+        "velocity_tracking_error_dps": None,
+        "peak_estimated_acceleration_dps2": None,
+    }
+
+
+def trial_velocity_metrics(
+    times_s: Sequence[float],
+    angles_deg: Sequence[float],
+    *,
+    commanded_speed_dps: float,
+    requested_delta_deg: float,
+    phases: Sequence[str] | None = None,
+    window: int = VELOCITY_WINDOW,
+    near_zero_dps: float = NEAR_ZERO_VELOCITY_DPS,
+) -> dict[str, Any]:
+    """Direction-aware velocity from timestamped 0x92 samples (clockwise positive).
+
+    Achieved-motion aggregation uses only the documented ``motion`` phase.
+    Pre-command, settle, post-stop, and near-zero windows are excluded.
+    """
+
+    if phases is None:
+        return _empty_trial_velocity(
+            requested_delta_deg=requested_delta_deg,
+            commanded_speed_dps=commanded_speed_dps,
+            quality_flag=VELOCITY_QUALITY_UNAVAILABLE,
+        )
+    n = min(len(times_s), len(angles_deg), len(phases))
+    motion_t: list[float] = []
+    motion_a: list[float] = []
+    for i in range(n):
+        if phases[i] != PHASE_MOTION:
+            continue
+        motion_t.append(float(times_s[i]))
+        motion_a.append(float(angles_deg[i]))
+    if len(motion_t) < window:
+        quality = (
+            VELOCITY_QUALITY_UNAVAILABLE
+            if not motion_t
+            else VELOCITY_QUALITY_INSUFFICIENT
+        )
+        empty = _empty_trial_velocity(
+            requested_delta_deg=requested_delta_deg,
+            commanded_speed_dps=commanded_speed_dps,
+            quality_flag=quality,
+        )
+        if motion_t:
+            series = windowed_velocity_dps(motion_t, motion_a, window=window)
+            empty["peak_estimated_acceleration_dps2"] = peak_acceleration_dps2(series)
+        return empty
+
+    series = windowed_velocity_dps(motion_t, motion_a, window=window)
+    accel = peak_acceleration_dps2(series)
+    valid = [(t, v) for t, v in series if abs(v) >= float(near_zero_dps)]
+    if not valid:
+        empty = _empty_trial_velocity(
+            requested_delta_deg=requested_delta_deg,
+            commanded_speed_dps=commanded_speed_dps,
+            quality_flag=VELOCITY_QUALITY_NEAR_ZERO,
+        )
+        empty["peak_estimated_acceleration_dps2"] = accel
+        return empty
+
+    signed_vals = [v for _, v in valid]
+    signed_mean = sum(signed_vals) / len(signed_vals)
+    mag_vals = [abs(v) for v in signed_vals]
+    mag_mean = sum(mag_vals) / len(mag_vals)
+    mag_peak = max(mag_vals)
+    signed_peak = peak_velocity_dps(valid)
+    expected = expected_signed_speed_deg_s(requested_delta_deg, commanded_speed_dps)
+    cmd_mag = abs(float(commanded_speed_dps))
+    return {
+        "motion_direction": motion_direction_label(requested_delta_deg),
+        "estimated_velocity_signed_deg_s": signed_vals,
+        "estimated_velocity_window_times_s": [t for t, _ in valid],
+        "achieved_velocity_signed_mean_deg_s": signed_mean,
+        "achieved_velocity_magnitude_mean_deg_s": mag_mean,
+        "achieved_velocity_magnitude_peak_deg_s": mag_peak,
+        "velocity_tracking_error_signed_deg_s": signed_mean - expected,
+        "velocity_tracking_error_magnitude_deg_s": mag_mean - cmd_mag,
+        "velocity_estimation_method": VELOCITY_ESTIMATION_METHOD,
+        "velocity_quality_flag": VELOCITY_QUALITY_OK,
+        "active_motion_velocity_window_n": len(valid),
+        "expected_signed_speed_deg_s": expected,
+        "achieved_mean_velocity_dps": signed_mean,
+        "peak_estimated_velocity_dps": signed_peak,
+        "velocity_tracking_error_dps": signed_mean - expected,
+        "peak_estimated_acceleration_dps2": accel,
+    }
+
+
+def trial_velocity_from_csv_rows(
+    csv_rows: Sequence[Mapping[str, Any]],
+    trial_id: Any,
+    *,
+    commanded_speed_dps: float,
+    requested_delta_deg: float,
+    window: int = VELOCITY_WINDOW,
+    near_zero_dps: float = NEAR_ZERO_VELOCITY_DPS,
+) -> dict[str, Any]:
+    """Recompute trial velocity from raw.csv 0x92 samples (does not modify files)."""
+
+    times: list[float] = []
+    angles: list[float] = []
+    phases: list[str] = []
+    want = str(trial_id)
+    for row in csv_rows:
+        if str(row.get("trial_id", "")).strip() != want:
+            continue
+        event = str(row.get("event_type") or "").strip()
+        if event and event != EVENT_SAMPLE:
+            continue
+        t = _f(row.get("timestamp_monotonic_s"))
+        angle = _f(row.get("angle_deg"))
+        if t is None or angle is None:
+            continue
+        times.append(t)
+        angles.append(angle)
+        phases.append(str(row.get("phase") or "").strip())
+    if not times:
+        return _empty_trial_velocity(
+            requested_delta_deg=requested_delta_deg,
+            commanded_speed_dps=commanded_speed_dps,
+            quality_flag=VELOCITY_QUALITY_UNAVAILABLE,
+        )
+    return trial_velocity_metrics(
+        times,
+        angles,
+        commanded_speed_dps=commanded_speed_dps,
+        requested_delta_deg=requested_delta_deg,
+        phases=phases,
+        window=window,
+        near_zero_dps=near_zero_dps,
+    )
 
 
 def nearest_offset_angle(

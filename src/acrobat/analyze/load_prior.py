@@ -83,6 +83,9 @@ def load_bundle_from_prior_report(prior_dir: Path) -> dict[str, Any]:
         "campaign_trials": _prefer_rows(tables, "campaign_trials"),
         "campaign_coverage": _prefer_rows(tables, "campaign_coverage"),
         "operating_envelope": _prefer_rows(tables, "operating_envelope"),
+        "validated_operating_envelope": _prefer_rows(tables, "validated_operating_envelope")
+        or _prefer_rows(tables, "operating_envelope"),
+        "estimated_velocity_samples": _prefer_rows(tables, "estimated_velocity_samples"),
         "live_run_count": summary.get("live_run_count", 0),
         "dry_run_count": summary.get("dry_run_count", 0),
         "parse_warning_count": summary.get("parse_warning_count", 0),

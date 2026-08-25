@@ -8,6 +8,15 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 
+def _scalar_rows(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Drop list/dict fields so CSV stays scalar (JSON tables keep full rows)."""
+
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        out.append({k: v for k, v in row.items() if not isinstance(v, (list, dict, tuple))})
+    return out
+
+
 def write_json(path: Path, payload: Mapping[str, Any] | Sequence[Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -54,12 +63,16 @@ def write_tables(output_dir: Path, bundle: Mapping[str, Any]) -> dict[str, Path]
         "campaign_accuracy": bundle.get("campaign_accuracy") or [],
         "campaign_delay_rise_settle": bundle.get("campaign_delay_rise_settle") or [],
         "operating_envelope": bundle.get("operating_envelope") or [],
+        "validated_operating_envelope": bundle.get("validated_operating_envelope")
+        or bundle.get("operating_envelope")
+        or [],
         "campaign_trials": bundle.get("campaign_trials") or [],
+        "estimated_velocity_samples": bundle.get("estimated_velocity_samples") or [],
     }
     for name, rows in mapping.items():
         csv_path = tables / f"{name}.csv"
         json_path = tables / f"{name}.json"
-        write_csv(csv_path, rows)
+        write_csv(csv_path, _scalar_rows(rows))
         write_json(json_path, rows)
         written[f"{name}_csv"] = csv_path
         written[f"{name}_json"] = json_path
