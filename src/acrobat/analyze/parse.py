@@ -16,7 +16,7 @@ def load_run(paths: RunPaths) -> RunRecord:
     warnings: list[str] = []
     summary = _load_json(paths.summary_path, warnings, "summary.json")
     metadata = _load_json(paths.metadata_path, warnings, "metadata.json")
-    rows = _load_csv(paths.csv_path, warnings)
+    rows = _load_sample_rows(paths.csv_path, warnings)
     if paths.summary_path is None:
         warnings.append("missing summary.json")
     return RunRecord(
@@ -48,13 +48,33 @@ def _load_json(
     return payload
 
 
-def _load_csv(path: Path | None, warnings: list[str]) -> list[dict[str, str]]:
+def _load_sample_rows(path: Path | None, warnings: list[str]) -> list[dict[str, str]]:
+    """Load timestamped 0x92 samples from ``raw.csv`` or committed ``raw.json``.
+
+    Live runs write CSV. Fixture CSVs are gitignored (``*.csv``), so tests ship
+    the same rows as JSON. Analysis never modifies source files.
+    """
+
     if path is None:
         return []
+    suffix = path.suffix.lower()
     try:
+        if suffix == ".json":
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(payload, list):
+                warnings.append(f"{path.name} is not a JSON array of sample rows")
+                return []
+            rows: list[dict[str, str]] = []
+            for item in payload:
+                if not isinstance(item, dict):
+                    continue
+                rows.append(
+                    {str(key): "" if value is None else str(value) for key, value in item.items()}
+                )
+            return rows
         with path.open(encoding="utf-8", newline="") as handle:
             reader = csv.DictReader(handle)
             return [dict(row) for row in reader]
-    except OSError as exc:
-        warnings.append(f"failed to read raw.csv: {exc}")
+    except (OSError, json.JSONDecodeError, csv.Error) as exc:
+        warnings.append(f"failed to read sample table {path.name}: {exc}")
         return []

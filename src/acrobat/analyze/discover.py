@@ -56,7 +56,8 @@ def discover_runs(
                     experiment=match.group("exp"),
                     summary_path=_optional_file(child / "summary.json"),
                     metadata_path=_optional_file(child / "metadata.json"),
-                    csv_path=_optional_file(child / "raw.csv"),
+                    csv_path=_optional_file(child / "raw.csv")
+                    or _optional_file(child / "raw.json"),
                     config_path=_optional_file(child / "config_snapshot.yaml"),
                 )
             )

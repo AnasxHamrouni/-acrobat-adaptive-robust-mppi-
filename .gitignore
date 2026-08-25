@@ -27,6 +27,7 @@ plots/
 *.pdf
 *.svg
 *.csv
+!tests/fixtures/**/*.csv
 
 # OS / editor
 .DS_Store
