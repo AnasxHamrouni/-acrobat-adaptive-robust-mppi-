@@ -12,6 +12,7 @@ from acrobat.analyze.parse import load_runs
 from acrobat.analyze.plots import PlottingUnavailableError, render_plots
 from acrobat.analyze.provenance import build_provenance, write_provenance
 from acrobat.analyze.report import write_markdown_report, write_pdf_report
+from acrobat.analyze.premount_report import write_premount_markdown, write_premount_pdf
 from acrobat.analyze.tables import write_json, write_tables
 from acrobat.analyze.models import RunPaths
 
@@ -46,7 +47,11 @@ def run_benchmark_analysis(
     for fmt in formats_norm:
         if fmt not in {"png", "svg", "pdf"}:
             raise ValueError(f"Unsupported figure format {fmt!r}; use png, svg, pdf")
-    if report_style not in {"high_fidelity", "legacy"}:
+    if report_style not in {
+        "high_fidelity",
+        "legacy",
+        "pre_mount_motor_performance_benchmark",
+    }:
         raise ValueError(f"Unsupported report style {report_style!r}")
 
     run_paths: list[RunPaths] = []
@@ -92,6 +97,11 @@ def run_benchmark_analysis(
 
     write_json(output_dir / "analysis_bundle.json", bundle)
     table_paths = write_tables(output_dir, bundle)
+    derived_dir = output_dir / "derived"
+    derived_dir.mkdir(parents=True, exist_ok=True)
+    bounds_path = derived_dir / "mppi_motor_bench_bounds.json"
+    write_json(bounds_path, bundle.get("mppi_motor_bench_bounds") or {"available": False})
+    table_paths["mppi_motor_bench_bounds"] = bounds_path
 
     figure_map: dict[str, list[Path]] = {}
     plot_error: str | None = None
@@ -103,22 +113,30 @@ def run_benchmark_analysis(
         plot_error = str(exc)
 
     figure_names = list(figure_map)
-    report_md = write_markdown_report(
-        output_dir,
-        bundle,
-        figure_names=figure_names,
-        formats=formats_norm,
-        style=report_style,
-    )
+    if report_style == "pre_mount_motor_performance_benchmark":
+        report_md = write_premount_markdown(output_dir, bundle)
+    else:
+        report_md = write_markdown_report(
+            output_dir,
+            bundle,
+            figure_names=figure_names,
+            formats=formats_norm,
+            style=report_style,
+        )
 
     pdf_path = None
     if make_pdf_report and plot_error is None:
-        pdf_path = write_pdf_report(
-            output_dir,
-            bundle,
-            figure_files=figure_map,
-            style=report_style,
-        )
+        if report_style == "pre_mount_motor_performance_benchmark":
+            pdf_path = write_premount_pdf(
+                output_dir, bundle, figure_files=figure_map
+            )
+        else:
+            pdf_path = write_pdf_report(
+                output_dir,
+                bundle,
+                figure_files=figure_map,
+                style=report_style,
+            )
 
     written: dict[str, Path] = {
         "analysis_bundle": output_dir / "analysis_bundle.json",

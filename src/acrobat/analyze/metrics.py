@@ -6,6 +6,7 @@ import statistics
 from typing import Any
 
 from acrobat.analyze.models import RunRecord
+from acrobat.analyze.premount import attach_campaign
 
 
 DISCLAIMER = (
@@ -444,7 +445,7 @@ def build_analysis_bundle(runs: list[RunRecord]) -> dict[str, Any]:
         "dry_run_count": sum(1 for r in runs if r.dry_run),
         "parse_warning_count": sum(len(r.parse_warnings) for r in runs),
     }
-    return finalize_bundle(base)
+    return attach_campaign(finalize_bundle(base), runs)
 
 
 def _counts(runs: list[RunRecord]) -> dict[str, int]:

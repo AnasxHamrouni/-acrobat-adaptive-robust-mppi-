@@ -79,6 +79,15 @@ def render_plots(
             ("fig03_post_stop_timelines", _fig3_post_stop_timelines),
             ("fig04_encoder_stability", _fig4_encoder_stability),
         ]
+    elif style == "pre_mount_motor_performance_benchmark":
+        specs = [
+            ("fig01_speed_command_vs_achieved", _fig_speed_cmd_vs_achieved),
+            ("fig02_acceleration_proxy", _fig_accel_proxy),
+            ("fig03_direction_asymmetry", _fig_direction_asymmetry),
+            ("fig04_reversal_closure_drift", _fig_reversal_drift),
+            ("fig05_stop_relaxation", _fig_stop_relaxation),
+            ("fig06_endurance_cycles", _fig_endurance),
+        ]
     else:
         specs = [
             ("post_stop_settled_vs_requested", _fig1_requested_vs_settled),
@@ -335,4 +344,164 @@ def _fig_inventory_counts(plt, bundle: Mapping[str, Any]):
     ax.set_title("Discovered experiment runs")
     ax.tick_params(axis="x", rotation=25)
     ax.grid(True, axis="y", alpha=0.3)
+    return fig
+
+
+def _campaign_trials(bundle: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [r for r in (bundle.get("campaign_trials") or []) if isinstance(r, dict)]
+
+
+def _fig_speed_cmd_vs_achieved(plt, bundle: Mapping[str, Any]):
+    rows = [
+        r
+        for r in _campaign_trials(bundle)
+        if r.get("command_speed_dps") is not None
+        and r.get("achieved_mean_velocity_dps") is not None
+    ]
+    if not rows:
+        return None
+    fig, ax = plt.subplots(figsize=(6.2, 4.6))
+    pos = [r for r in rows if float(r.get("requested_delta_deg") or 0) >= 0]
+    neg = [r for r in rows if float(r.get("requested_delta_deg") or 0) < 0]
+    if pos:
+        ax.scatter(
+            [abs(float(r["command_speed_dps"])) for r in pos],
+            [abs(float(r["achieved_mean_velocity_dps"])) for r in pos],
+            color=COLOR_POS,
+            label="Positive (n per point in corpus)",
+        )
+    if neg:
+        ax.scatter(
+            [abs(float(r["command_speed_dps"])) for r in neg],
+            [abs(float(r["achieved_mean_velocity_dps"])) for r in neg],
+            color=COLOR_NEG,
+            marker="s",
+            label="Negative",
+        )
+    ax.set_xlabel("Commanded speed (deg/s)")
+    ax.set_ylabel("Achieved |mean velocity| from 0x92 (deg/s)")
+    ax.set_title("Figure 1. Commanded speed versus achieved internal-angle velocity")
+    ax.grid(True, alpha=0.25)
+    ax.legend(frameon=False)
+    ax.text(
+        0.02,
+        0.02,
+        "Not output-shaft speed; internal motor angle only",
+        transform=ax.transAxes,
+        fontsize=8,
+        color=COLOR_REF,
+    )
+    return fig
+
+
+def _fig_accel_proxy(plt, bundle: Mapping[str, Any]):
+    rows = [
+        r
+        for r in _campaign_trials(bundle)
+        if r.get("peak_estimated_acceleration_dps2") is not None
+    ]
+    if not rows:
+        return None
+    fig, ax = plt.subplots(figsize=(6.2, 4.4))
+    ax.scatter(
+        [abs(float(r.get("requested_delta_deg") or 0)) for r in rows],
+        [float(r["peak_estimated_acceleration_dps2"]) for r in rows],
+        color=COLOR_POS,
+    )
+    ax.set_xlabel("Requested |increment| (deg)")
+    ax.set_ylabel("Peak acceleration proxy (deg/s²)")
+    ax.set_title("Figure 2. Peak acceleration proxy estimated from 0x92")
+    ax.grid(True, alpha=0.25)
+    ax.text(
+        0.02,
+        0.02,
+        "Estimated from windowed velocity; omit if sampling is insufficient",
+        transform=ax.transAxes,
+        fontsize=8,
+        color=COLOR_REF,
+    )
+    return fig
+
+
+def _fig_direction_asymmetry(plt, bundle: Mapping[str, Any]):
+    rows = [r for r in _campaign_trials(bundle) if r.get("active_error_deg") is not None]
+    if not rows:
+        return None
+    pos = [float(r["active_error_deg"]) for r in rows if float(r.get("requested_delta_deg") or 0) > 0]
+    neg = [float(r["active_error_deg"]) for r in rows if float(r.get("requested_delta_deg") or 0) < 0]
+    if not pos and not neg:
+        return None
+    fig, ax = plt.subplots(figsize=(6.0, 4.2))
+    labels, vals, colors = [], [], []
+    if pos:
+        labels.append(f"+ direction (n={len(pos)})")
+        vals.append(sum(pos) / len(pos))
+        colors.append(COLOR_POS)
+    if neg:
+        labels.append(f"− direction (n={len(neg)})")
+        vals.append(sum(neg) / len(neg))
+        colors.append(COLOR_NEG)
+    ax.bar(labels, vals, color=colors)
+    ax.axhline(0.0, color=COLOR_REF, linestyle="--")
+    ax.set_ylabel("Mean active-motion error (deg)")
+    ax.set_title("Figure 3. Positive/negative direction asymmetry")
+    ax.grid(True, axis="y", alpha=0.25)
+    return fig
+
+
+def _fig_reversal_drift(plt, bundle: Mapping[str, Any]):
+    rows = [r for r in _campaign_trials(bundle) if r.get("test_type") == "reversal_cycle"]
+    if not rows:
+        return None
+    fig, ax = plt.subplots(figsize=(6.4, 4.4))
+    xs = [r.get("cycle_id") or r.get("trial_id") for r in rows]
+    ys = [r.get("active_error_deg") for r in rows]
+    ax.plot(xs, ys, marker="o", color=COLOR_POS, linewidth=1.2)
+    ax.axhline(0.0, color=COLOR_REF, linestyle="--")
+    ax.set_xlabel("Cycle / trial")
+    ax.set_ylabel("Active-motion error (deg)")
+    ax.set_title("Figure 4. Reversal cycle error (internal motor-angle proxy)")
+    ax.grid(True, alpha=0.25)
+    return fig
+
+
+def _fig_stop_relaxation(plt, bundle: Mapping[str, Any]):
+    rows = [
+        r
+        for r in _campaign_trials(bundle)
+        if r.get("test_type") == "stop_response" and r.get("relaxation_at_10s_deg") is not None
+    ]
+    if not rows:
+        rows = [r for r in _campaign_trials(bundle) if r.get("relaxation_at_10s_deg") is not None]
+    if not rows:
+        return None
+    fig, ax = plt.subplots(figsize=(6.2, 4.4))
+    ax.scatter(
+        [float(r.get("requested_delta_deg") or 0) for r in rows],
+        [float(r["relaxation_at_10s_deg"]) for r in rows],
+        color=COLOR_NEG,
+    )
+    ax.axhline(0.0, color=COLOR_REF, linestyle="--")
+    ax.set_xlabel("Requested increment (deg)")
+    ax.set_ylabel("Relaxation at +10 s after 0x81 (deg)")
+    ax.set_title("Figure 5. Stop-response relaxation (0x81 is not a hold)")
+    ax.grid(True, alpha=0.25)
+    return fig
+
+
+def _fig_endurance(plt, bundle: Mapping[str, Any]):
+    rows = [r for r in _campaign_trials(bundle) if r.get("test_type") == "endurance_cycle"]
+    if not rows:
+        return None
+    fig, ax = plt.subplots(figsize=(6.4, 4.4))
+    ax.plot(
+        [r.get("cycle_id") or r.get("trial_id") for r in rows],
+        [r.get("active_error_deg") for r in rows],
+        marker="o",
+        color=COLOR_POS,
+    )
+    ax.set_xlabel("Cycle")
+    ax.set_ylabel("Active-motion error (deg)")
+    ax.set_title("Figure 6. Endurance active-error vs cycle (not a thermal test)")
+    ax.grid(True, alpha=0.25)
     return fig

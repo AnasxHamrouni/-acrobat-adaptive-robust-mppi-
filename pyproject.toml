@@ -34,6 +34,12 @@ acrobat-incremental-position-test = "acrobat.cli.incremental_position:main"
 acrobat-actuator-characterize = "acrobat.cli.actuator_characterize:main"
 acrobat-post-stop-drift = "acrobat.cli.post_stop_drift:main"
 acrobat-analyze-benchmarks = "acrobat.cli.analyze_benchmarks:main"
+acrobat-travel-envelope-test = "acrobat.cli.travel_envelope:main"
+acrobat-step-response-test = "acrobat.cli.step_response:main"
+acrobat-speed-agility-sweep = "acrobat.cli.speed_agility:main"
+acrobat-reversal-cycle-test = "acrobat.cli.reversal_cycle:main"
+acrobat-stop-response-test = "acrobat.cli.stop_response:main"
+acrobat-endurance-cycle-test = "acrobat.cli.endurance_cycle:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

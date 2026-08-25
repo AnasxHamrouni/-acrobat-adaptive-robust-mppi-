@@ -40,6 +40,8 @@ safety:
   # acrobat-actuator-characterize additionally allows 0.10 deg, still at 2.0 deg/s,
   # and hard-caps the run at 6 powered 0xA8 commands and 90 s. It does not use
   # max_repetitions (the default bidirectional mode needs six steps).
+  # Pre-mount campaign CLIs do not use this 1.0 deg cap; they require explicit
+  # --max-travel-deg / --max-speed-dps and a 90 deg / 10 deg/s campaign ceiling.
   max_incremental_angle_deg: 1.0
   max_speed_dps: 10.0
   min_speed_dps: 2.0

@@ -1,0 +1,37 @@
+{
+  "test_name": "step_response",
+  "ok": true,
+  "dry_run": false,
+  "planned_trials": 2,
+  "completed_trials": 2,
+  "abort_reason": null,
+  "disclaimer": "INTERNAL MOTOR ANGLE ONLY",
+  "trials": [
+    {
+      "trial_id": 1,
+      "requested_delta_deg": 5.0,
+      "command_speed_dps": 2.0,
+      "active_error_deg": 0.02,
+      "motion_delay_s": 0.04,
+      "rise_time_10_90_s": 2.1,
+      "settling_time_s": 2.4,
+      "achieved_mean_velocity_dps": 1.9,
+      "peak_estimated_velocity_dps": 2.1,
+      "peak_estimated_acceleration_dps2": 8.0,
+      "relaxation_at_10s_deg": -0.05
+    },
+    {
+      "trial_id": 2,
+      "requested_delta_deg": -5.0,
+      "command_speed_dps": 2.0,
+      "active_error_deg": -0.01,
+      "motion_delay_s": 0.05,
+      "rise_time_10_90_s": 2.0,
+      "settling_time_s": 2.5,
+      "achieved_mean_velocity_dps": -1.85,
+      "peak_estimated_velocity_dps": -2.0,
+      "peak_estimated_acceleration_dps2": -7.5,
+      "relaxation_at_10s_deg": 0.04
+    }
+  ]
+}

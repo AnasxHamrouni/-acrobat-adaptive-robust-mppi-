@@ -34,6 +34,16 @@ POST_STOP_DRIFT_ALLOWED_ABS_DEG: Final[tuple[float, ...]] = CHARACTERIZE_ALLOWED
 POST_STOP_DRIFT_EXTENDED_MAX_ABS_DEG: Final[float] = 0.50
 POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG: Final[float] = FIRST_INCREMENTAL_ABS_DEG
 
+# Pre-mount campaign hard caps. YAML safety.max_incremental_angle_deg (1.0)
+# still binds the original first-version CLIs. Campaign CLIs instead require
+# explicit --max-travel-deg / --max-speed-dps and these conservative ceilings.
+CAMPAIGN_MAX_COMMAND_ABS_DEG: Final[float] = 90.0
+CAMPAIGN_MAX_SPEED_DPS: Final[float] = 10.0
+CAMPAIGN_LARGE_TRAVEL_DEG: Final[float] = 30.0
+CAMPAIGN_MODERATE_SPEED_DPS: Final[float] = 2.0
+CAMPAIGN_MIN_STOP_REMAINING_DEG: Final[float] = 5.0
+OPERATOR_LIVE_CONFIRM: Final[str] = "CONFIRM"
+
 
 def require_armed(armed: bool, *, action: str) -> None:
     """Reject enable/motion unless the caller explicitly armed the session."""
@@ -42,8 +52,9 @@ def require_armed(armed: bool, *, action: str) -> None:
         raise MotorNotArmedError(
             f"Refusing to {action}: session is not armed. Live motion requires "
             "--confirm-motion on acrobat-incremental-position-test, "
-            "--confirm-characterization on acrobat-actuator-characterize, or "
-            "--confirm-drift on acrobat-post-stop-drift."
+            "--confirm-characterization on acrobat-actuator-characterize, "
+            "--confirm-drift on acrobat-post-stop-drift, or "
+            "--confirm-live on pre-mount campaign CLIs."
         )
 
 
@@ -285,3 +296,77 @@ def warn_and_countdown(seconds: float, *, message: str) -> None:
         print(f"Motion countdown: {step}...", file=stream, flush=True)
         time.sleep(1.0)
     print("Countdown complete.", file=stream, flush=True)
+
+
+def validate_campaign_command(
+    *,
+    angle_deg: float,
+    speed_dps: float,
+    max_speed_dps: float,
+    yaml_max_speed_dps: float,
+    yaml_min_speed_dps: float,
+    allow_large_travel: bool,
+    allow_moderate_speed: bool,
+) -> None:
+    """Reject one campaign 0xA8 that exceeds operator/YAML/hard campaign caps.
+
+    Does not apply YAML ``max_incremental_angle_deg`` (that cap is for the
+    original ±1 deg first-version CLIs). Does not send a frame.
+    """
+
+    abs_deg = abs(float(angle_deg))
+    speed = float(speed_dps)
+    if abs_deg <= 0:
+        raise SafetyError("Campaign command |angle| must be positive")
+    if abs_deg > CAMPAIGN_MAX_COMMAND_ABS_DEG + 1e-9:
+        raise SafetyError(
+            f"Requested |angle| {abs_deg:.4f} deg exceeds the pre-mount "
+            f"campaign cap of {CAMPAIGN_MAX_COMMAND_ABS_DEG} deg"
+        )
+    if abs_deg > CAMPAIGN_LARGE_TRAVEL_DEG + 1e-9 and not allow_large_travel:
+        raise SafetyError(
+            f"Requested |angle| {abs_deg:.4f} deg exceeds "
+            f"{CAMPAIGN_LARGE_TRAVEL_DEG} deg; pass --allow-large-travel"
+        )
+    if speed < yaml_min_speed_dps - 1e-12:
+        raise SafetyError(
+            f"Requested speed {speed} deg/s is below "
+            f"safety.min_speed_dps={yaml_min_speed_dps}"
+        )
+    ceiling = min(float(max_speed_dps), float(yaml_max_speed_dps), CAMPAIGN_MAX_SPEED_DPS)
+    if speed > ceiling + 1e-12:
+        raise SafetyError(
+            f"Requested speed {speed} deg/s exceeds the campaign ceiling "
+            f"{ceiling} deg/s (operator --max-speed-dps, YAML max, or "
+            f"{CAMPAIGN_MAX_SPEED_DPS} deg/s hard cap)"
+        )
+    if speed > CAMPAIGN_MODERATE_SPEED_DPS + 1e-9 and not allow_moderate_speed:
+        raise SafetyError(
+            f"Requested speed {speed} deg/s exceeds "
+            f"{CAMPAIGN_MODERATE_SPEED_DPS} deg/s; pass --allow-moderate-speed"
+        )
+
+
+def validate_campaign_plan(
+    *,
+    deltas: Sequence[float],
+    max_travel_deg: float,
+) -> None:
+    """Reject a planned 0xA8 list whose cumulative |travel| exceeds the envelope."""
+
+    if not deltas:
+        raise SafetyError("Campaign plan is empty")
+    if max_travel_deg <= 0:
+        raise SafetyError("--max-travel-deg must be positive")
+    total = sum(abs(float(d)) for d in deltas)
+    if total > float(max_travel_deg) + 1e-9:
+        raise SafetyError(
+            f"Predicted cumulative |travel| {total:.4f} deg exceeds "
+            f"--max-travel-deg {max_travel_deg:.4f} deg"
+        )
+
+
+def should_emit_campaign_stop(*, motion_started: bool, stop_issued: bool) -> bool:
+    """Exactly one best-effort 0x81 after motion has started, never otherwise."""
+
+    return bool(motion_started) and not bool(stop_issued)

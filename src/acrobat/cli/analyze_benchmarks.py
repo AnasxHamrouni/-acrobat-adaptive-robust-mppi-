@@ -55,7 +55,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--report-style",
-        choices=("high_fidelity", "high-fidelity", "legacy"),
+        choices=(
+            "high_fidelity",
+            "high-fidelity",
+            "legacy",
+            "pre_mount_motor_performance_benchmark",
+        ),
         default="high_fidelity",
         help="Report layout style (default: high_fidelity)",
     )

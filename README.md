@@ -25,6 +25,7 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 │   ├── safety.py             # health, voltage, armed gates
 │   ├── runlog.py             # data/YYYY-MM-DD/<test>_<HHMMSS>/
 │   ├── analyze/              # offline discovery / metrics / plots / reports
+│   ├── campaign/             # pre-mount envelope, metrics, shared session
 │   └── cli/
 │       ├── health_check.py   # State 1 + encoder (no motion)
 │       ├── encoder_noise.py  # stationary encoder log (no motion)
@@ -391,7 +392,52 @@ Console scripts after install:
 - `acrobat-incremental-position-test`
 - `acrobat-actuator-characterize`
 - `acrobat-post-stop-drift`
+- `acrobat-travel-envelope-test`
+- `acrobat-step-response-test`
+- `acrobat-speed-agility-sweep`
+- `acrobat-reversal-cycle-test`
+- `acrobat-stop-response-test`
+- `acrobat-endurance-cycle-test`
 - `acrobat-analyze-benchmarks`
+
+## Pre-mount motor performance campaign
+
+These CLIs characterize the **unmounted elbow MS12025 V3** for later adaptive robust MPPI. They quantify internal-motor-angle delay, response, speed, reversals, `0x81` stop uncertainty, and unloaded repeatability. They do **not** identify elbow-to-shoulder dynamics, torque, output-shaft accuracy, or thermal limits.
+
+Verified TX only: `0x92`, `0xA8`, `0x81`. Default is **dry-run**. Live requires `--confirm-live`, `--max-travel-deg`, and `--max-speed-dps`. Amplitudes above 30° need `--allow-large-travel`. Speeds above 2 deg/s need `--allow-moderate-speed`. `0x81` is a **stop**, not active hold or braking.
+
+YAML `safety.max_incremental_angle_deg` (1.0°) still binds the original first-version CLIs. Campaign CLIs use the operator travel envelope plus a 90° / 10 deg/s ceiling.
+
+Recommended **live** order (do not run from this agent; review after each speed step):
+
+1. Travel envelope at 2 deg/s (add `--allow-large-travel` when including >30°)
+2. Step response at 2 deg/s only
+3. Step response at 5 deg/s (`--allow-moderate-speed`)
+4. Step response at 10 deg/s only after review
+5. Speed agility sweep
+6. Reversal cycles
+7. Stop response (`--allow-mid-motion-stop`)
+8. Endurance (`--allow-endurance`)
+
+Dry-run examples (no CAN):
+
+```bash
+acrobat-travel-envelope-test --config configs/example.yaml --allow-large-travel
+acrobat-step-response-test --config configs/example.yaml --allow-large-travel --allow-moderate-speed
+acrobat-speed-agility-sweep --config configs/example.yaml --allow-large-travel --allow-moderate-speed
+acrobat-reversal-cycle-test --config configs/example.yaml --allow-large-travel --allow-moderate-speed
+acrobat-stop-response-test --config configs/example.yaml --allow-mid-motion-stop --allow-large-travel --allow-moderate-speed
+acrobat-endurance-cycle-test --config configs/example.yaml --allow-endurance --allow-moderate-speed --cycles 2
+```
+
+Offline report style:
+
+```bash
+acrobat-analyze-benchmarks \
+  --input data \
+  --output reports/pre_mount_motor_performance \
+  --report-style pre_mount_motor_performance_benchmark
+```
 
 ## License
 

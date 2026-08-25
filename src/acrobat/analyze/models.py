@@ -14,6 +14,12 @@ EXPERIMENT_PREFIXES: tuple[str, ...] = (
     "incremental_position",
     "actuator_characterize",
     "post_stop_drift",
+    "travel_envelope",
+    "step_response",
+    "speed_agility",
+    "reversal_cycle",
+    "stop_response",
+    "endurance_cycle",
 )
 
 

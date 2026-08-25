@@ -49,6 +49,12 @@ def write_tables(output_dir: Path, bundle: Mapping[str, Any]) -> dict[str, Path]
         "actuator_characterize": bundle.get("actuator_characterize") or [],
         "incremental_position": bundle.get("incremental_position") or [],
         "health_and_angle": bundle.get("health_and_angle") or [],
+        "campaign_inventory": bundle.get("campaign_inventory") or [],
+        "campaign_coverage": bundle.get("campaign_coverage") or [],
+        "campaign_accuracy": bundle.get("campaign_accuracy") or [],
+        "campaign_delay_rise_settle": bundle.get("campaign_delay_rise_settle") or [],
+        "operating_envelope": bundle.get("operating_envelope") or [],
+        "campaign_trials": bundle.get("campaign_trials") or [],
     }
     for name, rows in mapping.items():
         csv_path = tables / f"{name}.csv"
