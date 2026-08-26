@@ -43,6 +43,7 @@ from acrobat.campaign.schema import (
     RAW_SCHEMA_VERSION,
     stamp_raw_event,
 )
+from acrobat.campaign.run_report import maybe_write_extended_artifacts
 from acrobat.campaign.telemetry_loss import (
     PERFORMANCE_EXCLUSION_STATEMENT,
     TELEMETRY_LOSS_WARNING,
@@ -195,6 +196,7 @@ def run_campaign(
         summary["finished_at_utc"] = utc_now_iso()
         _write_empty_csv(run.csv_path)
         write_json(run.summary_path, summary)
+        maybe_write_extended_artifacts(run, summary=summary, extra=extra, plans=plans)
         print("  dry-run complete (no CAN)", flush=True)
         return 0
 
@@ -214,6 +216,7 @@ def run_campaign(
         summary["finished_at_utc"] = utc_now_iso()
         _write_empty_csv(run.csv_path)
         write_json(run.summary_path, summary)
+        maybe_write_extended_artifacts(run, summary=summary, extra=extra, plans=plans)
         print("Aborted: operator did not type CONFIRM. No CAN opened.", file=sys.stderr)
         return 2
 
@@ -397,6 +400,7 @@ def run_campaign(
     if abort_reason:
         summary["failures"] = [abort_reason]
     write_json(run.summary_path, summary)
+    maybe_write_extended_artifacts(run, summary=summary, extra=extra, plans=plans)
     print(f"  completed trials: {summary['completed_trials']} / {len(plans)}")
     if abort_reason:
         print(f"  abort: {abort_reason}", file=sys.stderr)

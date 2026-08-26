@@ -74,6 +74,11 @@ TEST_REVERSAL_CYCLE = "reversal_cycle"
 TEST_STOP_RESPONSE = "stop_response"
 TEST_ENDURANCE_CYCLE = "endurance_cycle"
 TEST_MOTION_TELEMETRY_LOSS = "motion_telemetry_loss"
+TEST_EXTENDED_TRAVEL_SPEED_SWEEP = "extended_travel_speed_sweep"
+TEST_EXTENDED_LARGE_STEP = "extended_large_step_response"
+TEST_EXTENDED_REVERSAL = "extended_reversal_cycles"
+TEST_EXTENDED_STOP_RESPONSE = "extended_stop_response"
+TEST_EXTENDED_ENDURANCE = "extended_moderate_endurance"
 
 CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_TRAVEL_ENVELOPE,
@@ -83,6 +88,11 @@ CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_STOP_RESPONSE,
     TEST_ENDURANCE_CYCLE,
     TEST_MOTION_TELEMETRY_LOSS,
+    TEST_EXTENDED_TRAVEL_SPEED_SWEEP,
+    TEST_EXTENDED_LARGE_STEP,
+    TEST_EXTENDED_REVERSAL,
+    TEST_EXTENDED_STOP_RESPONSE,
+    TEST_EXTENDED_ENDURANCE,
 )
 
 CAMPAIGN_EVENT_TYPES: Final[tuple[str, ...]] = (

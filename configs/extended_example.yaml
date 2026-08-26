@@ -1,0 +1,44 @@
+# Example / laptop-safe configuration for the extended motor suite.
+# Uses python-can's virtual interface so CLIs can be exercised without hardware.
+# For live SocketCAN, copy channel/bitrate/timeout from your Pi YAML
+# (for example configs/default.yaml) instead of hard-coding can0 here.
+# safety.max_speed_dps must be at least the commanded speed (20 deg/s for defaults).
+
+project:
+  robot: acrobat
+  purpose: actuator-characterization
+  protocol: LK-TECH-V2.35
+
+can:
+  interface: virtual
+  channel: acrobat-bench-extended-example
+  bitrate: 1000000
+  timeout_s: 0.25
+  receive_own_messages: false
+
+motor:
+  name: ms12025_v3
+  node_id: 1
+  command_id_base: 0x140
+  response_id: 0x141
+  encoder_resolution: 16384
+  encoder_offset_hint: 11558
+
+safety:
+  voltage_min_v: 22.0
+  voltage_max_v: 26.0
+  max_incremental_angle_deg: 1.0
+  max_speed_dps: 20.0
+  min_speed_dps: 2.0
+  max_test_duration_s: 8.0
+  max_repetitions: 3
+  motion_countdown_s: 5.0
+  send_stop_on_exit: true
+
+logging:
+  data_root: data
+
+experiments:
+  encoder_noise:
+    samples: 50
+    interval_s: 0.01

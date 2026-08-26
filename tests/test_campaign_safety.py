@@ -71,6 +71,56 @@ def test_envelope_consume_and_breach() -> None:
         env.consume(-15.0)
 
 
+def test_without_flag_hard_cap_remains_10() -> None:
+    with pytest.raises(SafetyError, match="allow-high-speed"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=10.1,
+            **_cmd(allow_moderate_speed=True, max_speed_dps=20.0, yaml_max_speed_dps=20.0),
+        )
+
+
+def test_high_speed_requires_flag_and_yaml() -> None:
+    with pytest.raises(SafetyError, match="allow-high-speed"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=20.0,
+            **_cmd(allow_moderate_speed=True, max_speed_dps=20.0, yaml_max_speed_dps=20.0),
+        )
+    validate_campaign_command(
+        angle_deg=10.0,
+        speed_dps=20.0,
+        **_cmd(
+            allow_moderate_speed=True,
+            allow_high_speed=True,
+            max_speed_dps=20.0,
+            yaml_max_speed_dps=20.0,
+        ),
+    )
+    with pytest.raises(SafetyError, match="ceiling"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=20.0,
+            **_cmd(
+                allow_moderate_speed=True,
+                allow_high_speed=True,
+                max_speed_dps=20.0,
+                yaml_max_speed_dps=10.0,
+            ),
+        )
+    with pytest.raises(SafetyError, match="ceiling"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=20.1,
+            **_cmd(
+                allow_moderate_speed=True,
+                allow_high_speed=True,
+                max_speed_dps=30.0,
+                yaml_max_speed_dps=30.0,
+            ),
+        )
+
+
 def test_stop_once_only_after_motion() -> None:
     assert should_emit_campaign_stop(motion_started=False, stop_issued=False) is False
     assert should_emit_campaign_stop(motion_started=True, stop_issued=False) is True

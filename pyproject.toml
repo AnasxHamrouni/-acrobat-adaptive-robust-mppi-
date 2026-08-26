@@ -41,6 +41,7 @@ acrobat-reversal-cycle-test = "acrobat.cli.reversal_cycle:main"
 acrobat-stop-response-test = "acrobat.cli.stop_response:main"
 acrobat-endurance-cycle-test = "acrobat.cli.endurance_cycle:main"
 acrobat-motion-telemetry-loss-benchmark = "acrobat.cli.motion_telemetry_loss:main"
+acrobat-extended-motor-benchmark = "acrobat.cli.extended_motor_benchmark:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

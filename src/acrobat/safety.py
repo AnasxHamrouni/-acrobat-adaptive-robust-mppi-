@@ -39,6 +39,7 @@ POST_STOP_DRIFT_BASELINE_MAX_ABS_DEG: Final[float] = FIRST_INCREMENTAL_ABS_DEG
 # explicit --max-travel-deg / --max-speed-dps and these conservative ceilings.
 CAMPAIGN_MAX_COMMAND_ABS_DEG: Final[float] = 90.0
 CAMPAIGN_MAX_SPEED_DPS: Final[float] = 10.0
+CAMPAIGN_EXTENDED_MAX_SPEED_DPS: Final[float] = 20.0
 CAMPAIGN_LARGE_TRAVEL_DEG: Final[float] = 30.0
 CAMPAIGN_MODERATE_SPEED_DPS: Final[float] = 2.0
 CAMPAIGN_MIN_STOP_REMAINING_DEG: Final[float] = 5.0
@@ -307,17 +308,22 @@ def validate_campaign_command(
     yaml_min_speed_dps: float,
     allow_large_travel: bool,
     allow_moderate_speed: bool,
+    allow_high_speed: bool = False,
 ) -> None:
     """Reject one campaign 0xA8 that exceeds operator/YAML/hard campaign caps.
 
     Does not apply YAML ``max_incremental_angle_deg`` (that cap is for the
     original ±1 deg first-version CLIs). Does not send a frame.
+    Default hard speed cap remains 10 deg/s. Speeds above that need
+    ``--allow-high-speed`` (extended suite, cap 20 deg/s).
     """
 
     abs_deg = abs(float(angle_deg))
     speed = float(speed_dps)
-    if abs_deg <= 0:
-        raise SafetyError("Campaign command |angle| must be positive")
+    if not math.isfinite(abs_deg) or abs_deg <= 0:
+        raise SafetyError("Campaign command |angle| must be a finite positive number")
+    if not math.isfinite(speed) or speed <= 0:
+        raise SafetyError("Campaign command speed must be a finite positive number")
     if abs_deg > CAMPAIGN_MAX_COMMAND_ABS_DEG + 1e-9:
         raise SafetyError(
             f"Requested |angle| {abs_deg:.4f} deg exceeds the pre-mount "
@@ -333,12 +339,20 @@ def validate_campaign_command(
             f"Requested speed {speed} deg/s is below "
             f"safety.min_speed_dps={yaml_min_speed_dps}"
         )
-    ceiling = min(float(max_speed_dps), float(yaml_max_speed_dps), CAMPAIGN_MAX_SPEED_DPS)
+    if speed > CAMPAIGN_MAX_SPEED_DPS + 1e-9 and not allow_high_speed:
+        raise SafetyError(
+            f"Requested speed {speed} deg/s exceeds "
+            f"{CAMPAIGN_MAX_SPEED_DPS} deg/s; pass --allow-high-speed"
+        )
+    hard_cap = (
+        CAMPAIGN_EXTENDED_MAX_SPEED_DPS if allow_high_speed else CAMPAIGN_MAX_SPEED_DPS
+    )
+    ceiling = min(float(max_speed_dps), float(yaml_max_speed_dps), hard_cap)
     if speed > ceiling + 1e-12:
         raise SafetyError(
             f"Requested speed {speed} deg/s exceeds the campaign ceiling "
             f"{ceiling} deg/s (operator --max-speed-dps, YAML max, or "
-            f"{CAMPAIGN_MAX_SPEED_DPS} deg/s hard cap)"
+            f"{hard_cap} deg/s hard cap)"
         )
     if speed > CAMPAIGN_MODERATE_SPEED_DPS + 1e-9 and not allow_moderate_speed:
         raise SafetyError(

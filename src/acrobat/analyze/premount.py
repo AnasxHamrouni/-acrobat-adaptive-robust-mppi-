@@ -18,6 +18,11 @@ from acrobat.campaign.schema import (
     CAMPAIGN_TEST_TYPES,
     RAW_SCHEMA_VERSION,
     RAW_SCHEMA_VERSION_LEGACY,
+    TEST_EXTENDED_ENDURANCE,
+    TEST_EXTENDED_LARGE_STEP,
+    TEST_EXTENDED_REVERSAL,
+    TEST_EXTENDED_STOP_RESPONSE,
+    TEST_EXTENDED_TRAVEL_SPEED_SWEEP,
     TEST_MOTION_TELEMETRY_LOSS,
 )
 from acrobat.campaign.telemetry_loss import PERFORMANCE_EXCLUSION_STATEMENT
@@ -27,6 +32,27 @@ INVALID_PRIOR_SIGNED_COMBINED_DPS = -0.0013
 SIGNED_BALANCE_NOTE = (
     "signed_directional_balance_mean_deg_s is not a speed-performance metric; "
     "opposite-direction signed velocities cancel when averaged together"
+)
+
+_EXTENDED_TYPES = frozenset(
+    {
+        TEST_EXTENDED_TRAVEL_SPEED_SWEEP,
+        TEST_EXTENDED_LARGE_STEP,
+        TEST_EXTENDED_REVERSAL,
+        TEST_EXTENDED_STOP_RESPONSE,
+        TEST_EXTENDED_ENDURANCE,
+    }
+)
+
+UNSUPPORTED_EXTENDED_METRICS = (
+    ("output_shaft_angle_deg", "not measured; internal motor angle only"),
+    ("joint_angle_deg", "not measured; internal motor angle only"),
+    ("torque_nm", "no torque sensing in this campaign"),
+    ("power_w", "no electrical/mechanical power measurement"),
+    ("efficiency", "no power measurement"),
+    ("thermal_limit", "temperature is unvalidated and unused"),
+    ("braking_performance", "0x81 is stop, not braking"),
+    ("active_hold", "0x81 is stop, not active hold"),
 )
 
 
@@ -566,7 +592,9 @@ def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str
                 values=[
                     t["motion_delay_s"]
                     for t in trials
-                    if t.get("test_type") == "reversal_cycle" and t.get("motion_delay_s") is not None
+                    if t.get("test_type")
+                    in ("reversal_cycle", TEST_EXTENDED_REVERSAL)
+                    and t.get("motion_delay_s") is not None
                 ],
                 source_run_ids=[i for i in ids if "reversal" in i],
                 method="first-detectable-motion delay on reversal legs",
@@ -609,6 +637,7 @@ def attach_campaign(bundle: dict[str, Any], runs: list[RunRecord]) -> dict[str, 
     bundle["estimated_velocity_samples"] = estimated_velocity_sample_rows(trials)
     bundle["mppi_motor_bench_bounds"] = mppi_bounds(runs, trials)
     bundle["telemetry_loss_reliability"] = telemetry_loss_reliability_rows(runs)
+    bundle["extended_motor_benchmark"] = extended_motor_benchmark_tables(runs, trials)
     return bundle
 
 
@@ -617,9 +646,9 @@ def telemetry_loss_reliability_rows(runs: list[RunRecord]) -> list[dict[str, Any
 
     rows: list[dict[str, Any]] = []
     for run in runs:
-        if run.experiment != TEST_MOTION_TELEMETRY_LOSS:
-            continue
         tel = run.summary.get("telemetry_reliability") or {}
+        if run.experiment != TEST_MOTION_TELEMETRY_LOSS and run.experiment not in _EXTENDED_TYPES:
+            continue
         if not isinstance(tel, dict):
             tel = {}
         latency = tel.get("valid_reply_latency_s") or {}
@@ -627,6 +656,7 @@ def telemetry_loss_reliability_rows(runs: list[RunRecord]) -> list[dict[str, Any
             {
                 "date": run.paths.date,
                 "run_name": run.paths.name,
+                "test_type": run.experiment,
                 "dry_run": run.dry_run,
                 "ok": run.ok,
                 "label": tel.get("label")
@@ -653,3 +683,131 @@ def telemetry_loss_reliability_rows(runs: list[RunRecord]) -> list[dict[str, Any
             }
         )
     return rows
+
+
+def _extended_bound(name: str, values: list[float], *, method: str, unit: str) -> dict[str, Any]:
+    return {
+        "name": name,
+        "unit": unit,
+        "available": bool(values),
+        "n": len(values),
+        "mean": None if not values else sum(values) / len(values),
+        "min": None if not values else min(values),
+        "max": None if not values else max(values),
+        "method": method,
+        "internal_motor_angle_only": True,
+        "do_not_fabricate": not bool(values),
+    }
+
+
+def extended_motor_benchmark_tables(
+    runs: list[RunRecord],
+    trials: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Internal-angle metrics for the extended suite. Never fabricates values."""
+
+    ext_runs = [r for r in runs if r.experiment in _EXTENDED_TYPES]
+    ext_trials = [t for t in trials if t.get("test_type") in _EXTENDED_TYPES]
+    increments = [
+        float(t["settled_delta_deg"])
+        for t in ext_trials
+        if t.get("settled_delta_deg") is not None
+    ]
+    delays = [float(t["motion_delay_s"]) for t in ext_trials if t.get("motion_delay_s") is not None]
+    speeds = [
+        float(t["achieved_velocity_magnitude_mean_deg_s"])
+        for t in ext_trials
+        if t.get("achieved_velocity_magnitude_mean_deg_s") is not None
+        and t.get("velocity_quality_flag") == VELOCITY_QUALITY_OK
+    ]
+    settle_err = [float(t["active_error_deg"]) for t in ext_trials if t.get("active_error_deg") is not None]
+    pos_err = [
+        float(t["active_error_deg"])
+        for t in ext_trials
+        if t.get("active_error_deg") is not None and float(t.get("requested_delta_deg") or 0) > 0
+    ]
+    neg_err = [
+        float(t["active_error_deg"])
+        for t in ext_trials
+        if t.get("active_error_deg") is not None and float(t.get("requested_delta_deg") or 0) < 0
+    ]
+    reversal = [
+        float(t["active_error_deg"])
+        for t in ext_trials
+        if t.get("test_type") == TEST_EXTENDED_REVERSAL and t.get("active_error_deg") is not None
+    ]
+    drift = [
+        float(t["relaxation_at_10s_deg"])
+        for t in ext_trials
+        if t.get("relaxation_at_10s_deg") is not None
+    ]
+    directional = None
+    if pos_err and neg_err:
+        directional = (sum(pos_err) / len(pos_err)) - (sum(neg_err) / len(neg_err))
+    reliability = telemetry_loss_reliability_rows(ext_runs)
+    return {
+        "disclaimer": (
+            "INTERNAL MOTOR ANGLE ONLY. Finite-difference speed and delay use "
+            "timestamped 0x92 samples when present. Unsupported claims are unavailable."
+        ),
+        "n_runs": len(ext_runs),
+        "n_trials": len(ext_trials),
+        "metrics": [
+            _extended_bound(
+                "internal_angle_increment_deg",
+                increments,
+                method="settled internal-angle delta from 0x92",
+                unit="deg",
+            ),
+            _extended_bound(
+                "internal_angle_delay_s",
+                delays,
+                method="first-detectable-motion delay when timestamps exist",
+                unit="s",
+            ),
+            _extended_bound(
+                "finite_difference_speed_magnitude_dps",
+                speeds,
+                method="active-motion windowed slope of timestamped 0x92",
+                unit="deg/s",
+            ),
+            _extended_bound(
+                "settling_final_error_deg",
+                settle_err,
+                method="settled_delta - requested_delta",
+                unit="deg",
+            ),
+            {
+                "name": "directional_comparison_deg",
+                "unit": "deg",
+                "available": directional is not None,
+                "mean": directional,
+                "n": 1 if directional is not None else 0,
+                "method": "mean(pos active error) - mean(neg active error)",
+                "internal_motor_angle_only": True,
+                "do_not_fabricate": directional is None,
+            },
+            _extended_bound(
+                "reversal_repeatability_error_deg",
+                reversal,
+                method="active error on extended reversal legs",
+                unit="deg",
+            ),
+            _extended_bound(
+                "post_stop_drift_deg",
+                drift,
+                method="angle at +10 s after 0x81 minus pre-stop settled",
+                unit="deg",
+            ),
+        ],
+        "telemetry_reliability": reliability,
+        "unavailable": [
+            {
+                "name": name,
+                "available": False,
+                "reason": reason,
+                "do_not_fabricate": True,
+            }
+            for name, reason in UNSUPPORTED_EXTENDED_METRICS
+        ],
+    }

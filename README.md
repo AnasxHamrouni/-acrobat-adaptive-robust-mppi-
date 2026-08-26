@@ -399,6 +399,7 @@ Console scripts after install:
 - `acrobat-stop-response-test`
 - `acrobat-endurance-cycle-test`
 - `acrobat-motion-telemetry-loss-benchmark`
+- `acrobat-extended-motor-benchmark`
 - `acrobat-analyze-benchmarks`
 
 ## Pre-mount motor performance campaign
@@ -412,6 +413,8 @@ YAML `safety.max_incremental_angle_deg` (1.0°) still binds the original first-v
 After a trial's `0xA8` is accepted, timeout, interrupt, or exception issues **exactly one** best-effort `0x81` (no reply wait) and logs `phase=abort_cleanup` `event_type=stop_0x81`. A completed trial's normal stop does not suppress cleanup for a later aborted trial. Cleanup is not sent if `0xA8` never left the host. A single `0x92` timeout is a communication timeout, not motor failure; abort metadata records last valid `0x92` time/angle, CAN receive timeout, time since the last valid angle, and interface counters when sysfs is available.
 
 `acrobat-motion-telemetry-loss-benchmark` is a **separate, opt-in, bench-only** tool. It does **not** change `acrobat-travel-envelope-test`, which still aborts on the first missing valid `0x92`. The telemetry-loss CLI uses a fixed 10 deg / 2 deg/s / 3-rep / 20 Hz / 2 s settle / 10 s post-stop profile, continues through isolated missing `0x92` replies, and hard-aborts after five consecutive misses. Live requires `--confirm-live` and `--confirm-telemetry-loss-benchmark`. Trials with degraded telemetry are excluded from standard motor-performance metrics. This is not a production-safe control policy.
+
+`acrobat-extended-motor-benchmark` is a **separate, opt-in** suite for higher-speed (up to 20 deg/s with `--allow-high-speed`) and longer-travel characterization. Existing campaign CLIs keep the 10 deg/s hard cap. YAML `safety.max_speed_dps` still applies. Live requires `--confirm-live`, `--confirm-extended-motor-benchmark`, `--max-travel-deg`, and `--max-speed-dps`. Default is dry-run. SocketCAN channel/bitrate/timeout come from YAML (`receive_own_messages` stays false). See [docs/extended-motor-benchmark.md](docs/extended-motor-benchmark.md).
 
 Recommended **live** order (do not run from this agent; review after each speed step):
 
@@ -434,6 +437,7 @@ acrobat-reversal-cycle-test --config configs/example.yaml --allow-large-travel -
 acrobat-stop-response-test --config configs/example.yaml --allow-mid-motion-stop --allow-large-travel --allow-moderate-speed
 acrobat-endurance-cycle-test --config configs/example.yaml --allow-endurance --allow-moderate-speed --cycles 2
 acrobat-motion-telemetry-loss-benchmark --config configs/example.yaml
+acrobat-extended-motor-benchmark --config configs/extended_example.yaml --mode travel_speed_sweep --allow-large-travel --allow-moderate-speed --allow-high-speed
 ```
 
 Offline report style:
