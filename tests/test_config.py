@@ -93,3 +93,19 @@ def test_countdown_minimum() -> None:
 def test_missing_file() -> None:
     with pytest.raises(ConfigError, match="not found"):
         load_config(ROOT / "configs" / "does-not-exist.yaml")
+
+
+def test_load_extended_can0_yaml_is_socketcan() -> None:
+    config = load_config(ROOT / "configs" / "extended_can0.yaml")
+    assert config.can.interface == "socketcan"
+    assert config.can.channel == "can0"
+    assert config.can.bitrate == 1_000_000
+    assert config.can.timeout_s == pytest.approx(0.25)
+    assert config.can.receive_own_messages is False
+    assert config.motor.node_id == 1
+    assert config.motor.command_id == 0x141
+    assert config.motor.response_id == 0x141
+    assert config.safety.max_speed_dps == 20.0
+    example = load_config(ROOT / "configs" / "extended_example.yaml")
+    assert example.can.interface == "virtual"
+    assert example.can.channel != "can0"

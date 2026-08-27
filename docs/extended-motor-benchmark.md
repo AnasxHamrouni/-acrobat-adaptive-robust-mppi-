@@ -4,13 +4,21 @@
 
 Verified live TX remains `0x92`, `0xA8`, and `0x81`. `0x81` is a **stop command**, not active hold or braking. Default is **dry-run**. Live requires `--confirm-live` and `--confirm-extended-motor-benchmark`, plus `--max-travel-deg` and `--max-speed-dps`.
 
-SocketCAN `channel`, `bitrate`, `timeout_s`, and `receive_own_messages: false` come from YAML. Do not hard-code `can0`. `configs/extended_example.yaml` is a virtual-bus example with `safety.max_speed_dps: 20`. For a Pi, copy your SocketCAN YAML and raise `safety.max_speed_dps` to at least the commanded speed.
+## Configs
 
-Existing campaign CLIs keep the 10 deg/s hard cap. This suite needs `--allow-high-speed` for commanded speeds above 10 deg/s (hard cap 20). Amplitudes above 30° still need `--allow-large-travel`. Speeds above 2 deg/s still need `--allow-moderate-speed`. YAML `safety.max_speed_dps` still binds.
+- `configs/extended_example.yaml` is **not** a live hardware config. It uses python-can's **virtual** backend for laptop dry-runs. Do not pass it with `--confirm-live` on the Pi.
+- `configs/extended_can0.yaml` is the **physical CAN0** config: `interface: socketcan`, `channel: can0`, `bitrate: 1000000`, `timeout_s: 0.25`, `receive_own_messages: false`, `safety.max_speed_dps: 20.0`. Motor/node IDs match `configs/default.yaml`.
+- Successful live startup must print **`Opened socketcan can0`**, never **`Opened virtual can0`**. If you see `Opened virtual can0`, you loaded the wrong YAML (virtual backend) and the motor will not receive `0x9A`/`0x92`/`0xA8`.
+
+YAML `channel`, `bitrate`, `timeout_s`, and `receive_own_messages` come from the selected file. Existing campaign CLIs keep the 10 deg/s hard cap. This suite needs `--allow-high-speed` for commanded speeds above 10 deg/s (hard cap 20). Amplitudes above 30° still need `--allow-large-travel`. Speeds above 2 deg/s still need `--allow-moderate-speed`. YAML `safety.max_speed_dps` still binds.
+
+`travel_speed_sweep` through ±90 deg at up to 20 deg/s is allowed only when those CLI flags plus `--confirm-live` and `--confirm-extended-motor-benchmark` are supplied. The YAML file does not arm motion by itself.
 
 After any issued `0xA8`, abort / timeout / Ctrl+C sends exactly one best-effort `0x81` cleanup stop. A single `0x92` timeout is not motor failure. Isolated telemetry losses continue; five consecutive missed valid replies abort (same threshold as the telemetry-loss benchmark).
 
 ## Dry-run (no CAN)
+
+Use the virtual example config:
 
 ```bash
 acrobat-extended-motor-benchmark --config configs/extended_example.yaml \
@@ -31,30 +39,30 @@ acrobat-extended-motor-benchmark --config configs/extended_example.yaml \
 
 ## Confirmed live (operator only)
 
-Replace `CONFIG` with a YAML file whose `can.channel` / `bitrate` / `timeout_s` match the bench. Type `CONFIRM` after the countdown.
+Use **`configs/extended_can0.yaml`**. Type `CONFIRM` after the countdown. Bring up physical `can0` first (`scripts/bringup_can0.sh`). Startup must log `Opened socketcan can0`.
 
 ```bash
-acrobat-extended-motor-benchmark --config CONFIG \
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --mode travel_speed_sweep --allow-large-travel --allow-moderate-speed --allow-high-speed \
   --confirm-live --confirm-extended-motor-benchmark \
   --max-travel-deg 2000 --max-speed-dps 20
 
-acrobat-extended-motor-benchmark --config CONFIG \
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --mode large_step_response --allow-large-travel --allow-moderate-speed --allow-high-speed \
   --confirm-live --confirm-extended-motor-benchmark \
   --max-travel-deg 2000 --max-speed-dps 20
 
-acrobat-extended-motor-benchmark --config CONFIG \
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --mode reversal_cycles --allow-large-travel --allow-moderate-speed --allow-high-speed \
   --confirm-live --confirm-extended-motor-benchmark \
   --max-travel-deg 6000 --max-speed-dps 20
 
-acrobat-extended-motor-benchmark --config CONFIG \
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --mode stop_response --allow-mid-motion-stop --allow-large-travel --allow-moderate-speed --allow-high-speed \
   --confirm-live --confirm-extended-motor-benchmark \
   --max-travel-deg 1000 --max-speed-dps 20
 
-acrobat-extended-motor-benchmark --config CONFIG \
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --mode moderate_endurance --allow-endurance --allow-moderate-speed \
   --confirm-live --confirm-extended-motor-benchmark \
   --max-travel-deg 1500 --max-speed-dps 10

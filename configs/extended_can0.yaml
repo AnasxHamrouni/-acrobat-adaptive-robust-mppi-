@@ -1,0 +1,73 @@
+# Live SocketCAN configuration for acrobat-extended-motor-benchmark.
+#
+# Hardware this file targets (same bench as configs/default.yaml):
+#   - Raspberry Pi + Linux SocketCAN
+#   - Waveshare 2-CH CAN HAT (MCP2515), interface can0 @ 1 Mbit/s
+#   - One working LK-TECH / Lingkong MS12025 V3, node ID 1 (CAN ID 0x141)
+#
+# Do not use configs/extended_example.yaml for live hardware: that file uses
+# python-can's virtual backend. Live startup must log:
+#   Opened socketcan can0
+# never:
+#   Opened virtual can0
+#
+# YAML safety.max_speed_dps is 20 so the extended suite can command up to
+# 20 deg/s. Motion still requires CLI flags (--confirm-live,
+# --confirm-extended-motor-benchmark, --allow-high-speed,
+# --allow-moderate-speed, --allow-large-travel as applicable).
+# Existing non-extended campaign CLIs remain hard-capped at 10 deg/s unless
+# they pass --allow-high-speed (they do not).
+#
+# The second motor is broken. Do not add a second node to this file.
+# Software cannot limit PSU current; keep the bench supply at 24 V / 2 A
+# during low-energy tests.
+
+project:
+  robot: acrobat
+  purpose: actuator-characterization
+  protocol: LK-TECH-V2.35
+
+can:
+  interface: socketcan
+  channel: can0
+  bitrate: 1000000
+  timeout_s: 0.25
+  receive_own_messages: false
+
+motor:
+  name: ms12025_v3
+  node_id: 1
+  command_id_base: 0x140   # command arbitration ID = 0x141
+  # MS12025 V3 replies on the same standard ID as the command (candump: 0x141).
+  # Do not use 0x241 unless a drive is confirmed to reply there.
+  response_id: 0x141
+  encoder_resolution: 16384  # 14-bit range 0..16383 observed on 0x90
+  # Observed on this motor; used only as a wraparound check, never written back.
+  encoder_offset_hint: 11558
+
+safety:
+  voltage_min_v: 22.0
+  voltage_max_v: 26.0
+  # Outer YAML caps. acrobat-incremental-position-test also applies a tighter
+  # first-version window: ±0.25 deg at exactly 2.0 deg/s.
+  # acrobat-actuator-characterize additionally allows 0.10 deg, still at 2.0 deg/s,
+  # and hard-caps the run at 6 powered 0xA8 commands and 90 s. It does not use
+  # max_repetitions (the default bidirectional mode needs six steps).
+  # Pre-mount campaign CLIs do not use this 1.0 deg cap; they require explicit
+  # --max-travel-deg / --max-speed-dps. Non-extended campaigns keep a 10 deg/s
+  # hard cap. This file raises YAML max_speed_dps to 20 for the extended suite.
+  max_incremental_angle_deg: 1.0
+  max_speed_dps: 20.0
+  min_speed_dps: 2.0
+  max_test_duration_s: 8.0
+  max_repetitions: 3
+  motion_countdown_s: 5.0
+  send_stop_on_exit: true
+
+logging:
+  data_root: data
+
+experiments:
+  encoder_noise:
+    samples: 200
+    interval_s: 0.05

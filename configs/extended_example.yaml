@@ -1,8 +1,9 @@
-# Example / laptop-safe configuration for the extended motor suite.
-# Uses python-can's virtual interface so CLIs can be exercised without hardware.
-# For live SocketCAN, copy channel/bitrate/timeout from your Pi YAML
-# (for example configs/default.yaml) instead of hard-coding can0 here.
-# safety.max_speed_dps must be at least the commanded speed (20 deg/s for defaults).
+# Non-live / laptop-safe example for acrobat-extended-motor-benchmark.
+# Uses python-can's virtual backend. This is NOT a live hardware config.
+# Live Pi runs must use configs/extended_can0.yaml (interface: socketcan,
+# channel: can0). Successful live startup logs "Opened socketcan can0",
+# never "Opened virtual can0".
+# safety.max_speed_dps is 20 so dry-run plans can include 20 deg/s.
 
 project:
   robot: acrobat
