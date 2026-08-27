@@ -10,6 +10,7 @@ from acrobat.campaign.envelope import TravelEnvelope
 from acrobat.campaign.plans import (
     TrialPlan,
     plan_endurance,
+    plan_multi_revolution_reversal,
     plan_reversal_cycles,
     plan_step_response,
     plan_stop_response,
@@ -17,6 +18,7 @@ from acrobat.campaign.plans import (
 from acrobat.campaign.schema import (
     TEST_EXTENDED_ENDURANCE,
     TEST_EXTENDED_LARGE_STEP,
+    TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
     TEST_EXTENDED_REVERSAL,
     TEST_EXTENDED_STOP_RESPONSE,
     TEST_EXTENDED_TRAVEL_SPEED_SWEEP,
@@ -30,6 +32,7 @@ MODES = (
     "reversal_cycles",
     "stop_response",
     "moderate_endurance",
+    "multi_revolution_reversal",
 )
 
 MODE_TEST_TYPE = {
@@ -38,6 +41,7 @@ MODE_TEST_TYPE = {
     "reversal_cycles": TEST_EXTENDED_REVERSAL,
     "stop_response": TEST_EXTENDED_STOP_RESPONSE,
     "moderate_endurance": TEST_EXTENDED_ENDURANCE,
+    "multi_revolution_reversal": TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
 }
 
 DEFAULT_TRAVELS_DEG = (30.0, 60.0, 90.0)
@@ -53,6 +57,10 @@ DEFAULT_ENDURANCE_AMPLITUDE_DEG = 30.0
 DEFAULT_ENDURANCE_SPEED_DPS = 10.0
 DEFAULT_ENDURANCE_CYCLES = 20
 DEFAULT_REVERSAL_CYCLES = 10
+DEFAULT_MULTI_REV_REVOLUTIONS = 8
+DEFAULT_MULTI_REV_CYCLES = 1
+MAX_MULTI_REV_REVOLUTIONS = 20
+MULTI_REV_CONFIRM_THRESHOLD = 8
 DEFAULT_SWEEP_REPETITIONS = 1
 DEFAULT_STEP_REPETITIONS = 1
 DEFAULT_SAMPLE_HZ = 20.0
@@ -99,6 +107,7 @@ def _limits(**kwargs: Any) -> dict[str, Any]:
         "allow_moderate_speed": kwargs["allow_moderate_speed"],
         "allow_high_speed": kwargs["allow_high_speed"],
         "allow_very_high_speed": bool(kwargs.get("allow_very_high_speed", False)),
+        "allow_extreme_speed": bool(kwargs.get("allow_extreme_speed", False)),
     }
 
 
@@ -242,6 +251,27 @@ def plan_moderate_endurance(
     return _apply_inter_trial(plans, inter_trial_s)
 
 
+def plan_extended_multi_revolution_reversal(
+    *,
+    revolutions: int,
+    speed_dps: float,
+    cycles: int,
+    sample_hz: float,
+    post_stop_s: float,
+    inter_trial_s: float,
+    **limits: Any,
+) -> list[TrialPlan]:
+    plans = plan_multi_revolution_reversal(
+        revolutions=require_positive_int("--revolutions", revolutions),
+        speed_dps=require_positive_finite("--speeds-dps", speed_dps),
+        cycles=require_positive_int("--cycles", cycles),
+        sample_hz=require_positive_finite("--sample-hz", sample_hz),
+        post_stop_s=require_nonnegative_finite("--post-stop-s", post_stop_s),
+        **_limits(**limits),
+    )
+    return _apply_inter_trial(plans, inter_trial_s)
+
+
 def predicted_travel_deg(plans: Sequence[TrialPlan]) -> float:
     env = TravelEnvelope(max_travel_deg=1e12)
     for plan in plans:
@@ -271,14 +301,16 @@ def dry_run_speed_ceiling(
     max_speed_dps: float | None,
     allow_high_speed: bool,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> float:
-    """Dry-run default ceiling: 50/20/10 deg/s from the speed allow flags."""
+    """Dry-run default ceiling: 120/50/20/10 deg/s from the speed allow flags."""
 
     if max_speed_dps is not None:
         return require_positive_finite("--max-speed-dps", max_speed_dps)
     return campaign_hard_speed_cap(
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
     )
 
 
@@ -364,6 +396,7 @@ def build_mode_plans(
     speeds_dps: Sequence[float] | None = None,
     steps_deg: Sequence[float] | None = None,
     cycles: int | None = None,
+    revolutions: int | None = None,
     repetitions: int | None = None,
     sample_hz: float | None = None,
     settle_s: float | None = None,
@@ -435,6 +468,29 @@ def build_mode_plans(
             amplitude_deg=amps[0],
             speed_dps=speeds[0],
             cycles=DEFAULT_ENDURANCE_CYCLES if cycles is None else cycles,
+            sample_hz=hz,
+            post_stop_s=post,
+            inter_trial_s=pause,
+            **limits,
+        )
+    if mode == "multi_revolution_reversal":
+        speeds = list(speeds_dps) if speeds_dps is not None else None
+        if speeds is None or len(speeds) != 1:
+            raise SafetyError(
+                "multi_revolution_reversal requires a single --speeds-dps value"
+            )
+        n_revs = (
+            DEFAULT_MULTI_REV_REVOLUTIONS if revolutions is None else revolutions
+        )
+        n_revs = require_positive_int("--revolutions", n_revs)
+        if n_revs > MAX_MULTI_REV_REVOLUTIONS:
+            raise SafetyError(
+                f"--revolutions {n_revs} exceeds the cap of {MAX_MULTI_REV_REVOLUTIONS}"
+            )
+        return plan_extended_multi_revolution_reversal(
+            revolutions=n_revs,
+            speed_dps=speeds[0],
+            cycles=DEFAULT_MULTI_REV_CYCLES if cycles is None else cycles,
             sample_hz=hz,
             post_stop_s=post,
             inter_trial_s=pause,

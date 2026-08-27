@@ -3,8 +3,8 @@
 # Live Pi runs must use configs/extended_can0.yaml (interface: socketcan,
 # channel: can0). Successful live startup logs "Opened socketcan can0",
 # never "Opened virtual can0".
-# safety.max_speed_dps is 50 so dry-run plans can include 50 deg/s with
-# --allow-very-high-speed. Without that flag the Python cap remains 20.
+# safety.max_speed_dps is 120 so dry-run plans can include 120 deg/s with
+# --allow-extreme-speed. Without that flag the Python cap remains 50/20.
 
 project:
   robot: acrobat
@@ -30,7 +30,7 @@ safety:
   voltage_min_v: 22.0
   voltage_max_v: 26.0
   max_incremental_angle_deg: 1.0
-  max_speed_dps: 50.0
+  max_speed_dps: 120.0
   min_speed_dps: 2.0
   max_test_duration_s: 8.0
   max_repetitions: 3

@@ -284,7 +284,7 @@ def test_very_high_speed_plan_requires_flag_and_caps_at_50() -> None:
         ),
     )
     assert {p.command_speed_dps for p in plans} == {50.0}
-    with pytest.raises(SafetyError, match="ceiling"):
+    with pytest.raises(SafetyError, match="allow-extreme-speed"):
         build_mode_plans(
             "travel_speed_sweep",
             travels_deg=[30.0],
@@ -293,6 +293,46 @@ def test_very_high_speed_plan_requires_flag_and_caps_at_50() -> None:
                 max_speed_dps=80.0,
                 yaml_max_speed_dps=80.0,
                 allow_very_high_speed=True,
+            ),
+        )
+
+
+def test_extreme_speed_and_multi_revolution_reversal() -> None:
+    with pytest.raises(SafetyError, match="allow-extreme-speed"):
+        build_mode_plans(
+            "multi_revolution_reversal",
+            speeds_dps=[120.0],
+            revolutions=1,
+            **_limits(max_speed_dps=120.0, yaml_max_speed_dps=120.0, allow_very_high_speed=True),
+        )
+    plans = build_mode_plans(
+        "multi_revolution_reversal",
+        speeds_dps=[120.0],
+        revolutions=1,
+        **_limits(
+            max_speed_dps=120.0,
+            yaml_max_speed_dps=120.0,
+            allow_very_high_speed=True,
+            allow_extreme_speed=True,
+        ),
+    )
+    assert len(plans) == 8
+    assert {p.command_speed_dps for p in plans} == {120.0}
+    assert predicted_travel_deg(plans) == pytest.approx(720.0)
+    assert both_directions(plans)
+    assert plans[3].issue_stop_after is True
+    assert plans[3].post_stop_s == pytest.approx(10.0)
+    assert plans[2].issue_stop_after is False
+    with pytest.raises(SafetyError, match="ceiling"):
+        build_mode_plans(
+            "multi_revolution_reversal",
+            speeds_dps=[120.1],
+            revolutions=1,
+            **_limits(
+                max_speed_dps=200.0,
+                yaml_max_speed_dps=200.0,
+                allow_very_high_speed=True,
+                allow_extreme_speed=True,
             ),
         )
 

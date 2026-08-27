@@ -41,6 +41,7 @@ CAMPAIGN_MAX_COMMAND_ABS_DEG: Final[float] = 90.0
 CAMPAIGN_MAX_SPEED_DPS: Final[float] = 10.0
 CAMPAIGN_EXTENDED_MAX_SPEED_DPS: Final[float] = 20.0
 CAMPAIGN_VERY_HIGH_MAX_SPEED_DPS: Final[float] = 50.0
+CAMPAIGN_EXTREME_MAX_SPEED_DPS: Final[float] = 120.0
 CAMPAIGN_LARGE_TRAVEL_DEG: Final[float] = 30.0
 CAMPAIGN_MODERATE_SPEED_DPS: Final[float] = 2.0
 CAMPAIGN_MIN_STOP_REMAINING_DEG: Final[float] = 5.0
@@ -304,9 +305,12 @@ def campaign_hard_speed_cap(
     *,
     allow_high_speed: bool,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> float:
     """Return the Python hard speed cap for the current allow-list flags."""
 
+    if allow_extreme_speed:
+        return CAMPAIGN_EXTREME_MAX_SPEED_DPS
     if allow_very_high_speed:
         return CAMPAIGN_VERY_HIGH_MAX_SPEED_DPS
     if allow_high_speed:
@@ -325,6 +329,7 @@ def validate_campaign_command(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> None:
     """Reject one campaign 0xA8 that exceeds operator/YAML/hard campaign caps.
 
@@ -332,7 +337,8 @@ def validate_campaign_command(
     original ±1 deg first-version CLIs). Does not send a frame.
     Default hard speed cap remains 10 deg/s. Speeds above that need
     ``--allow-high-speed`` (extended suite, cap 20 deg/s). Speeds above 20
-    need ``--allow-very-high-speed`` as well (cap 50 deg/s).
+    need ``--allow-very-high-speed`` (cap 50 deg/s). Speeds above 50 need
+    ``--allow-extreme-speed`` (cap 120 deg/s).
     """
 
     abs_deg = abs(float(angle_deg))
@@ -361,6 +367,11 @@ def validate_campaign_command(
             "Speeds above 20 deg/s require --allow-high-speed and "
             "--allow-very-high-speed"
         )
+    if allow_extreme_speed and not allow_very_high_speed:
+        raise SafetyError(
+            "Speeds above 50 deg/s require --allow-high-speed, "
+            "--allow-very-high-speed, and --allow-extreme-speed"
+        )
     if speed > CAMPAIGN_MAX_SPEED_DPS + 1e-9 and not allow_high_speed:
         raise SafetyError(
             f"Requested speed {speed} deg/s exceeds "
@@ -371,9 +382,15 @@ def validate_campaign_command(
             f"Requested speed {speed} deg/s exceeds "
             f"{CAMPAIGN_EXTENDED_MAX_SPEED_DPS} deg/s; pass --allow-very-high-speed"
         )
+    if speed > CAMPAIGN_VERY_HIGH_MAX_SPEED_DPS + 1e-9 and not allow_extreme_speed:
+        raise SafetyError(
+            f"Requested speed {speed} deg/s exceeds "
+            f"{CAMPAIGN_VERY_HIGH_MAX_SPEED_DPS} deg/s; pass --allow-extreme-speed"
+        )
     hard_cap = campaign_hard_speed_cap(
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
     )
     ceiling = min(float(max_speed_dps), float(yaml_max_speed_dps), hard_cap)
     if speed > ceiling + 1e-12:

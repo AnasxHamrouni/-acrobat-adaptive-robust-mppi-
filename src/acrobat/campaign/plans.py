@@ -13,9 +13,11 @@ from acrobat.campaign.schema import (
     TEST_STEP_RESPONSE,
     TEST_STOP_RESPONSE,
     TEST_TRAVEL_ENVELOPE,
+    TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
 )
 from acrobat.exceptions import SafetyError
 from acrobat.safety import (
+    CAMPAIGN_MAX_COMMAND_ABS_DEG,
     CAMPAIGN_MIN_STOP_REMAINING_DEG,
     validate_campaign_command,
     validate_campaign_plan,
@@ -66,6 +68,7 @@ def plan_travel_envelope(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> list[TrialPlan]:
     deltas = _signed_alternating(amplitudes, repetitions)
     _validate_list(
@@ -79,6 +82,7 @@ def plan_travel_envelope(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
         test_type=TEST_TRAVEL_ENVELOPE,
     )
     plans: list[TrialPlan] = []
@@ -114,6 +118,7 @@ def plan_step_response(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> list[TrialPlan]:
     deltas: list[tuple[float, float]] = []
     for speed in speeds:
@@ -133,6 +138,7 @@ def plan_step_response(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
         test_type=TEST_STEP_RESPONSE,
     )
     plans: list[TrialPlan] = []
@@ -168,6 +174,7 @@ def plan_speed_agility(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> list[TrialPlan]:
     return plan_step_response(
         amplitudes=amplitudes,
@@ -184,6 +191,7 @@ def plan_speed_agility(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
     )
 
 
@@ -204,6 +212,7 @@ def plan_reversal_cycles(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> list[TrialPlan]:
     pairs: list[tuple[float, float]] = []
     for amp in amplitudes:
@@ -224,6 +233,7 @@ def plan_reversal_cycles(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
         test_type=TEST_REVERSAL_CYCLE,
     )
     plans: list[TrialPlan] = []
@@ -267,6 +277,7 @@ def plan_stop_response(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> list[TrialPlan]:
     pairs: list[tuple[float, float, float]] = []
     for speed in speeds:
@@ -294,6 +305,7 @@ def plan_stop_response(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
         test_type=TEST_STOP_RESPONSE,
     )
     plans: list[TrialPlan] = []
@@ -333,6 +345,7 @@ def plan_endurance(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
 ) -> list[TrialPlan]:
     mag = abs(float(amplitude_deg))
     pairs: list[tuple[float, float]] = []
@@ -350,6 +363,7 @@ def plan_endurance(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
         test_type=TEST_ENDURANCE_CYCLE,
     )
     plans: list[TrialPlan] = []
@@ -378,6 +392,84 @@ def plan_endurance(
     return plans
 
 
+def plan_multi_revolution_reversal(
+    *,
+    revolutions: int,
+    speed_dps: float,
+    cycles: int,
+    sample_hz: float,
+    post_stop_s: float,
+    max_travel_deg: float,
+    max_speed_dps: float,
+    yaml_max_speed_dps: float,
+    yaml_min_speed_dps: float,
+    allow_large_travel: bool,
+    allow_moderate_speed: bool,
+    allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
+) -> list[TrialPlan]:
+    """Stack 90 deg 0xA8 chunks into N revolutions, coast-stop, then reverse.
+
+    ``0x81`` after each direction is stop/coast, not braking.
+    """
+
+    chunk = CAMPAIGN_MAX_COMMAND_ABS_DEG
+    revs = int(revolutions)
+    n_cycles = int(cycles)
+    speed = float(speed_dps)
+    if revs <= 0 or n_cycles <= 0:
+        raise SafetyError("revolutions and cycles must be positive integers")
+    chunks_per_direction = revs * int(round(360.0 / chunk))
+    if abs(chunks_per_direction * chunk - revs * 360.0) > 1e-6:
+        raise SafetyError("revolutions must be an integer number of 90 deg chunks")
+    legs: list[tuple[float, float, bool, float, int]] = []
+    cycle_id = 0
+    for _ in range(n_cycles):
+        for sign in (1.0, -1.0):
+            cycle_id += 1
+            for i in range(chunks_per_direction):
+                last = i == chunks_per_direction - 1
+                legs.append(
+                    (
+                        sign * chunk,
+                        speed,
+                        last,
+                        float(post_stop_s) if last else 0.0,
+                        cycle_id,
+                    )
+                )
+    _validate_pairs(
+        [(delta, spd) for delta, spd, _, _, _ in legs],
+        max_travel_deg=max_travel_deg,
+        max_speed_dps=max_speed_dps,
+        yaml_max_speed_dps=yaml_max_speed_dps,
+        yaml_min_speed_dps=yaml_min_speed_dps,
+        allow_large_travel=allow_large_travel,
+        allow_moderate_speed=allow_moderate_speed,
+        allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
+        test_type=TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
+    )
+    plans: list[TrialPlan] = []
+    for i, (delta, spd, stop_after, post, cid) in enumerate(legs, start=1):
+        plans.append(
+            TrialPlan(
+                trial_id=i,
+                cycle_id=cid,
+                requested_delta_deg=delta,
+                command_speed_dps=spd,
+                sample_hz=sample_hz,
+                settle_s=0.0,
+                post_stop_s=post,
+                issue_stop_after=stop_after,
+                notes="multi_revolution_leg",
+            )
+        )
+    return plans
+
+
 def _validate_list(
     deltas: Sequence[float],
     *,
@@ -390,6 +482,7 @@ def _validate_list(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
     test_type: str,
 ) -> None:
     _validate_pairs(
@@ -402,6 +495,7 @@ def _validate_list(
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
         allow_very_high_speed=allow_very_high_speed,
+        allow_extreme_speed=allow_extreme_speed,
         test_type=test_type,
     )
 
@@ -417,6 +511,7 @@ def _validate_pairs(
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
     allow_very_high_speed: bool = False,
+    allow_extreme_speed: bool = False,
     test_type: str,
 ) -> None:
     if not pairs:
@@ -433,6 +528,7 @@ def _validate_pairs(
             allow_moderate_speed=allow_moderate_speed,
             allow_high_speed=allow_high_speed,
             allow_very_high_speed=allow_very_high_speed,
+            allow_extreme_speed=allow_extreme_speed,
         )
         envelope.consume(delta)
         _ = predicted_motion_duration_s(delta, speed)

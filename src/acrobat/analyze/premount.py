@@ -20,6 +20,7 @@ from acrobat.campaign.schema import (
     RAW_SCHEMA_VERSION_LEGACY,
     TEST_EXTENDED_ENDURANCE,
     TEST_EXTENDED_LARGE_STEP,
+    TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
     TEST_EXTENDED_REVERSAL,
     TEST_EXTENDED_STOP_RESPONSE,
     TEST_EXTENDED_TRAVEL_SPEED_SWEEP,
@@ -41,6 +42,7 @@ _EXTENDED_TYPES = frozenset(
         TEST_EXTENDED_REVERSAL,
         TEST_EXTENDED_STOP_RESPONSE,
         TEST_EXTENDED_ENDURANCE,
+        TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
     }
 )
 
@@ -593,7 +595,11 @@ def mppi_bounds(runs: list[RunRecord], trials: list[dict[str, Any]]) -> dict[str
                     t["motion_delay_s"]
                     for t in trials
                     if t.get("test_type")
-                    in ("reversal_cycle", TEST_EXTENDED_REVERSAL)
+                    in (
+                        "reversal_cycle",
+                        TEST_EXTENDED_REVERSAL,
+                        TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
+                    )
                     and t.get("motion_delay_s") is not None
                 ],
                 source_run_ids=[i for i in ids if "reversal" in i],
@@ -735,7 +741,9 @@ def extended_motor_benchmark_tables(
     reversal = [
         float(t["active_error_deg"])
         for t in ext_trials
-        if t.get("test_type") == TEST_EXTENDED_REVERSAL and t.get("active_error_deg") is not None
+        if t.get("test_type")
+        in (TEST_EXTENDED_REVERSAL, TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL)
+        and t.get("active_error_deg") is not None
     ]
     drift = [
         float(t["relaxation_at_10s_deg"])

@@ -7,12 +7,12 @@ Verified live TX remains `0x92`, `0xA8`, and `0x81`. `0x81` is a **stop command*
 ## Configs
 
 - `configs/extended_example.yaml` is **not** a live hardware config. It uses python-can's **virtual** backend for laptop dry-runs. Do not pass it with `--confirm-live` on the Pi.
-- `configs/extended_can0.yaml` is the **physical CAN0** config: `interface: socketcan`, `channel: can0`, `bitrate: 1000000`, `timeout_s: 0.25`, `receive_own_messages: false`, `safety.max_speed_dps: 50.0`. Motor/node IDs match `configs/default.yaml`.
+- `configs/extended_can0.yaml` is the **physical CAN0** config: `interface: socketcan`, `channel: can0`, `bitrate: 1000000`, `timeout_s: 0.25`, `receive_own_messages: false`, `safety.max_speed_dps: 120.0`. Motor/node IDs match `configs/default.yaml`.
 - Successful live startup must print **`Opened socketcan can0`**, never **`Opened virtual can0`**. If you see `Opened virtual can0`, you loaded the wrong YAML (virtual backend) and the motor will not receive `0x9A`/`0x92`/`0xA8`.
 
-YAML `channel`, `bitrate`, `timeout_s`, and `receive_own_messages` come from the selected file. Existing campaign CLIs keep the 10 deg/s hard cap. This suite needs `--allow-high-speed` for commanded speeds above 10 deg/s (hard cap 20). Speeds above 20 need `--allow-very-high-speed` as well (hard cap 50). Amplitudes above 30° still need `--allow-large-travel`. Speeds above 2 deg/s still need `--allow-moderate-speed`. YAML `safety.max_speed_dps` still binds.
+YAML `channel`, `bitrate`, `timeout_s`, and `receive_own_messages` come from the selected file. Existing campaign CLIs keep the 10 deg/s hard cap. This suite needs `--allow-high-speed` for commanded speeds above 10 deg/s (hard cap 20). Speeds above 20 need `--allow-very-high-speed` (hard cap 50). Speeds above 50 need `--allow-extreme-speed` (hard cap 120). Amplitudes above 30° still need `--allow-large-travel`. Speeds above 2 deg/s still need `--allow-moderate-speed`. YAML `safety.max_speed_dps` still binds.
 
-`travel_speed_sweep` through ±90 deg at up to 20 deg/s is allowed only when those CLI flags plus `--confirm-live` and `--confirm-extended-motor-benchmark` are supplied. 50 deg/s additionally needs `--allow-very-high-speed` and `--max-speed-dps 50`. The YAML file does not arm motion by itself.
+`travel_speed_sweep` through ±90 deg at up to 20 deg/s is allowed only when those CLI flags plus `--confirm-live` and `--confirm-extended-motor-benchmark` are supplied. 50 deg/s additionally needs `--allow-very-high-speed` and `--max-speed-dps 50`. 120 deg/s needs `--allow-extreme-speed` and `--max-speed-dps 120`. There is **no braking command**: `0x81` is stop/coast. The YAML file does not arm motion by itself.
 
 To skip the slow 2 deg/s / small-travel campaign and build the MPPI motor handbook, follow [mppi-motor-handbook.md](mppi-motor-handbook.md). Use `--speeds-dps 5,10,20` on `travel_speed_sweep` if you do not want the 2 deg/s sweep points.
 
@@ -37,6 +37,11 @@ acrobat-extended-motor-benchmark --config configs/extended_example.yaml \
 
 acrobat-extended-motor-benchmark --config configs/extended_example.yaml \
   --mode moderate_endurance --allow-endurance --allow-moderate-speed
+
+acrobat-extended-motor-benchmark --config configs/extended_example.yaml \
+  --mode multi_revolution_reversal --speeds-dps 120 --revolutions 8 \
+  --allow-endurance --allow-large-travel --allow-moderate-speed \
+  --allow-high-speed --allow-very-high-speed --allow-extreme-speed
 ```
 
 ## Confirmed live (operator only)
@@ -68,6 +73,13 @@ acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --mode moderate_endurance --allow-endurance --allow-moderate-speed \
   --confirm-live --confirm-extended-motor-benchmark \
   --max-travel-deg 1500 --max-speed-dps 10
+
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
+  --mode multi_revolution_reversal --speeds-dps 120 --revolutions 8 \
+  --allow-endurance --allow-large-travel --allow-moderate-speed \
+  --allow-high-speed --allow-very-high-speed --allow-extreme-speed \
+  --confirm-live --confirm-extended-motor-benchmark \
+  --max-travel-deg 8000 --max-speed-dps 120
 ```
 
 Longer endurance (`--cycles` greater than 20) also requires `--confirm-extended-endurance`.

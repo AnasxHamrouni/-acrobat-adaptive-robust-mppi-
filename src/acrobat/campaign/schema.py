@@ -81,6 +81,7 @@ TEST_EXTENDED_LARGE_STEP = "extended_large_step_response"
 TEST_EXTENDED_REVERSAL = "extended_reversal_cycles"
 TEST_EXTENDED_STOP_RESPONSE = "extended_stop_response"
 TEST_EXTENDED_ENDURANCE = "extended_moderate_endurance"
+TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL = "extended_multi_revolution_reversal"
 # Diagnostic-only; not a motion campaign. Do not add to CAMPAIGN_TEST_TYPES.
 TEST_TELEMETRY_PROBE = "telemetry_probe"
 
@@ -97,6 +98,7 @@ CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_EXTENDED_REVERSAL,
     TEST_EXTENDED_STOP_RESPONSE,
     TEST_EXTENDED_ENDURANCE,
+    TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL,
 )
 
 CAMPAIGN_EVENT_TYPES: Final[tuple[str, ...]] = (

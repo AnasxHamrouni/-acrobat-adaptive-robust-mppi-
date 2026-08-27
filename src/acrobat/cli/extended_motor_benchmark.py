@@ -9,9 +9,11 @@ from acrobat.campaign.cli_common import parse_csv_floats, resolve_dry_run
 from acrobat.campaign.extended import (
     ALLOWED_TX,
     DEFAULT_ENDURANCE_CYCLES,
+    DEFAULT_MULTI_REV_REVOLUTIONS,
     EXTENDED_ENDURANCE_CYCLE_THRESHOLD,
     MODE_TEST_TYPE,
     MODES,
+    MULTI_REV_CONFIRM_THRESHOLD,
     build_mode_plans,
     dry_run_speed_ceiling,
     dry_run_travel_ceiling,
@@ -60,7 +62,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--allow-very-high-speed",
         action="store_true",
-        help="Permit commanded speeds above 20 deg/s (hard cap 50 deg/s). Requires --allow-high-speed.",
+        help="Permit commanded speeds above 20 deg/s (hard cap 50 deg/s unless --allow-extreme-speed). Requires --allow-high-speed.",
+    )
+    parser.add_argument(
+        "--allow-extreme-speed",
+        action="store_true",
+        help="Permit commanded speeds above 50 deg/s (hard cap 120 deg/s). Requires --allow-very-high-speed.",
     )
     parser.add_argument("--allow-mid-motion-stop", action="store_true")
     parser.add_argument("--allow-endurance", action="store_true")
@@ -69,6 +76,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--steps-deg", default=None)
     parser.add_argument("--stop-fractions", default=None)
     parser.add_argument("--cycles", type=int, default=None)
+    parser.add_argument(
+        "--revolutions",
+        type=int,
+        default=None,
+        help="Full internal-angle revolutions per direction for multi_revolution_reversal (default 8, cap 20).",
+    )
     parser.add_argument("--repetitions", type=int, default=None)
     parser.add_argument("--sample-hz", type=float, default=None)
     parser.add_argument("--settle-s", type=float, default=None)
@@ -106,16 +119,27 @@ def main(argv: Sequence[str] | None = None) -> int:
                 max_speed_dps=args.max_speed_dps,
                 allow_high_speed=bool(args.allow_high_speed),
                 allow_very_high_speed=bool(args.allow_very_high_speed),
+                allow_extreme_speed=bool(args.allow_extreme_speed),
             )
         if bool(args.allow_very_high_speed) and not bool(args.allow_high_speed):
             raise SafetyError(
                 "Speeds above 20 deg/s require --allow-high-speed and "
                 "--allow-very-high-speed. No CAN bus was opened."
             )
+        if bool(args.allow_extreme_speed) and not bool(args.allow_very_high_speed):
+            raise SafetyError(
+                "Speeds above 50 deg/s require --allow-high-speed, "
+                "--allow-very-high-speed, and --allow-extreme-speed. "
+                "No CAN bus was opened."
+            )
         if args.mode == "stop_response" and not args.allow_mid_motion_stop:
             raise SafetyError("stop_response planning requires --allow-mid-motion-stop")
         if args.mode == "moderate_endurance" and not args.allow_endurance:
             raise SafetyError("moderate_endurance planning requires --allow-endurance")
+        if args.mode == "multi_revolution_reversal" and not args.allow_endurance:
+            raise SafetyError(
+                "multi_revolution_reversal planning requires --allow-endurance"
+            )
         n_cycles = args.cycles
         if n_cycles is not None:
             n_cycles = require_positive_int("--cycles", n_cycles)
@@ -131,10 +155,28 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "moderate_endurance with --cycles > 20 requires "
                 "--confirm-extended-endurance"
             )
+        n_revolutions = args.revolutions
+        if n_revolutions is not None:
+            n_revolutions = require_positive_int("--revolutions", n_revolutions)
+        multi_revs = (
+            n_revolutions
+            if n_revolutions is not None
+            else DEFAULT_MULTI_REV_REVOLUTIONS
+        )
+        if (
+            args.mode == "multi_revolution_reversal"
+            and multi_revs > MULTI_REV_CONFIRM_THRESHOLD
+            and not args.confirm_extended_endurance
+        ):
+            raise SafetyError(
+                "multi_revolution_reversal with --revolutions > 8 requires "
+                "--confirm-extended-endurance"
+            )
         config = load_cli_config(args)
         hard = campaign_hard_speed_cap(
             allow_high_speed=bool(args.allow_high_speed),
             allow_very_high_speed=bool(args.allow_very_high_speed),
+            allow_extreme_speed=bool(args.allow_extreme_speed),
         )
         if max_speed > hard + 1e-12:
             raise SafetyError(
@@ -146,6 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             speeds_dps=_optional_floats(args.speeds_dps),
             steps_deg=_optional_floats(args.steps_deg),
             cycles=n_cycles,
+            revolutions=n_revolutions,
             repetitions=None if args.repetitions is None else require_positive_int("--repetitions", args.repetitions),
             sample_hz=args.sample_hz,
             settle_s=args.settle_s,
@@ -160,6 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_moderate_speed=bool(args.allow_moderate_speed),
             allow_high_speed=bool(args.allow_high_speed),
             allow_very_high_speed=bool(args.allow_very_high_speed),
+            allow_extreme_speed=bool(args.allow_extreme_speed),
         )
         extra = {
             "mode": args.mode,
@@ -170,6 +214,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "allow_moderate_speed": bool(args.allow_moderate_speed),
             "allow_high_speed": bool(args.allow_high_speed),
             "allow_very_high_speed": bool(args.allow_very_high_speed),
+            "allow_extreme_speed": bool(args.allow_extreme_speed),
             "allow_mid_motion_stop": bool(args.allow_mid_motion_stop),
             "allow_endurance": bool(args.allow_endurance),
             "confirm_live": bool(args.confirm_live),

@@ -91,7 +91,18 @@ acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
   --max-travel-deg 200 --max-speed-dps 50
 ```
 
-The Python hard cap is **50 deg/s**. There is no 50+ path without another safety-policy change.
+The Python hard cap is **120 deg/s** with `--allow-extreme-speed`. There is no braking command: direction changes use stacked 90° `0xA8` increments, then `0x81` coast.
+
+Optional **8-revolution / 120 deg/s reversal** (after the 20 deg/s matrix). Each direction is eight full internal-angle turns as 90° chunks, then `0x81` coast for 10 s, then the opposite direction. `--revolutions` above 8 also needs `--confirm-extended-endurance`.
+
+```bash
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
+  --mode multi_revolution_reversal --speeds-dps 120 --revolutions 8 \
+  --allow-endurance --allow-large-travel --allow-moderate-speed \
+  --allow-high-speed --allow-very-high-speed --allow-extreme-speed \
+  --confirm-live --confirm-extended-motor-benchmark \
+  --max-travel-deg 8000 --max-speed-dps 120
+```
 
 If a run aborts, use `acrobat-inspect-run PATH --trial-id N` (default 6) and `acrobat-summarize-run PATH`. Isolated `0x92` losses continue; five consecutive **missed valid** replies abort. Query-shaped host echoes are not motor candidates. After any `0xA8`, abnormal exit sends one session-level cleanup `0x81`.
 

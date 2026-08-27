@@ -105,7 +105,7 @@ def test_load_extended_can0_yaml_is_socketcan() -> None:
     assert config.motor.node_id == 1
     assert config.motor.command_id == 0x141
     assert config.motor.response_id == 0x141
-    assert config.safety.max_speed_dps == 50.0
+    assert config.safety.max_speed_dps == 120.0
     example = load_config(ROOT / "configs" / "extended_example.yaml")
     assert example.can.interface == "virtual"
     assert example.can.channel != "can0"
