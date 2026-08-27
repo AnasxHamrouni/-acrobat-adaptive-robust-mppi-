@@ -108,7 +108,7 @@ def test_high_speed_requires_flag_and_yaml() -> None:
                 yaml_max_speed_dps=10.0,
             ),
         )
-    with pytest.raises(SafetyError, match="ceiling"):
+    with pytest.raises(SafetyError, match="allow-very-high-speed"):
         validate_campaign_command(
             angle_deg=10.0,
             speed_dps=20.1,
@@ -117,6 +117,54 @@ def test_high_speed_requires_flag_and_yaml() -> None:
                 allow_high_speed=True,
                 max_speed_dps=30.0,
                 yaml_max_speed_dps=30.0,
+            ),
+        )
+
+
+def test_very_high_speed_requires_flag_and_caps_at_50() -> None:
+    with pytest.raises(SafetyError, match="allow-very-high-speed"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=50.0,
+            **_cmd(
+                allow_moderate_speed=True,
+                allow_high_speed=True,
+                max_speed_dps=50.0,
+                yaml_max_speed_dps=50.0,
+            ),
+        )
+    with pytest.raises(SafetyError, match="allow-high-speed"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=50.0,
+            **_cmd(
+                allow_moderate_speed=True,
+                allow_very_high_speed=True,
+                max_speed_dps=50.0,
+                yaml_max_speed_dps=50.0,
+            ),
+        )
+    validate_campaign_command(
+        angle_deg=10.0,
+        speed_dps=50.0,
+        **_cmd(
+            allow_moderate_speed=True,
+            allow_high_speed=True,
+            allow_very_high_speed=True,
+            max_speed_dps=50.0,
+            yaml_max_speed_dps=50.0,
+        ),
+    )
+    with pytest.raises(SafetyError, match="ceiling"):
+        validate_campaign_command(
+            angle_deg=10.0,
+            speed_dps=50.1,
+            **_cmd(
+                allow_moderate_speed=True,
+                allow_high_speed=True,
+                allow_very_high_speed=True,
+                max_speed_dps=80.0,
+                yaml_max_speed_dps=80.0,
             ),
         )
 

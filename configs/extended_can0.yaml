@@ -11,12 +11,14 @@
 # never:
 #   Opened virtual can0
 #
-# YAML safety.max_speed_dps is 20 so the extended suite can command up to
-# 20 deg/s. Motion still requires CLI flags (--confirm-live,
-# --confirm-extended-motor-benchmark, --allow-high-speed,
-# --allow-moderate-speed, --allow-large-travel as applicable).
+# YAML safety.max_speed_dps is 50 so the extended suite can command up to
+# 50 deg/s with --allow-very-high-speed. Motion still requires CLI flags
+# (--confirm-live, --confirm-extended-motor-benchmark, --allow-high-speed,
+# --allow-very-high-speed, --allow-moderate-speed, --allow-large-travel
+# as applicable).
 # Existing non-extended campaign CLIs remain hard-capped at 10 deg/s unless
-# they pass --allow-high-speed (they do not).
+# they pass --allow-high-speed (they do not). Speeds above 20 still need
+# --allow-very-high-speed on the extended CLI.
 #
 # The second motor is broken. Do not add a second node to this file.
 # Software cannot limit PSU current; keep the bench supply at 24 V / 2 A
@@ -55,9 +57,10 @@ safety:
   # max_repetitions (the default bidirectional mode needs six steps).
   # Pre-mount campaign CLIs do not use this 1.0 deg cap; they require explicit
   # --max-travel-deg / --max-speed-dps. Non-extended campaigns keep a 10 deg/s
-  # hard cap. This file raises YAML max_speed_dps to 20 for the extended suite.
+  # hard cap. This file raises YAML max_speed_dps to 50 for the extended suite
+  # with --allow-very-high-speed. Without that flag the Python cap remains 20.
   max_incremental_angle_deg: 1.0
-  max_speed_dps: 20.0
+  max_speed_dps: 50.0
   min_speed_dps: 2.0
   max_test_duration_s: 8.0
   max_repetitions: 3

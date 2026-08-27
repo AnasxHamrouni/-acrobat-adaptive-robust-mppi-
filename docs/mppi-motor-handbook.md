@@ -81,6 +81,18 @@ acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
 
 `--cycles` greater than 20 also needs `--confirm-extended-endurance`.
 
+Optional **short 50 deg/s** add-on (after the 20 deg/s matrix). Requires `--allow-very-high-speed` and `--max-speed-dps 50`. Keep travels small: `0x81` is stop/coast, not braking.
+
+```bash
+acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
+  --mode travel_speed_sweep --travels-deg 30 --speeds-dps 50 \
+  --allow-large-travel --allow-moderate-speed --allow-high-speed --allow-very-high-speed \
+  --confirm-live --confirm-extended-motor-benchmark \
+  --max-travel-deg 200 --max-speed-dps 50
+```
+
+The Python hard cap is **50 deg/s**. There is no 50+ path without another safety-policy change.
+
 If a run aborts, use `acrobat-inspect-run PATH --trial-id N` (default 6) and `acrobat-summarize-run PATH`. Isolated `0x92` losses continue; five consecutive **missed valid** replies abort. Query-shaped host echoes are not motor candidates. After any `0xA8`, abnormal exit sends one session-level cleanup `0x81`.
 
 ## Offline handbook (no CAN)

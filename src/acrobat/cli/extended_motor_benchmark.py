@@ -22,7 +22,7 @@ from acrobat.campaign.extended import (
 from acrobat.campaign.session import run_campaign
 from acrobat.cli import build_parser, configure_logging, load_cli_config
 from acrobat.exceptions import AcrobatError, SafetyError
-from acrobat.safety import CAMPAIGN_EXTENDED_MAX_SPEED_DPS, CAMPAIGN_MAX_SPEED_DPS
+from acrobat.safety import campaign_hard_speed_cap
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -55,7 +55,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--allow-high-speed",
         action="store_true",
-        help="Permit commanded speeds above 10 deg/s (hard cap 20 deg/s).",
+        help="Permit commanded speeds above 10 deg/s (hard cap 20 deg/s unless --allow-very-high-speed).",
+    )
+    parser.add_argument(
+        "--allow-very-high-speed",
+        action="store_true",
+        help="Permit commanded speeds above 20 deg/s (hard cap 50 deg/s). Requires --allow-high-speed.",
     )
     parser.add_argument("--allow-mid-motion-stop", action="store_true")
     parser.add_argument("--allow-endurance", action="store_true")
@@ -100,6 +105,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_speed = dry_run_speed_ceiling(
                 max_speed_dps=args.max_speed_dps,
                 allow_high_speed=bool(args.allow_high_speed),
+                allow_very_high_speed=bool(args.allow_very_high_speed),
+            )
+        if bool(args.allow_very_high_speed) and not bool(args.allow_high_speed):
+            raise SafetyError(
+                "Speeds above 20 deg/s require --allow-high-speed and "
+                "--allow-very-high-speed. No CAN bus was opened."
             )
         if args.mode == "stop_response" and not args.allow_mid_motion_stop:
             raise SafetyError("stop_response planning requires --allow-mid-motion-stop")
@@ -121,10 +132,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "--confirm-extended-endurance"
             )
         config = load_cli_config(args)
-        hard = (
-            CAMPAIGN_EXTENDED_MAX_SPEED_DPS
-            if args.allow_high_speed
-            else CAMPAIGN_MAX_SPEED_DPS
+        hard = campaign_hard_speed_cap(
+            allow_high_speed=bool(args.allow_high_speed),
+            allow_very_high_speed=bool(args.allow_very_high_speed),
         )
         if max_speed > hard + 1e-12:
             raise SafetyError(
@@ -149,6 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_large_travel=bool(args.allow_large_travel),
             allow_moderate_speed=bool(args.allow_moderate_speed),
             allow_high_speed=bool(args.allow_high_speed),
+            allow_very_high_speed=bool(args.allow_very_high_speed),
         )
         extra = {
             "mode": args.mode,
@@ -158,6 +169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "allow_large_travel": bool(args.allow_large_travel),
             "allow_moderate_speed": bool(args.allow_moderate_speed),
             "allow_high_speed": bool(args.allow_high_speed),
+            "allow_very_high_speed": bool(args.allow_very_high_speed),
             "allow_mid_motion_stop": bool(args.allow_mid_motion_stop),
             "allow_endurance": bool(args.allow_endurance),
             "confirm_live": bool(args.confirm_live),

@@ -265,6 +265,85 @@ def test_high_speed_and_yaml_limits_in_plan() -> None:
         )
 
 
+def test_very_high_speed_plan_requires_flag_and_caps_at_50() -> None:
+    with pytest.raises(SafetyError, match="allow-very-high-speed"):
+        build_mode_plans(
+            "travel_speed_sweep",
+            travels_deg=[30.0],
+            speeds_dps=[50.0],
+            **_limits(max_speed_dps=50.0, yaml_max_speed_dps=50.0),
+        )
+    plans = build_mode_plans(
+        "travel_speed_sweep",
+        travels_deg=[30.0],
+        speeds_dps=[50.0],
+        **_limits(
+            max_speed_dps=50.0,
+            yaml_max_speed_dps=50.0,
+            allow_very_high_speed=True,
+        ),
+    )
+    assert {p.command_speed_dps for p in plans} == {50.0}
+    with pytest.raises(SafetyError, match="ceiling"):
+        build_mode_plans(
+            "travel_speed_sweep",
+            travels_deg=[30.0],
+            speeds_dps=[50.1],
+            **_limits(
+                max_speed_dps=80.0,
+                yaml_max_speed_dps=80.0,
+                allow_very_high_speed=True,
+            ),
+        )
+
+
+def test_cli_very_high_speed_dry_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "acrobat.campaign.session.MotorCAN",
+        lambda *_a, **_k: (_ for _ in ()).throw(
+            AssertionError("MotorCAN must not be constructed in dry-run")
+        ),
+    )
+    denied = extended_main(
+        [
+            "--config",
+            str(EXTENDED),
+            "--mode",
+            "travel_speed_sweep",
+            "--travels-deg",
+            "30",
+            "--speeds-dps",
+            "50",
+            "--allow-large-travel",
+            "--allow-moderate-speed",
+            "--allow-high-speed",
+        ]
+    )
+    assert denied == 2
+    allowed = extended_main(
+        [
+            "--config",
+            str(EXTENDED),
+            "--mode",
+            "travel_speed_sweep",
+            "--travels-deg",
+            "30",
+            "--speeds-dps",
+            "50",
+            "--allow-large-travel",
+            "--allow-moderate-speed",
+            "--allow-high-speed",
+            "--allow-very-high-speed",
+        ]
+    )
+    assert allowed == 0
+    run_dir = next((tmp_path / "data").rglob("summary.json")).parent
+    extra = json.loads((run_dir / "metadata.json").read_text())["extra"]
+    assert extra["allow_very_high_speed"] is True
+    assert extra["max_speed_dps"] == 50.0
+
+
 def test_dry_run_writes_artifacts_and_does_not_construct_motor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

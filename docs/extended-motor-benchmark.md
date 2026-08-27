@@ -7,12 +7,12 @@ Verified live TX remains `0x92`, `0xA8`, and `0x81`. `0x81` is a **stop command*
 ## Configs
 
 - `configs/extended_example.yaml` is **not** a live hardware config. It uses python-can's **virtual** backend for laptop dry-runs. Do not pass it with `--confirm-live` on the Pi.
-- `configs/extended_can0.yaml` is the **physical CAN0** config: `interface: socketcan`, `channel: can0`, `bitrate: 1000000`, `timeout_s: 0.25`, `receive_own_messages: false`, `safety.max_speed_dps: 20.0`. Motor/node IDs match `configs/default.yaml`.
+- `configs/extended_can0.yaml` is the **physical CAN0** config: `interface: socketcan`, `channel: can0`, `bitrate: 1000000`, `timeout_s: 0.25`, `receive_own_messages: false`, `safety.max_speed_dps: 50.0`. Motor/node IDs match `configs/default.yaml`.
 - Successful live startup must print **`Opened socketcan can0`**, never **`Opened virtual can0`**. If you see `Opened virtual can0`, you loaded the wrong YAML (virtual backend) and the motor will not receive `0x9A`/`0x92`/`0xA8`.
 
-YAML `channel`, `bitrate`, `timeout_s`, and `receive_own_messages` come from the selected file. Existing campaign CLIs keep the 10 deg/s hard cap. This suite needs `--allow-high-speed` for commanded speeds above 10 deg/s (hard cap 20). Amplitudes above 30° still need `--allow-large-travel`. Speeds above 2 deg/s still need `--allow-moderate-speed`. YAML `safety.max_speed_dps` still binds.
+YAML `channel`, `bitrate`, `timeout_s`, and `receive_own_messages` come from the selected file. Existing campaign CLIs keep the 10 deg/s hard cap. This suite needs `--allow-high-speed` for commanded speeds above 10 deg/s (hard cap 20). Speeds above 20 need `--allow-very-high-speed` as well (hard cap 50). Amplitudes above 30° still need `--allow-large-travel`. Speeds above 2 deg/s still need `--allow-moderate-speed`. YAML `safety.max_speed_dps` still binds.
 
-`travel_speed_sweep` through ±90 deg at up to 20 deg/s is allowed only when those CLI flags plus `--confirm-live` and `--confirm-extended-motor-benchmark` are supplied. The YAML file does not arm motion by itself.
+`travel_speed_sweep` through ±90 deg at up to 20 deg/s is allowed only when those CLI flags plus `--confirm-live` and `--confirm-extended-motor-benchmark` are supplied. 50 deg/s additionally needs `--allow-very-high-speed` and `--max-speed-dps 50`. The YAML file does not arm motion by itself.
 
 To skip the slow 2 deg/s / small-travel campaign and build the MPPI motor handbook, follow [mppi-motor-handbook.md](mppi-motor-handbook.md). Use `--speeds-dps 5,10,20` on `travel_speed_sweep` if you do not want the 2 deg/s sweep points.
 

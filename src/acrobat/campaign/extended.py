@@ -22,6 +22,7 @@ from acrobat.campaign.schema import (
     TEST_EXTENDED_TRAVEL_SPEED_SWEEP,
 )
 from acrobat.exceptions import SafetyError
+from acrobat.safety import campaign_hard_speed_cap
 
 MODES = (
     "travel_speed_sweep",
@@ -97,6 +98,7 @@ def _limits(**kwargs: Any) -> dict[str, Any]:
         "allow_large_travel": kwargs["allow_large_travel"],
         "allow_moderate_speed": kwargs["allow_moderate_speed"],
         "allow_high_speed": kwargs["allow_high_speed"],
+        "allow_very_high_speed": bool(kwargs.get("allow_very_high_speed", False)),
     }
 
 
@@ -264,12 +266,20 @@ UNSUPPORTED_CLAIMS = (
 )
 
 
-def dry_run_speed_ceiling(*, max_speed_dps: float | None, allow_high_speed: bool) -> float:
-    """Dry-run default ceiling: 20 deg/s only with --allow-high-speed, else 10."""
+def dry_run_speed_ceiling(
+    *,
+    max_speed_dps: float | None,
+    allow_high_speed: bool,
+    allow_very_high_speed: bool = False,
+) -> float:
+    """Dry-run default ceiling: 50/20/10 deg/s from the speed allow flags."""
 
     if max_speed_dps is not None:
         return require_positive_finite("--max-speed-dps", max_speed_dps)
-    return 20.0 if allow_high_speed else 10.0
+    return campaign_hard_speed_cap(
+        allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
+    )
 
 
 def dry_run_travel_ceiling(max_travel_deg: float | None) -> float:

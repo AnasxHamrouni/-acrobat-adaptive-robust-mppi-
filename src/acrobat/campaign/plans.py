@@ -65,6 +65,7 @@ def plan_travel_envelope(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
 ) -> list[TrialPlan]:
     deltas = _signed_alternating(amplitudes, repetitions)
     _validate_list(
@@ -77,6 +78,7 @@ def plan_travel_envelope(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
         test_type=TEST_TRAVEL_ENVELOPE,
     )
     plans: list[TrialPlan] = []
@@ -111,6 +113,7 @@ def plan_step_response(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
 ) -> list[TrialPlan]:
     deltas: list[tuple[float, float]] = []
     for speed in speeds:
@@ -129,6 +132,7 @@ def plan_step_response(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
         test_type=TEST_STEP_RESPONSE,
     )
     plans: list[TrialPlan] = []
@@ -163,6 +167,7 @@ def plan_speed_agility(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
 ) -> list[TrialPlan]:
     return plan_step_response(
         amplitudes=amplitudes,
@@ -178,6 +183,7 @@ def plan_speed_agility(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
     )
 
 
@@ -197,6 +203,7 @@ def plan_reversal_cycles(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
 ) -> list[TrialPlan]:
     pairs: list[tuple[float, float]] = []
     for amp in amplitudes:
@@ -216,6 +223,7 @@ def plan_reversal_cycles(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
         test_type=TEST_REVERSAL_CYCLE,
     )
     plans: list[TrialPlan] = []
@@ -258,6 +266,7 @@ def plan_stop_response(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
 ) -> list[TrialPlan]:
     pairs: list[tuple[float, float, float]] = []
     for speed in speeds:
@@ -284,6 +293,7 @@ def plan_stop_response(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
         test_type=TEST_STOP_RESPONSE,
     )
     plans: list[TrialPlan] = []
@@ -322,6 +332,7 @@ def plan_endurance(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
 ) -> list[TrialPlan]:
     mag = abs(float(amplitude_deg))
     pairs: list[tuple[float, float]] = []
@@ -338,6 +349,7 @@ def plan_endurance(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
         test_type=TEST_ENDURANCE_CYCLE,
     )
     plans: list[TrialPlan] = []
@@ -377,6 +389,7 @@ def _validate_list(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
     test_type: str,
 ) -> None:
     _validate_pairs(
@@ -388,6 +401,7 @@ def _validate_list(
         allow_large_travel=allow_large_travel,
         allow_moderate_speed=allow_moderate_speed,
         allow_high_speed=allow_high_speed,
+        allow_very_high_speed=allow_very_high_speed,
         test_type=test_type,
     )
 
@@ -402,6 +416,7 @@ def _validate_pairs(
     allow_large_travel: bool,
     allow_moderate_speed: bool,
     allow_high_speed: bool = False,
+    allow_very_high_speed: bool = False,
     test_type: str,
 ) -> None:
     if not pairs:
@@ -417,6 +432,7 @@ def _validate_pairs(
             allow_large_travel=allow_large_travel,
             allow_moderate_speed=allow_moderate_speed,
             allow_high_speed=allow_high_speed,
+            allow_very_high_speed=allow_very_high_speed,
         )
         envelope.consume(delta)
         _ = predicted_motion_duration_s(delta, speed)
