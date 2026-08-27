@@ -15,3 +15,5 @@ acrobat-summarize-run data/2026-08-27/extended_travel_speed_sweep_120000
 ```
 
 The directory must contain `summary.json`. `raw.csv` is optional. If `test_type` is absent, `test_name` is used. Telemetry-reliability fields and CSV columns that are missing are printed as `not present`.
+
+For a per-trial event timeline (default trial 6), use `acrobat-inspect-run`. See [inspect-run.md](inspect-run.md).

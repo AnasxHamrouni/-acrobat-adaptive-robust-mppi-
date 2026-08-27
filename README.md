@@ -298,8 +298,11 @@ CSV logs, summaries, and plots are gitignored.
 
 `acrobat-summarize-run` is a **read-only stdout** helper for one completed run directory. It never plots, never writes PDFs, never opens CAN, and never modifies `summary.json` or `raw.csv`. See [docs/summarize-run.md](docs/summarize-run.md).
 
+`acrobat-inspect-run` is a **read-only stdout** trial timeline for one run directory (default `--trial-id 6`). It never plots, never writes PDFs, never opens CAN, and never modifies `summary.json` or `raw.csv`. See [docs/inspect-run.md](docs/inspect-run.md).
+
 ```bash
 acrobat-summarize-run data/2026-08-27/extended_travel_speed_sweep_120000
+acrobat-inspect-run data/2026-08-27/extended_travel_speed_sweep_120000 --trial-id 6
 ```
 
 Discovered experiment folder prefixes:
@@ -408,6 +411,7 @@ Console scripts after install:
 - `acrobat-extended-motor-benchmark`
 - `acrobat-telemetry-probe`
 - `acrobat-summarize-run`
+- `acrobat-inspect-run`
 - `acrobat-analyze-benchmarks`
 
 ## Pre-mount motor performance campaign

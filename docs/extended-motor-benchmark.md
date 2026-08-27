@@ -78,6 +78,9 @@ After a live or dry-run directory exists, print copy/paste-friendly metrics with
 
 ```bash
 acrobat-summarize-run data/YYYY-MM-DD/extended_travel_speed_sweep_HHMMSS
+acrobat-inspect-run data/YYYY-MM-DD/extended_travel_speed_sweep_HHMMSS --trial-id 6
 ```
+
+`acrobat-inspect-run` prints the ordered event timeline around one trial (default 6): condition, relative timing from that trial’s `0xA8` and normal `0x81`, counts, missing-reply metadata, last/first 20 valid internal-motor-angle samples around the normal stop, and abort-cleanup outcome. It never writes, plots, or opens CAN. See [inspect-run.md](inspect-run.md).
 
 This reads `summary.json` and optional `raw.csv` only. Missing fields print as `not present`. Angles are **internal motor angle** from `0x92`, not output-shaft or joint motion. See [summarize-run.md](summarize-run.md).

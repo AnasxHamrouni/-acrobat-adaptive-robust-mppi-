@@ -44,6 +44,7 @@ acrobat-motion-telemetry-loss-benchmark = "acrobat.cli.motion_telemetry_loss:mai
 acrobat-extended-motor-benchmark = "acrobat.cli.extended_motor_benchmark:main"
 acrobat-telemetry-probe = "acrobat.cli.telemetry_probe:main"
 acrobat-summarize-run = "acrobat.cli.summarize_run:main"
+acrobat-inspect-run = "acrobat.cli.inspect_run:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
