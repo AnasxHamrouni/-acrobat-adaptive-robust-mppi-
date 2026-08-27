@@ -406,6 +406,7 @@ Console scripts after install:
 - `acrobat-endurance-cycle-test`
 - `acrobat-motion-telemetry-loss-benchmark`
 - `acrobat-extended-motor-benchmark`
+- `acrobat-telemetry-probe`
 - `acrobat-summarize-run`
 - `acrobat-analyze-benchmarks`
 
@@ -422,6 +423,8 @@ After any successful `0xA8` in a run, **abnormal** exit (timeout, telemetry-loss
 `acrobat-motion-telemetry-loss-benchmark` is a **separate, opt-in, bench-only** tool. It does **not** change `acrobat-travel-envelope-test`, which still aborts on the first missing valid `0x92`. The telemetry-loss CLI uses a fixed 10 deg / 2 deg/s / 3-rep / 20 Hz / 2 s settle / 10 s post-stop profile, continues through isolated missing `0x92` replies, and hard-aborts after five consecutive misses. Live requires `--confirm-live` and `--confirm-telemetry-loss-benchmark`. Trials with degraded telemetry are excluded from standard motor-performance metrics. This is not a production-safe control policy.
 
 `acrobat-extended-motor-benchmark` is a **separate, opt-in** suite for higher-speed (up to 20 deg/s with `--allow-high-speed`) and longer-travel characterization. Existing campaign CLIs keep the 10 deg/s hard cap. YAML `safety.max_speed_dps` still applies. Live requires `--confirm-live`, `--confirm-extended-motor-benchmark`, `--max-travel-deg`, and `--max-speed-dps`. Default is dry-run. Use `configs/extended_example.yaml` (virtual) for dry-run only; live hardware must use `configs/extended_can0.yaml` (`interface: socketcan`, `channel: can0`). Successful live startup logs `Opened socketcan can0`, never `Opened virtual can0`. See [docs/extended-motor-benchmark.md](docs/extended-motor-benchmark.md).
+
+`acrobat-telemetry-probe` is a **telemetry-only** diagnostic. It transmits verified `0x92` queries and never sends `0xA8`, `0x81`, `0x88`, or other motion/stop/mode opcodes. Default is dry-run. Live requires `--confirm-live`. `--duration-s` is required (5–120 s). Query rate defaults to 10 Hz (bounded 5–20 Hz). Abort on five consecutive missed valid replies does **not** send `0x81`. See [docs/telemetry-probe.md](docs/telemetry-probe.md).
 
 Recommended **live** order (do not run from this agent; review after each speed step):
 
@@ -445,6 +448,7 @@ acrobat-stop-response-test --config configs/example.yaml --allow-mid-motion-stop
 acrobat-endurance-cycle-test --config configs/example.yaml --allow-endurance --allow-moderate-speed --cycles 2
 acrobat-motion-telemetry-loss-benchmark --config configs/example.yaml
 acrobat-extended-motor-benchmark --config configs/extended_example.yaml --mode travel_speed_sweep --allow-large-travel --allow-moderate-speed --allow-high-speed
+acrobat-telemetry-probe --config configs/example.yaml --duration-s 5
 ```
 
 Offline report style:
