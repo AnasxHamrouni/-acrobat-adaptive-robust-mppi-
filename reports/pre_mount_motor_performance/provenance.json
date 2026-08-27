@@ -1,0 +1,616 @@
+{
+  "analysis_command": [
+    "acrobat-analyze-benchmarks",
+    "--input",
+    "/home/acrobat/handbook-input/data",
+    "--output",
+    "/home/acrobat/handbook-input/reports/pre_mount_motor_performance",
+    "--report-style",
+    "pre_mount_motor_performance_benchmark",
+    "--exclude-dry-run",
+    "--include-date",
+    "2026-08-27"
+  ],
+  "artifacts": [
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/actuator_characterize.csv",
+      "role": "actuator_characterize_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/actuator_characterize.json",
+      "role": "actuator_characterize_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 17455882,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/analysis_bundle.json",
+      "role": "analysis_bundle",
+      "sha256": "3efb488589b251c5ea4fbe88ee724dd53b37d1c8f62d15a4df01d3023447f8c9"
+    },
+    {
+      "bytes": 491,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/analysis_summary.json",
+      "role": "analysis_summary",
+      "sha256": "8d77db4ad7286be46d8e461c4ce579a9843eae7f565a0b8cb038c0cb69c738f1"
+    },
+    {
+      "bytes": 1171,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_accuracy.csv",
+      "role": "campaign_accuracy_csv",
+      "sha256": "ae5ce41704a05f1bd9afbd256b2aa55495fb28b6aa443a2aeacd9ce0f2daaa7c"
+    },
+    {
+      "bytes": 3283,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_accuracy.json",
+      "role": "campaign_accuracy_json",
+      "sha256": "47fd79fbd5319a3813918e8a2485d3868cd12c540c00d96a817e3571a03b18b7"
+    },
+    {
+      "bytes": 747,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_coverage.csv",
+      "role": "campaign_coverage_csv",
+      "sha256": "a436dcf4223d81711cae6988b7b091bb9a4bada0a8d9787059ad9c9bc188231a"
+    },
+    {
+      "bytes": 3301,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_coverage.json",
+      "role": "campaign_coverage_json",
+      "sha256": "ad74c34cba231885c91cb3c5220dd5267d6f322a9484700812167afe66dd3b01"
+    },
+    {
+      "bytes": 34037,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_delay_rise_settle.csv",
+      "role": "campaign_delay_rise_settle_csv",
+      "sha256": "c95b257f1d86e52d9e508492f15b8f9ea8b15491b36257fb4cdc0618981224e1"
+    },
+    {
+      "bytes": 101144,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_delay_rise_settle.json",
+      "role": "campaign_delay_rise_settle_json",
+      "sha256": "bab4236d83e3728dd2a092a129d6feb0e5bf60ea81b9ac6b63660bfa348857f9"
+    },
+    {
+      "bytes": 919,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_inventory.csv",
+      "role": "campaign_inventory_csv",
+      "sha256": "6dd3ea43047e1a61d0613fbf4045135752acac852128388b875d078b07b14465"
+    },
+    {
+      "bytes": 2648,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_inventory.json",
+      "role": "campaign_inventory_json",
+      "sha256": "6d94ffb5e486a09c502be269bdcb713d751c44f09d09905f05af38267e897ef1"
+    },
+    {
+      "bytes": 230790,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_trials.csv",
+      "role": "campaign_trials_csv",
+      "sha256": "8844e40a2e02b5d3a575b91ad9a6df8b97658029f17b20b3c78b9b76c1001efb"
+    },
+    {
+      "bytes": 1689862,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/campaign_trials.json",
+      "role": "campaign_trials_json",
+      "sha256": "dc60be57d43368b4f1fbf03a4d43e0dd44098745868dfc319f6ceece1b3c8702"
+    },
+    {
+      "bytes": 468,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/dataset_quality.csv",
+      "role": "dataset_quality_csv",
+      "sha256": "cf81dffdbd29bd793f8b6d8c45bdd7108d44520e5a4e2825fbd7890e18cb264b"
+    },
+    {
+      "bytes": 1205,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/dataset_quality.json",
+      "role": "dataset_quality_json",
+      "sha256": "a3c35abe8cde0194d96db397ace01c4afc95730866997b484bd495718685996d"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/encoder_noise.csv",
+      "role": "encoder_noise_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/encoder_noise.json",
+      "role": "encoder_noise_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 9550891,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/estimated_velocity_samples.csv",
+      "role": "estimated_velocity_samples_csv",
+      "sha256": "af1019a25edc87533cdd9e5337ac7e041f8ee0e1d81ac4b6985169c471cfa436"
+    },
+    {
+      "bytes": 14822198,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/estimated_velocity_samples.json",
+      "role": "estimated_velocity_samples_json",
+      "sha256": "9a6862c5208673e04f7ddda56e5d7eca9227afe9dbf434efff0780c844630b72"
+    },
+    {
+      "bytes": 20824,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/commanded_vs_achieved_speed.pdf",
+      "role": "figure_commanded_vs_achieved_speed_pdf",
+      "sha256": "dd7cf5e0a7847a397bfa756dad9309c64abf4483cf94c94830c5d39e66f3f2ea"
+    },
+    {
+      "bytes": 185051,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/commanded_vs_achieved_speed.png",
+      "role": "figure_commanded_vs_achieved_speed_png",
+      "sha256": "7568b455fbbd2925a6d0d350dbe6d3377d28f3d8cbee03290d39cfad66beff1e"
+    },
+    {
+      "bytes": 99931,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/commanded_vs_achieved_speed.svg",
+      "role": "figure_commanded_vs_achieved_speed_svg",
+      "sha256": "88e2f2792506074c091793abc6ee47c37eb3122d437b7f541916adf94dff5483"
+    },
+    {
+      "bytes": 20259,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig02_acceleration_proxy.pdf",
+      "role": "figure_fig02_acceleration_proxy_pdf",
+      "sha256": "4cd622803e30875ba34f8282d0a53fc05b3f3349429ee0a406ea723cbed4dad3"
+    },
+    {
+      "bytes": 111226,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig02_acceleration_proxy.png",
+      "role": "figure_fig02_acceleration_proxy_png",
+      "sha256": "d534ac15d10d83c462a15e068ca0e9b5f6254d8a40f4242c952fa66530a4041c"
+    },
+    {
+      "bytes": 70549,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig02_acceleration_proxy.svg",
+      "role": "figure_fig02_acceleration_proxy_svg",
+      "sha256": "4715b8d6ea103066d76b0882cb0df23348ef4a0b1a688511803f4cc0c1ac00d6"
+    },
+    {
+      "bytes": 14326,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig03_direction_asymmetry.pdf",
+      "role": "figure_fig03_direction_asymmetry_pdf",
+      "sha256": "c414207f480960d93b8ae70f16b0a846aaaca6405aec10c1ac396d07affbea03"
+    },
+    {
+      "bytes": 73122,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig03_direction_asymmetry.png",
+      "role": "figure_fig03_direction_asymmetry_png",
+      "sha256": "e24f04ffc08b334665d9d4a727773cef4036866dad57d858cacfd9d8e308eb78"
+    },
+    {
+      "bytes": 31213,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig03_direction_asymmetry.svg",
+      "role": "figure_fig03_direction_asymmetry_svg",
+      "sha256": "bd4245bd9f894ea44ad382db542e181ff42a8a42190bf1d97e0cf2cf7caccdea"
+    },
+    {
+      "bytes": 15889,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig05_stop_relaxation.pdf",
+      "role": "figure_fig05_stop_relaxation_pdf",
+      "sha256": "3c78d1890fd7a5ff1f07db5ac760386d36283da7b9fbfe27e06a559b16d3be2d"
+    },
+    {
+      "bytes": 92275,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig05_stop_relaxation.png",
+      "role": "figure_fig05_stop_relaxation_png",
+      "sha256": "b20878494e17c67bc59b0246d3b20dcbc65848d1f5bc6880b00cc7ee107e616c"
+    },
+    {
+      "bytes": 41314,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/figures/fig05_stop_relaxation.svg",
+      "role": "figure_fig05_stop_relaxation_svg",
+      "sha256": "ca35a9f4ff5c7f987951743d856eb843b3a2d1ec6740151b4a3bba0a187e3825"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/health_and_angle.csv",
+      "role": "health_and_angle_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/health_and_angle.json",
+      "role": "health_and_angle_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/incremental_position.csv",
+      "role": "incremental_position_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/incremental_position.json",
+      "role": "incremental_position_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 1608,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/inventory.csv",
+      "role": "inventory_csv",
+      "sha256": "8f67c28db934666fecb0e8ca3717a84b7af03411942c95c685bf705f0b7b3192"
+    },
+    {
+      "bytes": 2789,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/inventory.json",
+      "role": "inventory_json",
+      "sha256": "c31f3d08e0249f8d7a99f78d1fc142ecd3ea8d7ddf17113a23dce4baf31c724b"
+    },
+    {
+      "bytes": 10720,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/derived/mppi_motor_bench_bounds.json",
+      "role": "mppi_motor_bench_bounds",
+      "sha256": "fa7580f18f52717eadb16658b91e78d7c7ce05858abc7115f9cd82fcec3a053d"
+    },
+    {
+      "bytes": 31906,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/operating_envelope.csv",
+      "role": "operating_envelope_csv",
+      "sha256": "b2f2b2925673ba8da6c778e2937c6a2fe110cd04ac2ab0dc8e9d9434c405df36"
+    },
+    {
+      "bytes": 68314,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/operating_envelope.json",
+      "role": "operating_envelope_json",
+      "sha256": "35a1759061f19b382e69f86e949606bab8362881fafae46234534d302241650b"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/post_stop_drift_by_command.csv",
+      "role": "post_stop_drift_by_command_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/post_stop_drift_by_command.json",
+      "role": "post_stop_drift_by_command_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/post_stop_drift.csv",
+      "role": "post_stop_drift_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/post_stop_drift.json",
+      "role": "post_stop_drift_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/post_stop_drift_successful.csv",
+      "role": "post_stop_drift_successful_csv",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/post_stop_drift_successful.json",
+      "role": "post_stop_drift_successful_json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "bytes": 11129,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/REPORT.md",
+      "role": "report_md",
+      "sha256": "0a5db4ea3a634fce1cdabf7ac7f8e6f1ee4b1e45328dc845f4cd9f3f96fbd3ea"
+    },
+    {
+      "bytes": 967601,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/Acrobat_Pre_Mount_Motor_Performance_Benchmark.pdf",
+      "role": "report_pdf",
+      "sha256": "959a1391238c3a1ffb70ef0bac8dafb149e2c60c3a81d4532f486ad29de22820"
+    },
+    {
+      "bytes": 2801,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/telemetry_loss_reliability.csv",
+      "role": "telemetry_loss_reliability_csv",
+      "sha256": "db9e890db67020c3f80605ae938dec1fe68cd7d215915debd1d2779ce43a779f"
+    },
+    {
+      "bytes": 8082,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/telemetry_loss_reliability.json",
+      "role": "telemetry_loss_reliability_json",
+      "sha256": "e1bf221262acd92e805e5a3126f697f9f6e0a8a71dc070e0b64e03c55e62580f"
+    },
+    {
+      "bytes": 31906,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/validated_operating_envelope.csv",
+      "role": "validated_operating_envelope_csv",
+      "sha256": "b2f2b2925673ba8da6c778e2937c6a2fe110cd04ac2ab0dc8e9d9434c405df36"
+    },
+    {
+      "bytes": 68314,
+      "path": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance/tables/validated_operating_envelope.json",
+      "role": "validated_operating_envelope_json",
+      "sha256": "35a1759061f19b382e69f86e949606bab8362881fafae46234534d302241650b"
+    }
+  ],
+  "can_opened": false,
+  "created_at_utc": "2026-08-27T13:42:25.498411Z",
+  "formats": [
+    "png",
+    "svg",
+    "pdf"
+  ],
+  "git_commit": "bbd707842c0d9b5c5f99cfe7d2b7960d0d0b8a80",
+  "git_dirty": false,
+  "include_dates": [
+    "2026-08-27"
+  ],
+  "input_root": "/home/acrobat/handbook-input/data",
+  "measurement_disclaimer": "All reported angles are internal motor angles decoded from 0x92. These results do not establish output-shaft or Acrobat joint accuracy.",
+  "offline": true,
+  "output_dir": "/home/acrobat/handbook-input/reports/pre_mount_motor_performance",
+  "package_versions": {
+    "PyYAML": "6.0.3",
+    "acrobat-bench": "0.1.0",
+    "matplotlib": "3.11.1",
+    "pytest": "9.1.1"
+  },
+  "platform": "Linux-6.18.34+rpt-rpi-v8-aarch64-with-glibc2.41",
+  "prior_report_dir": null,
+  "python": "3.13.5 (main, May  5 2026, 21:05:52) [GCC 14.2.0]",
+  "raw_inputs_modified": false,
+  "report_style": "pre_mount_motor_performance_benchmark",
+  "source_files": [
+    {
+      "bytes": 209712,
+      "date": "2026-08-27",
+      "experiment": "extended_large_step_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_large_step_response_154027/summary.json",
+      "role": "summary",
+      "run": "extended_large_step_response_154027",
+      "sha256": "60b2c73ad00e77b78daaff8a91668554642598a68dbdfbc1a0cf807b7c2a6252"
+    },
+    {
+      "bytes": 3242,
+      "date": "2026-08-27",
+      "experiment": "extended_large_step_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_large_step_response_154027/metadata.json",
+      "role": "metadata",
+      "run": "extended_large_step_response_154027",
+      "sha256": "5517581f33e45af28ad3fdc666da3cc8c95a324bf175edd1a9726e94c291cb7b"
+    },
+    {
+      "bytes": 7451760,
+      "date": "2026-08-27",
+      "experiment": "extended_large_step_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_large_step_response_154027/raw.csv",
+      "role": "csv",
+      "run": "extended_large_step_response_154027",
+      "sha256": "69965e82658ad60fc46439a8f4f3f1783bd506bbdf9c350dffd4978fc567d259"
+    },
+    {
+      "bytes": 661,
+      "date": "2026-08-27",
+      "experiment": "extended_large_step_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_large_step_response_154027/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_large_step_response_154027",
+      "sha256": "5d3a2e6e8e4888665a61b05e41dd4f6d1877830bf5575e3e57542755d1d42d07"
+    },
+    {
+      "bytes": 217771,
+      "date": "2026-08-27",
+      "experiment": "extended_moderate_endurance",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_moderate_endurance_161412/summary.json",
+      "role": "summary",
+      "run": "extended_moderate_endurance_161412",
+      "sha256": "002c633590f4832e9c39a2df19fc508399ca06919ad0611007b1859590e3965f"
+    },
+    {
+      "bytes": 3570,
+      "date": "2026-08-27",
+      "experiment": "extended_moderate_endurance",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_moderate_endurance_161412/metadata.json",
+      "role": "metadata",
+      "run": "extended_moderate_endurance_161412",
+      "sha256": "96f27d8049674d0e7a422face2e6f094a15e337980f190935da62a25c1498101"
+    },
+    {
+      "bytes": 2275364,
+      "date": "2026-08-27",
+      "experiment": "extended_moderate_endurance",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_moderate_endurance_161412/raw.csv",
+      "role": "csv",
+      "run": "extended_moderate_endurance_161412",
+      "sha256": "bcbfe8e422e5a6c5d912edc1bf0ad66eec52ab9c152a1c16d9eb5c93954c4269"
+    },
+    {
+      "bytes": 661,
+      "date": "2026-08-27",
+      "experiment": "extended_moderate_endurance",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_moderate_endurance_161412/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_moderate_endurance_161412",
+      "sha256": "5d3a2e6e8e4888665a61b05e41dd4f6d1877830bf5575e3e57542755d1d42d07"
+    },
+    {
+      "bytes": 200554,
+      "date": "2026-08-27",
+      "experiment": "extended_multi_revolution_reversal",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_multi_revolution_reversal_163642/summary.json",
+      "role": "summary",
+      "run": "extended_multi_revolution_reversal_163642",
+      "sha256": "cde5a38563a8fe466042e664912c0117aea9e79f7d3934b633a4863b1285c9fd"
+    },
+    {
+      "bytes": 4451,
+      "date": "2026-08-27",
+      "experiment": "extended_multi_revolution_reversal",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_multi_revolution_reversal_163642/metadata.json",
+      "role": "metadata",
+      "run": "extended_multi_revolution_reversal_163642",
+      "sha256": "7d098195baf0808e98a9661a449eadd91a260784ed8159c641c44cf683f83966"
+    },
+    {
+      "bytes": 1562983,
+      "date": "2026-08-27",
+      "experiment": "extended_multi_revolution_reversal",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_multi_revolution_reversal_163642/raw.csv",
+      "role": "csv",
+      "run": "extended_multi_revolution_reversal_163642",
+      "sha256": "5f53a0b6d0d08717a567d9e8a24988375bb1d2e439a158cb2f30061beb7b65d9"
+    },
+    {
+      "bytes": 662,
+      "date": "2026-08-27",
+      "experiment": "extended_multi_revolution_reversal",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_multi_revolution_reversal_163642/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_multi_revolution_reversal_163642",
+      "sha256": "f50dd4f65bc3a03ef63e319fdf4be20a991e80d6724b744d0b2492e288537b80"
+    },
+    {
+      "bytes": 898184,
+      "date": "2026-08-27",
+      "experiment": "extended_reversal_cycles",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_reversal_cycles_155054/summary.json",
+      "role": "summary",
+      "run": "extended_reversal_cycles_155054",
+      "sha256": "a59fbdf169a5d00e062f1fff59e37a74d1c9c7c3033ffce7b527e40854fba6b0"
+    },
+    {
+      "bytes": 6201,
+      "date": "2026-08-27",
+      "experiment": "extended_reversal_cycles",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_reversal_cycles_155054/metadata.json",
+      "role": "metadata",
+      "run": "extended_reversal_cycles_155054",
+      "sha256": "15d7a7bb48e1b02d9029aa4f6b0efcd7ea5316ec52603f369bfb346c989ea9b2"
+    },
+    {
+      "bytes": 13245840,
+      "date": "2026-08-27",
+      "experiment": "extended_reversal_cycles",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_reversal_cycles_155054/raw.csv",
+      "role": "csv",
+      "run": "extended_reversal_cycles_155054",
+      "sha256": "5ae1af4a094a70959dc8b21fde72d6b177c6cc8e203d6f8dcc8bd885388ce595"
+    },
+    {
+      "bytes": 661,
+      "date": "2026-08-27",
+      "experiment": "extended_reversal_cycles",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_reversal_cycles_155054/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_reversal_cycles_155054",
+      "sha256": "5d3a2e6e8e4888665a61b05e41dd4f6d1877830bf5575e3e57542755d1d42d07"
+    },
+    {
+      "bytes": 57295,
+      "date": "2026-08-27",
+      "experiment": "extended_stop_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_stop_response_160943/summary.json",
+      "role": "summary",
+      "run": "extended_stop_response_160943",
+      "sha256": "0e616fbc91f87c1796b73450e4c97c966d6fa006cacc0861668d0ad3a2e18268"
+    },
+    {
+      "bytes": 2628,
+      "date": "2026-08-27",
+      "experiment": "extended_stop_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_stop_response_160943/metadata.json",
+      "role": "metadata",
+      "run": "extended_stop_response_160943",
+      "sha256": "b8c0b4e62fc72092d2f69faa5c0687e5bd9477257f65a28eb20cb31fede0a706"
+    },
+    {
+      "bytes": 2107963,
+      "date": "2026-08-27",
+      "experiment": "extended_stop_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_stop_response_160943/raw.csv",
+      "role": "csv",
+      "run": "extended_stop_response_160943",
+      "sha256": "a85a76bfa0685cc9488a81b2948732479b49bb461cdcfcbb15c134c81dec47cd"
+    },
+    {
+      "bytes": 661,
+      "date": "2026-08-27",
+      "experiment": "extended_stop_response",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_stop_response_160943/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_stop_response_160943",
+      "sha256": "5d3a2e6e8e4888665a61b05e41dd4f6d1877830bf5575e3e57542755d1d42d07"
+    },
+    {
+      "bytes": 180252,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_151931/summary.json",
+      "role": "summary",
+      "run": "extended_travel_speed_sweep_151931",
+      "sha256": "a71ee12b8977ac8c8b547021d668a3acbb41e231a26bae22f75e87565adbcdd9"
+    },
+    {
+      "bytes": 2843,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_151931/metadata.json",
+      "role": "metadata",
+      "run": "extended_travel_speed_sweep_151931",
+      "sha256": "150ecdb3df4d179b164afb218acc04b01b3a9784745d15d6e3c603a2ab5b068d"
+    },
+    {
+      "bytes": 4999898,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_151931/raw.csv",
+      "role": "csv",
+      "run": "extended_travel_speed_sweep_151931",
+      "sha256": "3564487637b2c8fba2e151b8de794d084ef168ac391da2a9bee1c53cd62474d4"
+    },
+    {
+      "bytes": 661,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_151931/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_travel_speed_sweep_151931",
+      "sha256": "5d3a2e6e8e4888665a61b05e41dd4f6d1877830bf5575e3e57542755d1d42d07"
+    },
+    {
+      "bytes": 11572,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_162357/summary.json",
+      "role": "summary",
+      "run": "extended_travel_speed_sweep_162357",
+      "sha256": "0fe9a57e8ec7a07c1b4bef4a153254b178d63747285c23839fec353171e2010d"
+    },
+    {
+      "bytes": 2346,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_162357/metadata.json",
+      "role": "metadata",
+      "run": "extended_travel_speed_sweep_162357",
+      "sha256": "0ffcdc452418f32b61d0cdb6cc87c5fc80d54dd3f8a272af2dc1d8082c4cfd12"
+    },
+    {
+      "bytes": 379630,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_162357/raw.csv",
+      "role": "csv",
+      "run": "extended_travel_speed_sweep_162357",
+      "sha256": "0bcc588bbceda055cb9a29c838d5859bdccd175bc91d4c8d45c8f66a369ccbed"
+    },
+    {
+      "bytes": 661,
+      "date": "2026-08-27",
+      "experiment": "extended_travel_speed_sweep",
+      "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_162357/config_snapshot.yaml",
+      "role": "config",
+      "run": "extended_travel_speed_sweep_162357",
+      "sha256": "2631b5fffd39f286e7e8e152063593ec26d2714e29bb22268e9585c75ef52984"
+    }
+  ],
+  "tool": "acrobat-analyze-benchmarks"
+}

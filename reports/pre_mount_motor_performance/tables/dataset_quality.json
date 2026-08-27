@@ -1,0 +1,65 @@
+[
+  {
+    "category": "experiment_count",
+    "item": "extended_large_step_response",
+    "n": 1,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "experiment_count",
+    "item": "extended_moderate_endurance",
+    "n": 1,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "experiment_count",
+    "item": "extended_multi_revolution_reversal",
+    "n": 1,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "experiment_count",
+    "item": "extended_reversal_cycles",
+    "n": 1,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "experiment_count",
+    "item": "extended_stop_response",
+    "n": 1,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "experiment_count",
+    "item": "extended_travel_speed_sweep",
+    "n": 2,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "dataset",
+    "item": "live_runs",
+    "n": 7,
+    "reason": "",
+    "status": "included"
+  },
+  {
+    "category": "dataset",
+    "item": "dry_runs",
+    "n": 0,
+    "reason": "",
+    "status": "none"
+  },
+  {
+    "category": "dataset",
+    "item": "parse_warnings",
+    "n": 0,
+    "reason": "",
+    "status": "none"
+  }
+]

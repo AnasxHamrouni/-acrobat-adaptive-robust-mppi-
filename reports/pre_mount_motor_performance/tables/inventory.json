@@ -1,0 +1,86 @@
+[
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_large_step_response",
+    "git_commit": "7727ea1d6bc605a696756f71f0cf92c0c931efb2",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_large_step_response_154027",
+    "run_name": "extended_large_step_response_154027",
+    "warnings": ""
+  },
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_moderate_endurance",
+    "git_commit": "7727ea1d6bc605a696756f71f0cf92c0c931efb2",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_moderate_endurance_161412",
+    "run_name": "extended_moderate_endurance_161412",
+    "warnings": ""
+  },
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_multi_revolution_reversal",
+    "git_commit": "bbd707842c0d9b5c5f99cfe7d2b7960d0d0b8a80",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_multi_revolution_reversal_163642",
+    "run_name": "extended_multi_revolution_reversal_163642",
+    "warnings": ""
+  },
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_reversal_cycles",
+    "git_commit": "7727ea1d6bc605a696756f71f0cf92c0c931efb2",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_reversal_cycles_155054",
+    "run_name": "extended_reversal_cycles_155054",
+    "warnings": ""
+  },
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_stop_response",
+    "git_commit": "7727ea1d6bc605a696756f71f0cf92c0c931efb2",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_stop_response_160943",
+    "run_name": "extended_stop_response_160943",
+    "warnings": ""
+  },
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_travel_speed_sweep",
+    "git_commit": "7727ea1d6bc605a696756f71f0cf92c0c931efb2",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_151931",
+    "run_name": "extended_travel_speed_sweep_151931",
+    "warnings": ""
+  },
+  {
+    "date": "2026-08-27",
+    "dry_run": false,
+    "experiment": "extended_travel_speed_sweep",
+    "git_commit": "28a13dd6e6fbfe48dc7258e93a803c6f46daf12e",
+    "has_csv": true,
+    "has_summary": true,
+    "ok": true,
+    "path": "/home/acrobat/handbook-input/data/2026-08-27/extended_travel_speed_sweep_162357",
+    "run_name": "extended_travel_speed_sweep_162357",
+    "warnings": ""
+  }
+]

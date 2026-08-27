@@ -1,0 +1,8 @@
+date,run_name,test_type,dry_run,ok,planned_trials,completed_trials,completed_cycles,abort_reason,predicted_travel_deg,raw_schema_version,timestamps_present
+2026-08-27,extended_large_step_response_154027,extended_large_step_response,False,True,30,30,0,,1200.0,2,True
+2026-08-27,extended_moderate_endurance_161412,extended_moderate_endurance,False,True,40,40,20,,1200.0,2,True
+2026-08-27,extended_multi_revolution_reversal_163642,extended_multi_revolution_reversal,False,True,64,64,2,,5760.0,2,True
+2026-08-27,extended_reversal_cycles_155054,extended_reversal_cycles,False,True,120,120,20,,5400.0,2,True
+2026-08-27,extended_stop_response_160943,extended_stop_response,False,True,12,12,0,,540.0,2,True
+2026-08-27,extended_travel_speed_sweep_151931,extended_travel_speed_sweep,False,True,18,18,0,,1080.0,2,True
+2026-08-27,extended_travel_speed_sweep_162357,extended_travel_speed_sweep,False,True,2,2,0,,60.0,2,True

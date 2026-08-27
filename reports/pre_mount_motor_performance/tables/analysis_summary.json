@@ -1,0 +1,14 @@
+{
+  "counts_by_experiment": {
+    "extended_large_step_response": 1,
+    "extended_moderate_endurance": 1,
+    "extended_multi_revolution_reversal": 1,
+    "extended_reversal_cycles": 1,
+    "extended_stop_response": 1,
+    "extended_travel_speed_sweep": 2
+  },
+  "disclaimer": "All reported angles are internal motor angles decoded from 0x92. These results do not establish output-shaft or Acrobat joint accuracy.",
+  "dry_run_count": 0,
+  "live_run_count": 7,
+  "parse_warning_count": 0
+}
