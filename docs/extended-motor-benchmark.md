@@ -71,3 +71,13 @@ acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
 Longer endurance (`--cycles` greater than 20) also requires `--confirm-extended-endurance`.
 
 Each run writes non-overwriting `raw.csv`, `summary.json`, `config_snapshot.yaml`, `plan.json`, and `report.md` under `data/YYYY-MM-DD/<test_type>_HHMMSS/`.
+
+## Summarize a completed run (no CAN)
+
+After a live or dry-run directory exists, print copy/paste-friendly metrics without plots or PDFs:
+
+```bash
+acrobat-summarize-run data/YYYY-MM-DD/extended_travel_speed_sweep_HHMMSS
+```
+
+This reads `summary.json` and optional `raw.csv` only. Missing fields print as `not present`. Angles are **internal motor angle** from `0x92`, not output-shaft or joint motion. See [summarize-run.md](summarize-run.md).

@@ -296,6 +296,12 @@ CSV logs, summaries, and plots are gitignored.
 
 `acrobat-analyze-benchmarks` is **fully offline**. It never opens SocketCAN, never transmits motor frames, never modifies files under `data/`, and does not require internet access. Copy `data/YYYY-MM-DD/` folders from the Pi (or use local fixtures) and generate thesis-quality derived artifacts.
 
+`acrobat-summarize-run` is a **read-only stdout** helper for one completed run directory. It never plots, never writes PDFs, never opens CAN, and never modifies `summary.json` or `raw.csv`. See [docs/summarize-run.md](docs/summarize-run.md).
+
+```bash
+acrobat-summarize-run data/2026-08-27/extended_travel_speed_sweep_120000
+```
+
 Discovered experiment folder prefixes:
 
 - `health_check_*`
@@ -400,6 +406,7 @@ Console scripts after install:
 - `acrobat-endurance-cycle-test`
 - `acrobat-motion-telemetry-loss-benchmark`
 - `acrobat-extended-motor-benchmark`
+- `acrobat-summarize-run`
 - `acrobat-analyze-benchmarks`
 
 ## Pre-mount motor performance campaign
