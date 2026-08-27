@@ -21,13 +21,19 @@ htmlcov/
 # Generated bench data and plots (keep directory via data/.gitkeep)
 data/**
 !data/.gitkeep
-reports/
+reports/*
+!reports/pre_mount_motor_performance/
+!reports/pre_mount_motor_performance/**
 plots/
 *.png
 *.pdf
 *.svg
 *.csv
 !tests/fixtures/**/*.csv
+!reports/pre_mount_motor_performance/**/*.png
+!reports/pre_mount_motor_performance/**/*.pdf
+!reports/pre_mount_motor_performance/**/*.svg
+!reports/pre_mount_motor_performance/**/*.csv
 
 # OS / editor
 .DS_Store
