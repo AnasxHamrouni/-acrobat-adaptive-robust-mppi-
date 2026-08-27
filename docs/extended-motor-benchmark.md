@@ -14,7 +14,7 @@ YAML `channel`, `bitrate`, `timeout_s`, and `receive_own_messages` come from the
 
 `travel_speed_sweep` through ±90 deg at up to 20 deg/s is allowed only when those CLI flags plus `--confirm-live` and `--confirm-extended-motor-benchmark` are supplied. The YAML file does not arm motion by itself.
 
-After any issued `0xA8`, abort / timeout / Ctrl+C / telemetry-loss abort (including during `post_stop`) sends exactly one session-level best-effort `0x81` cleanup stop (`final_cleanup_stop_*` in `summary.json`). A normal per-trial `0x81` does not count as that cleanup and does not suppress it. `0x81` is stop, not active hold or braking. A single `0x92` timeout is not motor failure. Isolated telemetry losses continue; five consecutive missed valid replies abort (same threshold as the telemetry-loss benchmark).
+After any issued `0xA8`, abort / timeout / Ctrl+C / telemetry-loss abort (including during `post_stop`) sends exactly one session-level best-effort `0x81` cleanup stop (`final_cleanup_stop_*` in `summary.json`). A normal per-trial `0x81` does not count as that cleanup and does not suppress it. `0x81` is stop, not active hold or braking. A single `0x92` timeout is not motor failure. Isolated telemetry losses continue; five consecutive missed **valid** replies abort (same threshold as the telemetry-loss benchmark). Query-shaped host echoes (`92 00 00 00 00 00 00 00`) are discarded and the wait continues until the original 0.25 s deadline. They are logged as `host_query_echo` / `host_echo_count`, not as motor `invalid_candidate` rows, and they never decode as internal motor angle. `receive_own_messages` stays false. A SocketCAN/MCP251x ID filter cannot drop those echoes without also dropping legitimate same-ID motor replies.
 
 ## Dry-run (no CAN)
 

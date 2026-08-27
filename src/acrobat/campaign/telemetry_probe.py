@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from acrobat.campaign.schema import (
     EVENT_ABORT,
+    EVENT_HOST_ECHO,
     EVENT_INVALID_CANDIDATE,
     EVENT_RECOVERY_AFTER_LOSS,
     EVENT_SAMPLE,
@@ -24,11 +25,11 @@ from acrobat.campaign.schema import (
     TEST_TELEMETRY_PROBE,
     stamp_raw_event,
 )
-from acrobat.campaign.telemetry_loss import CONSECUTIVE_LOSS_ABORT
+from acrobat.campaign.telemetry_loss import CONSECUTIVE_LOSS_ABORT, partition_observed_rejects
 from acrobat.config import BenchConfig
 from acrobat.exceptions import AcrobatError, SafetyError
 from acrobat.motor import MotorCAN
-from acrobat.protocol import build_read_multi_turn, payload_hex
+from acrobat.protocol import REPLY_HOST_QUERY, build_read_multi_turn, payload_hex
 from acrobat.runlog import (
     CsvLogger,
     collect_metadata,
@@ -292,6 +293,7 @@ def _empty_state() -> dict[str, Any]:
         "missed_valid_replies": 0,
         "invalid_candidates": 0,
         "invalid_by_reason": {},
+        "host_echo_count": 0,
         "recovery_after_loss_events": 0,
         "consecutive_loss": 0,
         "max_consecutive_loss": 0,
@@ -339,6 +341,7 @@ def _reliability(state: dict[str, Any]) -> dict[str, Any]:
         "loss_count_by_phase": dict(state.get("loss_by_phase") or {}),
         "invalid_candidates": int(state.get("invalid_candidates") or 0),
         "invalid_candidates_by_reason": dict(state.get("invalid_by_reason") or {}),
+        "host_echo_count": int(state.get("host_echo_count") or 0),
         "valid_reply_latency_s": {
             "n": len(ordered),
             "min": None if not ordered else ordered[0],
@@ -377,7 +380,29 @@ def _sample_once(
         stop_issued=False,
     )
     attempt = motor.observe_multi_turn()
-    candidates = list(getattr(attempt, "candidates", ()) or ())
+    host_echoes, candidates = partition_observed_rejects(attempt)
+    state["host_echo_count"] = int(state["host_echo_count"]) + len(host_echoes)
+    for item in host_echoes:
+        reason = str(getattr(item, "reason", REPLY_HOST_QUERY))
+        payload = bytes(getattr(item, "payload", b""))
+        can_id = int(getattr(item, "can_id", 0))
+        row(
+            phase=PHASE_PROBE,
+            event_type=EVENT_HOST_ECHO,
+            quality_flag=reason,
+            rejection_reason=reason,
+            response_id=f"0x{can_id:03X}",
+            response_hex=payload_hex(payload) if payload else "",
+            timestamp_monotonic_s=monotonic_fn(),
+            timestamp_utc=utc_fn(),
+            consecutive_loss_count=int(state["consecutive_loss"]),
+            max_consecutive_loss=int(state["max_consecutive_loss"]),
+            total_loss_count=int(state["missed_valid_replies"]),
+            candidate_count=len(candidates),
+            host_echo_count=len(host_echoes),
+            timeout_duration_s=timeout_s,
+            stop_issued=False,
+        )
     for item in candidates:
         state["invalid_candidates"] = int(state["invalid_candidates"]) + 1
         reason = str(getattr(item, "reason", "rejected_other"))
@@ -398,6 +423,7 @@ def _sample_once(
             max_consecutive_loss=int(state["max_consecutive_loss"]),
             total_loss_count=int(state["missed_valid_replies"]),
             candidate_count=len(candidates),
+            host_echo_count=len(host_echoes),
             timeout_duration_s=timeout_s,
             stop_issued=False,
         )
@@ -431,6 +457,7 @@ def _sample_once(
                 max_consecutive_loss=int(state["max_consecutive_loss"]),
                 total_loss_count=int(state["missed_valid_replies"]),
                 candidate_count=len(candidates),
+                host_echo_count=len(host_echoes),
                 reply_latency_s=attempt.latency_s if attempt.latency_s is not None else "",
                 stop_issued=False,
             )
@@ -453,6 +480,7 @@ def _sample_once(
             max_consecutive_loss=int(state["max_consecutive_loss"]),
             total_loss_count=int(state["missed_valid_replies"]),
             candidate_count=len(candidates),
+            host_echo_count=len(host_echoes),
             reply_latency_s=attempt.latency_s if attempt.latency_s is not None else "",
             timeout_duration_s=timeout_s,
             stop_issued=False,
@@ -486,6 +514,7 @@ def _sample_once(
         max_consecutive_loss=int(state["max_consecutive_loss"]),
         total_loss_count=int(state["missed_valid_replies"]),
         candidate_count=len(candidates),
+        host_echo_count=len(host_echoes),
         command_hex=payload_hex(build_read_multi_turn()),
         stop_issued=False,
     )

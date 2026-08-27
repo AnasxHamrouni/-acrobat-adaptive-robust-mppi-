@@ -24,6 +24,7 @@ _TELEMETRY_KEYS = (
     "loss_count_by_trial",
     "loss_count_by_phase",
     "invalid_candidates",
+    "host_echo_count",
     "n_trials_with_degraded_telemetry",
 )
 
@@ -47,6 +48,7 @@ _SAMPLE_EVENTS = frozenset({"sample", "sample_valid", "sample_attempt"})
 _VALID_EVENTS = frozenset({"sample", "sample_valid"})
 _LOSS_EVENTS = frozenset({"sample_loss", "telemetry_loss_abort"})
 _INVALID_EVENTS = frozenset({"invalid_candidate"})
+_HOST_ECHO_EVENTS = frozenset({"host_query_echo"})
 
 # Numeric CSV columns whose names justify the metric (no unit guessing).
 _NUMERIC_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -229,6 +231,7 @@ def _emit_csv(lines: list[str], raw_path: Path) -> None:
         lines.append(f"csv.valid_telemetry_rows: {_count_valid_telemetry(rows)}")
         lines.append(f"csv.timeout_loss_rows: {_count_event(rows, _LOSS_EVENTS)}")
         lines.append(f"csv.invalid_candidate_rows: {_count_event(rows, _INVALID_EVENTS)}")
+        lines.append(f"csv.host_query_echo_rows: {_count_event(rows, _HOST_ECHO_EVENTS)}")
         _emit_loss_by(lines, rows, "trial_id", "csv.loss_counts_by_trial")
         _emit_loss_by(lines, rows, "phase", "csv.loss_counts_by_phase")
     else:
@@ -236,6 +239,7 @@ def _emit_csv(lines: list[str], raw_path: Path) -> None:
         lines.append("csv.valid_telemetry_rows: not present")
         lines.append("csv.timeout_loss_rows: not present")
         lines.append("csv.invalid_candidate_rows: not present")
+        lines.append("csv.host_query_echo_rows: not present")
         lines.append("csv.loss_counts_by_trial: not present")
         lines.append("csv.loss_counts_by_phase: not present")
     _emit_motion_conditions(lines, rows, fields)

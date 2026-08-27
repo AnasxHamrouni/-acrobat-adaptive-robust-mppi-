@@ -431,10 +431,123 @@ def test_observe_multi_turn_rejects_query_and_accepts_valid(
     assert attempt.valid
     assert attempt.reading is not None
     assert attempt.reading.angle_deg != 0.0
-    assert len(attempt.candidates) == 1
-    assert attempt.candidates[0].reason == "query_shaped_host_query"
+    assert len(attempt.candidates) == 0
+    assert attempt.host_echo_count == 1
+    assert attempt.host_echoes[0].reason == "query_shaped_host_query"
     assert bytes(bus.sent[0].data) == query
     assert attempt.reading.payload != query
+
+
+def test_observe_query_echo_then_valid_is_not_a_loss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    query = build_read_multi_turn()
+    bus.replies.extend(
+        [
+            can.Message(arbitration_id=0x141, data=query, is_extended_id=False),
+            can.Message(arbitration_id=0x141, data=_MULTI_TURN_REPLY, is_extended_id=False),
+        ]
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert attempt.valid
+    assert not attempt.timed_out
+    assert attempt.reading is not None
+    assert attempt.reading.angle_deg == pytest.approx(MS12025_V3_0X92_AFTER_CW_DEG)
+    assert attempt.host_echo_count == 1
+    assert attempt.candidates == ()
+    assert [bytes(msg.data)[0] for msg in bus.sent] == [0x92]
+
+
+def test_observe_only_query_echo_until_deadline_is_one_loss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    query = build_read_multi_turn()
+    bus.replies.append(can.Message(arbitration_id=0x141, data=query, is_extended_id=False))
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.02))
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert not attempt.valid
+    assert attempt.timed_out
+    assert attempt.reading is None
+    assert attempt.host_echo_count == 1
+    assert attempt.candidates == ()
+    assert attempt.host_echoes[0].reason == "query_shaped_host_query"
+    assert [bytes(msg.data)[0] for msg in bus.sent] == [0x92]
+
+
+def test_observe_wrong_opcode_then_valid_is_valid_sample(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    bus.replies.extend(
+        [
+            can.Message(arbitration_id=0x141, data=_STATE1_REPLY, is_extended_id=False),
+            can.Message(arbitration_id=0x141, data=_MULTI_TURN_REPLY, is_extended_id=False),
+        ]
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert attempt.valid
+    assert not attempt.timed_out
+    assert len(attempt.candidates) == 1
+    assert attempt.candidates[0].reason == "wrong_opcode"
+    assert attempt.host_echo_count == 0
+    assert attempt.reading is not None
+    assert attempt.reading.angle_deg == pytest.approx(MS12025_V3_0X92_AFTER_CW_DEG)
+
+
+def test_observe_no_reply_is_one_loss_without_resend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    motor = _open_motor(monkeypatch, bus, _config_with(timeout_s=0.02))
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert attempt.timed_out
+    assert not attempt.valid
+    assert attempt.reading is None
+    assert attempt.candidates == ()
+    assert attempt.host_echoes == ()
+    assert [bytes(msg.data)[0] for msg in bus.sent] == [0x92]
+
+
+def test_observe_query_echo_is_not_a_valid_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bus = FakeBus()
+    query = build_read_multi_turn()
+    bus.replies.extend(
+        [
+            can.Message(arbitration_id=0x141, data=query, is_extended_id=False),
+            can.Message(arbitration_id=0x141, data=_MULTI_TURN_REPLY, is_extended_id=False),
+        ]
+    )
+    motor = _open_motor(monkeypatch, bus)
+    try:
+        attempt = motor.observe_multi_turn()
+    finally:
+        motor.disconnect()
+    assert motor.config.can.receive_own_messages is False
+    assert bus.kwargs["receive_own_messages"] is False
+    assert attempt.valid
+    assert all(item.reason == "query_shaped_host_query" for item in attempt.host_echoes)
+    assert all(item.reason != "query_shaped_host_query" for item in attempt.candidates)
+    rx_echo = [e for e in motor.trace if e["direction"] == "rx" and not e["accepted"]]
+    assert rx_echo
+    assert bytes.fromhex(str(rx_echo[0]["payload_hex"]).replace(" ", "")) == query
 
 
 def test_observe_multi_turn_timeout_does_not_resend(

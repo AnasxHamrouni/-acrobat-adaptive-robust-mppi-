@@ -111,6 +111,7 @@ def render_report(
             f"- loss_count_by_trial: `{json.dumps(tel.get('loss_count_by_trial') or {}, default=str)}`",
             f"- loss_count_by_phase: `{json.dumps(tel.get('loss_count_by_phase') or {})}`",
             f"- invalid_candidates: {tel.get('invalid_candidates')}",
+            f"- host_echo_count: {tel.get('host_echo_count')}",
             f"- n_trials_with_degraded_telemetry: {tel.get('n_trials_with_degraded_telemetry')}",
             "",
             "## Internal-angle metrics",

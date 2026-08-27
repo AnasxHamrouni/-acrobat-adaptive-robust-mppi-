@@ -46,6 +46,7 @@ from acrobat.protocol import (
     MultiTurnAngle,
     REPLY_ACCEPTED,
     REPLY_ERROR_FRAME,
+    REPLY_HOST_QUERY,
     SingleTurnAngle,
     State1,
     State2,
@@ -104,10 +105,15 @@ class MultiTurnAttempt:
     timeout_s: float
     t_request_monotonic_s: float
     candidates: tuple[RejectedCandidate, ...]
+    host_echoes: tuple[RejectedCandidate, ...] = ()
 
     @property
     def valid(self) -> bool:
         return self.reading is not None and not self.timed_out and not self.error_frame
+
+    @property
+    def host_echo_count(self) -> int:
+        return len(self.host_echoes)
 
 
 class MotorCAN:
@@ -167,7 +173,12 @@ class MotorCAN:
         ]
         try:
             # receive_own_messages must stay false: MS12025 V3 replies on the
-            # command ID, so a TX echo would look like a 0x9A/0x90/0x92 frame.
+            # command ID, so a kernel TX echo would look like a 0x9A/0x90/0x92
+            # frame. python-can SocketCAN maps this to CAN_RAW_RECV_OWN_MSGS=0.
+            # That does not suppress MCP251x on-wire self-RX of our TX: the
+            # controller can enqueue the same arbitration ID we filter for.
+            # Do not add a tighter CAN ID filter — it would also drop legitimate
+            # motor replies. Query-shaped payloads are discarded in software.
             self._bus = can.Bus(
                 interface=self.config.can.interface,
                 channel=self.config.can.channel,
@@ -285,7 +296,9 @@ class MotorCAN:
         """One ``0x92`` TX and wait until a valid reply, timeout, or error frame.
 
         Does not resend on timeout. Query-shaped ``92 00 00 00 00 00 00 00`` is
-        never decoded as an angle. Does not change ``_recv_matching``.
+        never decoded as an angle. Host-query echoes are discarded and the wait
+        continues until the original ``can.timeout_s`` deadline. Does not change
+        ``_recv_matching``.
         """
 
         request = build_read_multi_turn()
@@ -441,7 +454,8 @@ class MotorCAN:
             )
             if not accepted:
                 logger.debug(
-                    "Ignoring CAN frame id=0x%03X data=%s (not a %s reply)",
+                    "Ignoring CAN frame id=0x%03X data=%s (not a %s reply; "
+                    "query-shaped host echo is discarded and wait continues)",
                     message.arbitration_id,
                     payload_hex(data),
                     payload_hex(request[:1]),
@@ -450,13 +464,20 @@ class MotorCAN:
             return data
 
     def _recv_observed(self, request: bytes, *, t_request: float) -> MultiTurnAttempt:
-        """Wait for one valid matching reply; collect rejects; never resend."""
+        """Wait for one valid matching reply until the original timeout deadline.
+
+        Query-shaped host echoes are recorded separately and do not count as
+        motor reply candidates. They never end the wait and never decode as an
+        angle. A loss is returned only if no accepted reply arrives by
+        ``t_request + timeout_s``. Never resends.
+        """
 
         assert self._bus is not None
         command = request[0]
         timeout_s = float(self.config.can.timeout_s)
         deadline = t_request + timeout_s
         candidates: list[RejectedCandidate] = []
+        host_echoes: list[RejectedCandidate] = []
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -468,6 +489,7 @@ class MotorCAN:
                     timeout_s=timeout_s,
                     t_request_monotonic_s=t_request,
                     candidates=tuple(candidates),
+                    host_echoes=tuple(host_echoes),
                 )
             message = self._bus.recv(timeout=remaining)
             if message is None:
@@ -502,16 +524,26 @@ class MotorCAN:
                     timeout_s=timeout_s,
                     t_request_monotonic_s=t_request,
                     candidates=tuple(candidates),
+                    host_echoes=tuple(host_echoes),
                 )
-            candidates.append(
-                RejectedCandidate(
-                    can_id=int(message.arbitration_id),
-                    payload=data,
-                    reason=reason,
-                    is_error_frame=is_error,
-                    is_remote_frame=is_remote,
-                )
+            rejected = RejectedCandidate(
+                can_id=int(message.arbitration_id),
+                payload=data,
+                reason=reason,
+                is_error_frame=is_error,
+                is_remote_frame=is_remote,
             )
+            if reason == REPLY_HOST_QUERY:
+                host_echoes.append(rejected)
+                logger.debug(
+                    "Discarding query-shaped host echo id=0x%03X data=%s; "
+                    "continuing until %.3fs deadline",
+                    int(message.arbitration_id),
+                    payload_hex(data),
+                    timeout_s,
+                )
+                continue
+            candidates.append(rejected)
             if reason == REPLY_ERROR_FRAME:
                 return MultiTurnAttempt(
                     reading=None,
@@ -521,6 +553,7 @@ class MotorCAN:
                     timeout_s=timeout_s,
                     t_request_monotonic_s=t_request,
                     candidates=tuple(candidates),
+                    host_echoes=tuple(host_echoes),
                 )
 
     def _record(

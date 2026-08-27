@@ -10,6 +10,7 @@ import pytest
 
 from acrobat.campaign.plans import TrialPlan, plan_travel_envelope
 from acrobat.campaign.schema import (
+    EVENT_HOST_ECHO,
     EVENT_INVALID_CANDIDATE,
     EVENT_RECOVERY_AFTER_LOSS,
     EVENT_SAMPLE_ATTEMPT,
@@ -373,7 +374,7 @@ def test_five_consecutive_losses_abort_with_one_cleanup(
     assert set(motor.tx).issubset({CMD_READ_MULTI_TURN, CMD_INCREMENTAL_ANGLE, CMD_STOP})
 
 
-def test_query_shaped_frame_is_invalid_candidate_not_angle_zero(
+def test_query_shaped_host_echo_is_not_a_motor_candidate_or_angle_zero(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     query_candidate = RejectedCandidate(
@@ -398,6 +399,7 @@ def test_query_shaped_frame_is_invalid_candidate_not_angle_zero(
     code, summary, run_dir, _motor, _clock = _run(tmp_path, monkeypatch, motors)
     rows = _rows(run_dir)
     invalid = [r for r in rows if r["event_type"] == EVENT_INVALID_CANDIDATE]
+    echoes = [r for r in rows if r["event_type"] == EVENT_HOST_ECHO]
     valid_angles = [
         float(r["angle_deg"])
         for r in rows
@@ -405,13 +407,42 @@ def test_query_shaped_frame_is_invalid_candidate_not_angle_zero(
     ]
 
     assert code == 0
-    assert len(invalid) >= 3
-    assert any(r["rejection_reason"] == REPLY_HOST_QUERY for r in invalid)
-    assert any("92 00 00 00 00 00 00 00" in r["response_hex"] for r in invalid)
+    assert len(echoes) >= 2
+    assert any(r["rejection_reason"] == REPLY_HOST_QUERY for r in echoes)
+    assert any("92 00 00 00 00 00 00 00" in r["response_hex"] for r in echoes)
+    assert all(r["rejection_reason"] != REPLY_HOST_QUERY for r in invalid)
+    assert any(r["rejection_reason"] == REPLY_WRONG_ID for r in invalid)
     assert payload_hex(build_read_multi_turn()) == "92 00 00 00 00 00 00 00"
     assert valid_angles
     assert 0.0 not in valid_angles
-    assert summary["telemetry_reliability"]["invalid_candidates"] >= 3
+    tel = summary["telemetry_reliability"]
+    assert tel["invalid_candidates"] == 1
+    assert tel["host_echo_count"] >= 2
+    assert tel["missed_valid_replies"] == 1
+
+
+def test_host_echo_then_valid_reply_is_not_a_loss(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    echo = RejectedCandidate(
+        can_id=0x141,
+        payload=_QUERY_92,
+        reason=REPLY_HOST_QUERY,
+    )
+
+    def observe(_motor) -> MultiTurnAttempt:
+        return _valid_attempt(candidates=(echo,))
+
+    motors = _install_fake(monkeypatch, observe_fn=observe)
+    code, summary, run_dir, motor, _clock = _run(tmp_path, monkeypatch, motors)
+    rows = _rows(run_dir)
+    tel = summary["telemetry_reliability"]
+    assert code == 0
+    assert tel["missed_valid_replies"] == 0
+    assert tel["host_echo_count"] == motor.observe_n
+    assert tel["invalid_candidates"] == 0
+    assert any(r["event_type"] == EVENT_HOST_ECHO for r in rows)
+    assert not any(r["event_type"] == EVENT_SAMPLE_LOSS for r in rows)
 
 
 def test_only_verified_tx_and_no_immediate_retry(

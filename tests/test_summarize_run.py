@@ -164,6 +164,21 @@ def test_summary_and_raw_csv(tmp_path: Path, capsys) -> None:
                 "timeout_duration_s": "",
             },
             {
+                "timestamp_monotonic_s": "1.11",
+                "timestamp_utc": "2026-08-27T08:00:00.110000Z",
+                "run_id": "step_response_010000",
+                "test_type": "step_response",
+                "trial_id": "1",
+                "phase": "motion",
+                "event_type": "host_query_echo",
+                "requested_delta_deg": "30",
+                "command_speed_dps": "5",
+                "quality_flag": "query_shaped_host_query",
+                "rejection_reason": "query_shaped_host_query",
+                "response_hex": "92 00 00 00 00 00 00 00",
+                "host_echo_count": "1",
+            },
+            {
                 "timestamp_monotonic_s": "1.20",
                 "timestamp_utc": "2026-08-27T08:00:00.200000Z",
                 "run_id": "step_response_010000",
@@ -186,13 +201,14 @@ def test_summary_and_raw_csv(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert code == 0
     assert "test_type: step_response" in out
-    assert "csv.row_count: 4" in out
+    assert "csv.row_count: 5" in out
     assert "csv.sample_rows: 1" in out
     assert "csv.valid_telemetry_rows: 1" in out
     assert "csv.timeout_loss_rows: 1" in out
     assert "csv.invalid_candidate_rows: 1" in out
+    assert "csv.host_query_echo_rows: 1" in out
     assert "csv.counts_by_phase:" in out
-    assert "motion=2" in out
+    assert "motion=3" in out
     assert "csv.counts_by_event_type:" in out
     assert "csv.loss_counts_by_trial: 1=1" in out
     assert "csv.loss_counts_by_phase: motion=1" in out
@@ -243,6 +259,7 @@ def test_missing_telemetry_reliability_is_labelled(tmp_path: Path, capsys) -> No
     assert "total_sample_attempts: not present" in out
     assert "loss_rate: not present" in out
     assert "n_trials_with_degraded_telemetry: not present" in out
+    assert "host_echo_count: not present" in out
     assert "can_interface: not present" in out
     assert "mode: not present" in out
     assert "derived: not present" in out

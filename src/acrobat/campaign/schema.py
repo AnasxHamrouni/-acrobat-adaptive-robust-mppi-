@@ -38,6 +38,7 @@ RAW_CSV_FIELDS: Final[tuple[str, ...]] = (
     "max_consecutive_loss",
     "total_loss_count",
     "candidate_count",
+    "host_echo_count",
     "rejection_reason",
     "reply_latency_s",
     "timeout_duration_s",
@@ -64,6 +65,7 @@ EVENT_SAMPLE_ATTEMPT = "sample_attempt"
 EVENT_SAMPLE_VALID = "sample_valid"
 EVENT_SAMPLE_LOSS = "sample_loss"
 EVENT_INVALID_CANDIDATE = "invalid_candidate"
+EVENT_HOST_ECHO = "host_query_echo"
 EVENT_RECOVERY_AFTER_LOSS = "recovery_after_loss"
 EVENT_TELEMETRY_LOSS_ABORT = "telemetry_loss_abort"
 
@@ -111,6 +113,7 @@ TELEMETRY_LOSS_EVENT_TYPES: Final[tuple[str, ...]] = (
     EVENT_SAMPLE_VALID,
     EVENT_SAMPLE_LOSS,
     EVENT_INVALID_CANDIDATE,
+    EVENT_HOST_ECHO,
     EVENT_RECOVERY_AFTER_LOSS,
     EVENT_TELEMETRY_LOSS_ABORT,
 )

@@ -28,4 +28,6 @@ For the selected trial the stdout report includes:
 6. Exact timing and metadata for each missing `0x92` reply (`sample_loss`)
 7. Whether a session-level abort-cleanup `0x81` was issued, its timestamp, and outcome
 
+Query-shaped host echoes appear as `event_type=host_query_echo` and are distinct from motor `invalid_candidate` rows. They are not decoded as internal motor angle.
+
 A normal per-trial `0x81` (`phase=post_stop`) is distinct from abort cleanup (`phase=abort_cleanup`). Cleanup is session-level and is reported even when inspecting a single trial.

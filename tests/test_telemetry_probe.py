@@ -11,6 +11,7 @@ import pytest
 
 from acrobat.campaign.schema import (
     CAMPAIGN_TEST_TYPES,
+    EVENT_HOST_ECHO,
     EVENT_INVALID_CANDIDATE,
     EVENT_RECOVERY_AFTER_LOSS,
     EVENT_SAMPLE_ATTEMPT,
@@ -391,6 +392,7 @@ def test_query_shaped_frame_is_invalid_candidate_not_angle_zero(
     code, summary, run_dir, _motor, _clock = _run_live(tmp_path, monkeypatch, motors)
     rows = _rows(run_dir)
     invalid = [r for r in rows if r["event_type"] == EVENT_INVALID_CANDIDATE]
+    echoes = [r for r in rows if r["event_type"] == EVENT_HOST_ECHO]
     valid_angles = [
         float(r["angle_deg"])
         for r in rows
@@ -398,14 +400,17 @@ def test_query_shaped_frame_is_invalid_candidate_not_angle_zero(
     ]
     by_reason = summary["telemetry_reliability"]["invalid_candidates_by_reason"]
     assert code == 0
-    assert len(invalid) >= 3
-    assert by_reason[REPLY_HOST_QUERY] >= 2
+    assert len(echoes) >= 2
+    assert REPLY_HOST_QUERY not in by_reason
     assert by_reason[REPLY_WRONG_ID] == 1
-    assert any(r["rejection_reason"] == REPLY_HOST_QUERY for r in invalid)
-    assert any("92 00 00 00 00 00 00 00" in r["response_hex"] for r in invalid)
+    assert any(r["rejection_reason"] == REPLY_HOST_QUERY for r in echoes)
+    assert all(r["rejection_reason"] != REPLY_HOST_QUERY for r in invalid)
+    assert any("92 00 00 00 00 00 00 00" in r["response_hex"] for r in echoes)
     assert payload_hex(build_read_multi_turn()) == "92 00 00 00 00 00 00 00"
     assert valid_angles
     assert 0.0 not in valid_angles
+    assert summary["telemetry_reliability"]["host_echo_count"] >= 2
+    assert summary["telemetry_reliability"]["invalid_candidates"] == 1
     angle = summary["internal_motor_angle_deg"]
     assert angle["min"] == pytest.approx(11.44)
     assert angle["max"] == pytest.approx(11.44)

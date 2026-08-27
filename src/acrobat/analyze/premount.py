@@ -669,6 +669,7 @@ def telemetry_loss_reliability_rows(runs: list[RunRecord]) -> list[dict[str, Any
                 "missed_valid_replies": tel.get("missed_valid_replies"),
                 "loss_rate": tel.get("loss_rate"),
                 "invalid_candidates": tel.get("invalid_candidates"),
+                "host_echo_count": tel.get("host_echo_count"),
                 "recovery_after_loss_events": tel.get("recovery_after_loss_events"),
                 "maximum_consecutive_loss_streak": tel.get("maximum_consecutive_loss_streak"),
                 "n_trials_with_degraded_telemetry": tel.get("n_trials_with_degraded_telemetry"),

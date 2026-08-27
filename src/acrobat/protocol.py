@@ -148,6 +148,9 @@ def classify_reply_frame(
 
     A host-query echo (command byte plus seven zeros), including
     ``92 00 00 00 00 00 00 00``, is never accepted as a valid reply.
+    That payload is treated as a host-originated query (SocketCAN local
+    echo is already disabled via ``receive_own_messages=false``; remaining
+    copies are typically MCP251x on-wire self-RX of TX on the same ID).
     """
 
     if is_error_frame:

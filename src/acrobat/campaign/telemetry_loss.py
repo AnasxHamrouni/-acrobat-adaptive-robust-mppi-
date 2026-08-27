@@ -6,6 +6,7 @@ from typing import Any, Callable, Mapping
 
 from acrobat.exceptions import CommunicationError
 from acrobat.campaign.schema import (
+    EVENT_HOST_ECHO,
     EVENT_INVALID_CANDIDATE,
     EVENT_RECOVERY_AFTER_LOSS,
     EVENT_SAMPLE,
@@ -15,7 +16,7 @@ from acrobat.campaign.schema import (
     EVENT_TELEMETRY_LOSS_ABORT,
     PHASE_ABORT,
 )
-from acrobat.protocol import payload_hex, build_read_multi_turn
+from acrobat.protocol import REPLY_HOST_QUERY, build_read_multi_turn, payload_hex
 
 TELEMETRY_LOSS_WARNING = (
     "BENCH-ONLY TELEMETRY-LOSS CHARACTERIZATION. Internal motor angle only. "
@@ -42,6 +43,7 @@ def empty_telemetry_state() -> dict[str, Any]:
         "valid_first_attempt_samples": 0,
         "missed_valid_replies": 0,
         "invalid_candidates": 0,
+        "host_echo_count": 0,
         "recovery_after_loss_events": 0,
         "consecutive_loss": 0,
         "max_consecutive_loss": 0,
@@ -70,6 +72,7 @@ def telemetry_summary(state: Mapping[str, Any]) -> dict[str, Any]:
         "missed_valid_replies": missed,
         "loss_rate": loss_rate,
         "invalid_candidates": int(state.get("invalid_candidates") or 0),
+        "host_echo_count": int(state.get("host_echo_count") or 0),
         "recovery_after_loss_events": int(state.get("recovery_after_loss_events") or 0),
         "current_consecutive_loss_streak": int(state.get("consecutive_loss") or 0),
         "maximum_consecutive_loss_streak": int(state.get("max_consecutive_loss") or 0),
@@ -80,6 +83,19 @@ def telemetry_summary(state: Mapping[str, Any]) -> dict[str, Any]:
         "n_trials_with_degraded_telemetry": len(state.get("trials_degraded") or []),
         "valid_reply_latency_s": _latency_distribution(latencies),
     }
+
+
+def partition_observed_rejects(attempt: Any) -> tuple[list[Any], list[Any]]:
+    """Split host-query echoes from invalid motor reply candidates."""
+
+    echoes: list[Any] = list(getattr(attempt, "host_echoes", ()) or ())
+    motor: list[Any] = []
+    for item in getattr(attempt, "candidates", ()) or ():
+        if str(getattr(item, "reason", "")) == REPLY_HOST_QUERY:
+            echoes.append(item)
+        else:
+            motor.append(item)
+    return echoes, motor
 
 
 def _latency_distribution(values: list[float]) -> dict[str, float | int | None]:
@@ -155,7 +171,29 @@ def sample_telemetry_loss(
         command_hex=payload_hex(build_read_multi_turn()),
     )
     attempt = motor.observe_multi_turn()
-    candidates = list(getattr(attempt, "candidates", ()) or ())
+    host_echoes, candidates = partition_observed_rejects(attempt)
+    tel["host_echo_count"] = int(tel["host_echo_count"]) + len(host_echoes)
+    for item in host_echoes:
+        payload = bytes(getattr(item, "payload", b""))
+        can_id = int(getattr(item, "can_id", 0))
+        reason = str(getattr(item, "reason", REPLY_HOST_QUERY))
+        row(
+            phase=phase,
+            event_type=EVENT_HOST_ECHO,
+            trial_id=plan.trial_id,
+            quality_flag=reason,
+            rejection_reason=reason,
+            response_id=f"0x{can_id:03X}",
+            response_hex=payload_hex(payload) if payload else "",
+            timestamp_monotonic_s=monotonic_fn(),
+            timestamp_utc=utc_fn(),
+            consecutive_loss_count=int(tel["consecutive_loss"]),
+            max_consecutive_loss=int(tel["max_consecutive_loss"]),
+            total_loss_count=int(tel["missed_valid_replies"]),
+            candidate_count=len(candidates),
+            host_echo_count=len(host_echoes),
+            timeout_duration_s=timeout_s,
+        )
     for item in candidates:
         tel["invalid_candidates"] = int(tel["invalid_candidates"]) + 1
         payload = bytes(getattr(item, "payload", b""))
@@ -175,6 +213,7 @@ def sample_telemetry_loss(
             max_consecutive_loss=int(tel["max_consecutive_loss"]),
             total_loss_count=int(tel["missed_valid_replies"]),
             candidate_count=len(candidates),
+            host_echo_count=len(host_echoes),
             timeout_duration_s=timeout_s,
         )
 
@@ -207,6 +246,7 @@ def sample_telemetry_loss(
                 max_consecutive_loss=int(tel["max_consecutive_loss"]),
                 total_loss_count=int(tel["missed_valid_replies"]),
                 candidate_count=len(candidates),
+                host_echo_count=len(host_echoes),
                 reply_latency_s=attempt.latency_s if attempt.latency_s is not None else "",
             )
             _print_progress(
@@ -241,6 +281,7 @@ def sample_telemetry_loss(
             max_consecutive_loss=int(tel["max_consecutive_loss"]),
             total_loss_count=int(tel["missed_valid_replies"]),
             candidate_count=len(candidates),
+            host_echo_count=len(host_echoes),
             reply_latency_s=attempt.latency_s if attempt.latency_s is not None else "",
             timeout_duration_s=timeout_s,
         )
@@ -295,6 +336,7 @@ def sample_telemetry_loss(
         t_stop_monotonic_s=t_stop if t_stop is not None else "",
         timeout_duration_s=float(getattr(attempt, "timeout_s", timeout_s) or timeout_s),
         candidate_count=len(candidates),
+        host_echo_count=len(host_echoes),
         response_hex=rejected_hex,
         rejection_reason=rejected_reasons,
         consecutive_loss_count=int(tel["consecutive_loss"]),

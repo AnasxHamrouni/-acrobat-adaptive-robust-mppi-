@@ -20,6 +20,7 @@ from acrobat.campaign.extended import (
 )
 from acrobat.campaign.plans import TrialPlan
 from acrobat.campaign.schema import (
+    EVENT_HOST_ECHO,
     EVENT_INVALID_CANDIDATE,
     EVENT_SAMPLE_LOSS,
     EVENT_TELEMETRY_LOSS_ABORT,
@@ -445,12 +446,15 @@ def test_invalid_query_shaped_frame_logged(
     motors = _install_fake(monkeypatch, observe_fn=observe)
     code, summary, run_dir, motor = _run_live(tmp_path, monkeypatch, motors)
     rows = _rows(run_dir)
+    echoes = [r for r in rows if r["event_type"] == EVENT_HOST_ECHO]
     invalid = [r for r in rows if r["event_type"] == EVENT_INVALID_CANDIDATE]
     assert code == 0
-    assert invalid
-    assert any(r["rejection_reason"] == REPLY_HOST_QUERY for r in invalid)
+    assert echoes
+    assert any(r["rejection_reason"] == REPLY_HOST_QUERY for r in echoes)
+    assert all(r["rejection_reason"] != REPLY_HOST_QUERY for r in invalid)
     assert payload_hex(build_read_multi_turn()) == "92 00 00 00 00 00 00 00"
-    assert summary["telemetry_reliability"]["invalid_candidates"] >= 1
+    assert summary["telemetry_reliability"]["host_echo_count"] >= 1
+    assert summary["telemetry_reliability"]["invalid_candidates"] == 0
     assert summary["telemetry_reliability"]["missed_valid_replies"] == 1
     assert any(r["event_type"] == EVENT_SAMPLE_LOSS for r in rows)
     assert set(motor.tx) <= {CMD_READ_MULTI_TURN, CMD_INCREMENTAL_ANGLE, CMD_STOP}
