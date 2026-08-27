@@ -430,16 +430,17 @@ After any successful `0xA8` in a run, **abnormal** exit (timeout, telemetry-loss
 
 `acrobat-telemetry-probe` is a **telemetry-only** diagnostic. It transmits verified `0x92` queries and never sends `0xA8`, `0x81`, `0x88`, or other motion/stop/mode opcodes. Default is dry-run. Live requires `--confirm-live`. `--duration-s` is required (5–120 s). Query rate defaults to 10 Hz (bounded 5–20 Hz). Abort on five consecutive missed valid replies does **not** send `0x81`. See [docs/telemetry-probe.md](docs/telemetry-probe.md).
 
-Recommended **live** order (do not run from this agent; review after each speed step):
+Recommended **live** order for the **MPPI motor handbook** (skip the original 2 deg/s / ±0.25° campaign). Operator only; review after each mode. See [docs/mppi-motor-handbook.md](docs/mppi-motor-handbook.md).
 
-1. Travel envelope at 2 deg/s (add `--allow-large-travel` when including >30°)
-2. Step response at 2 deg/s only
-3. Step response at 5 deg/s (`--allow-moderate-speed`)
-4. Step response at 10 deg/s only after review
-5. Speed agility sweep
-6. Reversal cycles
-7. Stop response (`--allow-mid-motion-stop`)
-8. Endurance (`--allow-endurance`)
+1. Optional: `acrobat-telemetry-probe` (0x92 only, no motion)
+2. Extended `travel_speed_sweep` at 5/10/20 deg/s × 30/60/90°
+3. Extended `large_step_response`
+4. Extended `reversal_cycles`
+5. Extended `stop_response` (`--allow-mid-motion-stop`)
+6. Extended `moderate_endurance` (`--allow-endurance`)
+7. Offline: `acrobat-analyze-benchmarks --report-style pre_mount_motor_performance_benchmark --exclude-dry-run`
+
+The older 2 deg/s travel-envelope / step-response sequence is not required for that handbook.
 
 Dry-run examples (no CAN):
 
