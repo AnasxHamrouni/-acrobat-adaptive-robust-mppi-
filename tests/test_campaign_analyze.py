@@ -52,6 +52,8 @@ def test_premount_report_style(tmp_path: Path) -> None:
     report = (out / "REPORT.md").read_text(encoding="utf-8")
     assert "internal motor" in report.lower() or "INTERNAL MOTOR" in report
     assert "MPPI" in report
+    assert "Executive findings" in report
+    assert "Conclusions for later MPPI" in report
     payload = json.loads((out / "derived" / "mppi_motor_bench_bounds.json").read_text())
     assert payload["can_opened"] is False
     assert result.get("plotting_error") or (out / "figures").exists()

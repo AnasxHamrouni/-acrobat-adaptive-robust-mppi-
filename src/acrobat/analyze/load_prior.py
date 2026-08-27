@@ -91,6 +91,11 @@ def load_bundle_from_prior_report(prior_dir: Path) -> dict[str, Any]:
         "parse_warning_count": summary.get("parse_warning_count", 0),
         "prior_report_dir": str(prior.resolve()),
     }
+    bounds_path = prior / "derived" / "mppi_motor_bench_bounds.json"
+    if bounds_path.is_file():
+        bounds_payload = json.loads(bounds_path.read_text(encoding="utf-8"))
+        if isinstance(bounds_payload, dict):
+            bundle["mppi_motor_bench_bounds"] = bounds_payload
     if not bundle["counts_by_experiment"] and bundle["inventory"]:
         counts: dict[str, int] = {}
         for row in bundle["inventory"]:
