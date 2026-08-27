@@ -283,9 +283,11 @@ def test_unexpected_residue_aborts_and_cleanup_after_a8(
     assert motor.a8_count == 1
 
 
-def test_unexpected_residue_after_completed_stop_does_not_duplicate_0x81(
+def test_unexpected_residue_after_completed_stop_still_issues_final_cleanup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Trial 0x81 does not satisfy the session-level abort cleanup stop."""
+
     motors = _install_fake(monkeypatch, residue_on_stop=_UNEXPECTED_0X92)
     code, summary, run_dir, motor = _run(
         tmp_path, monkeypatch, [_plan(1), _plan(2)], motors
@@ -295,7 +297,10 @@ def test_unexpected_residue_after_completed_stop_does_not_duplicate_0x81(
 
     assert code == 1
     assert "unexpected_residue" in _inter_trial_notes(rows)[0]["quality_flag"]
-    assert motor.stop_calls == 1
-    assert cleanup == []
-    assert summary["stop_cleanup_attempted"] is False
+    assert motor.stop_calls == 2
+    assert len(cleanup) == 1
+    assert summary["stop_cleanup_attempted"] is True
+    assert summary["final_cleanup_stop_attempted"] is True
+    assert summary["final_cleanup_stop_succeeded"] is True
+    assert summary["normal_trial_stop_issued_count"] == 1
     assert summary["motion_started"] is True

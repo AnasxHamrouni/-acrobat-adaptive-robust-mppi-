@@ -154,11 +154,24 @@ def run_campaign(
         "command_hex": command_hexes,
         "predicted_travel_deg": envelope.predicted_travel_deg,
         "stop_issued_count": 0,
+        "normal_trial_stop_issued_count": 0,
         "motion_started": False,
         "active_trial_id": None,
         "stop_cleanup_attempted": False,
         "stop_cleanup_succeeded": None,
         "stop_cleanup_failure": None,
+        "final_cleanup_stop_attempted": False,
+        "final_cleanup_stop_succeeded": None,
+        "final_cleanup_stop_failure": None,
+        "stop_field_semantics": (
+            "normal_trial_stop_issued_count counts per-trial 0x81. "
+            "final_cleanup_stop_* is the one session-level abort cleanup 0x81; "
+            "a normal trial stop does not satisfy it. "
+            "stop_cleanup_* is an alias of final_cleanup_stop_*. "
+            "stop_issued_count is normal_trial_stop_issued_count plus one if "
+            "the final cleanup 0x81 succeeded. 0x81 is stop, not active hold "
+            "or braking."
+        ),
         "abort_phase": None,
         "abort_event": None,
         "last_valid_0x92_monotonic_s": None,
@@ -238,7 +251,9 @@ def run_campaign(
         "last_valid_0x92_monotonic_s": None,
         "last_valid_angle_deg": None,
         "timeout_duration_s": None,
+        "run_a8_issued": False,
         "stop_cleanup_attempted": False,
+        "final_cleanup_stop_attempted": False,
         "telemetry": empty_telemetry_state() if telemetry_loss_mode else None,
     }
 
@@ -253,14 +268,30 @@ def run_campaign(
         )
         csv_log.write(payload)
 
-    def emit_cleanup_if_needed() -> None:
+    def emit_cleanup_if_needed(*, abnormal: bool | None = None) -> None:
+        """Session-level final 0x81 after any issued 0xA8 on abnormal exit.
+
+        Historical per-trial logic suppressed cleanup when the *active* trial
+        had already sent a normal 0x81 (``active_trial_stop_issued``). That is
+        why a telemetry-loss abort in ``post_stop`` recorded
+        ``stop_cleanup_attempted: False`` after several trial stops: the
+        post-stop 0x81 was a normal trial stop, not the final cleanup stop.
+        A normal trial 0x81 does not satisfy the abort cleanup requirement.
+        """
+
+        is_abnormal = abort_reason is not None if abnormal is None else bool(abnormal)
         if motor is None:
             return
-        if session.get("stop_cleanup_attempted"):
+        if session.get("final_cleanup_stop_attempted") or session.get("stop_cleanup_attempted"):
             return
         if not should_emit_campaign_stop(
-            motion_started=bool(session.get("active_a8_sent")),
+            motion_started=bool(session.get("run_a8_issued")),
             stop_issued=bool(session.get("active_trial_stop_issued")),
+            cleanup_attempted=bool(
+                session.get("final_cleanup_stop_attempted")
+                or session.get("stop_cleanup_attempted")
+            ),
+            abnormal_exit=is_abnormal,
         ):
             return
         _emit_cleanup_stop(
@@ -318,6 +349,9 @@ def run_campaign(
                 live_envelope.consume(plan.requested_delta_deg)
                 summary["motion_started"] = True
             if trial.get("stop_issued"):
+                summary["normal_trial_stop_issued_count"] = (
+                    int(summary.get("normal_trial_stop_issued_count") or 0) + 1
+                )
                 summary["stop_issued_count"] = int(summary["stop_issued_count"]) + 1
             if initial_angle is None:
                 initial_angle = trial.get("start_angle_deg")
@@ -488,10 +522,15 @@ def _emit_cleanup_stop(
     monotonic_fn: Callable[[], float],
     utc_fn: Callable[[], str],
 ) -> None:
-    """Exactly one best-effort 0x81; do not wait for a reply to classify it."""
+    """Exactly one session-level best-effort 0x81; do not wait for a reply.
+
+    Distinct from a normal per-trial stop. 0x81 is stop, not hold/braking.
+    """
 
     session["stop_cleanup_attempted"] = True
+    session["final_cleanup_stop_attempted"] = True
     summary["stop_cleanup_attempted"] = True
+    summary["final_cleanup_stop_attempted"] = True
     t_stop = monotonic_fn()
     t_stop_utc = utc_fn()
     status = "attempted"
@@ -500,13 +539,16 @@ def _emit_cleanup_stop(
         motor.stop()
         status = "sent"
         summary["stop_cleanup_succeeded"] = True
+        summary["final_cleanup_stop_succeeded"] = True
         summary["stop_issued_count"] = int(summary.get("stop_issued_count") or 0) + 1
         session["active_trial_stop_issued"] = True
     except Exception as exc:  # noqa: BLE001
         status = "failed"
         failure = f"{type(exc).__name__}: {exc}"
         summary["stop_cleanup_succeeded"] = False
+        summary["final_cleanup_stop_succeeded"] = False
         summary["stop_cleanup_failure"] = failure
+        summary["final_cleanup_stop_failure"] = failure
     row(
         phase=PHASE_ABORT_CLEANUP,
         event_type=EVENT_STOP,
@@ -604,7 +646,7 @@ def _run_trial(
     run_id: str,
     test_type: str,
     session: dict[str, Any],
-    emit_cleanup_fn: Callable[[], None],
+    emit_cleanup_fn: Callable[..., None],
     telemetry_loss_mode: bool = False,
 ) -> dict[str, Any]:
     command = build_incremental_angle(
@@ -754,8 +796,10 @@ def _run_trial(
         except CommunicationError as exc:
             if "timed out waiting for reply" in str(exc).lower():
                 session["active_a8_sent"] = True
+                session["run_a8_issued"] = True
             raise
         session["active_a8_sent"] = True
+        session["run_a8_issued"] = True
         session["t_command_s"] = t_cmd
         row(
             phase=PHASE_MOTION,
@@ -849,14 +893,14 @@ def _run_trial(
             )
         return record
     except KeyboardInterrupt:
-        emit_cleanup_fn()
+        emit_cleanup_fn(abnormal=True)
         record["abort_reason"] = record.get("abort_reason") or "interrupted"
         session["abort_phase"] = session.get("abort_phase") or PHASE_MOTION
         session["abort_event"] = session.get("abort_event") or EVENT_ABORT
         _complete_partial_trial(record, plan, times, angles, phases, t_cmd, start_angle)
         return record
     except (CommunicationError, OSError, TimeoutError) as exc:
-        emit_cleanup_fn()
+        emit_cleanup_fn(abnormal=True)
         record["abort_reason"] = record.get("abort_reason") or str(exc)
         if session.get("abort_phase") is None:
             session["abort_phase"] = PHASE_MOTION

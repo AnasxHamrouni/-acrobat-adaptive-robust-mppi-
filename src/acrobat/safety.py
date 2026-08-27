@@ -380,12 +380,22 @@ def validate_campaign_plan(
         )
 
 
-def should_emit_campaign_stop(*, motion_started: bool, stop_issued: bool) -> bool:
-    """Best-effort 0x81 for the *active* trial after a successful 0xA8.
+def should_emit_campaign_stop(
+    *,
+    motion_started: bool,
+    stop_issued: bool = False,
+    cleanup_attempted: bool = False,
+    abnormal_exit: bool = True,
+) -> bool:
+    """Whether to send the session-level final cleanup ``0x81``.
 
-    ``motion_started`` means this trial's 0xA8 was accepted. ``stop_issued``
-    means this trial already sent its 0x81. Prior completed trials' stops must
-    not suppress cleanup for a later aborted trial.
+    After any successful ``0xA8`` this run, every abnormal exit must attempt
+    exactly one best-effort stop. A normal per-trial ``0x81`` does **not**
+    satisfy that requirement (``stop_issued`` is accepted for compatibility
+    and ignored). ``0x81`` is a stop command, not active hold or braking.
     """
 
-    return bool(motion_started) and not bool(stop_issued)
+    del stop_issued
+    if not abnormal_exit or cleanup_attempted:
+        return False
+    return bool(motion_started)

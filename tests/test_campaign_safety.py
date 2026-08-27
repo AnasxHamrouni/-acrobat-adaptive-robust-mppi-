@@ -124,4 +124,10 @@ def test_high_speed_requires_flag_and_yaml() -> None:
 def test_stop_once_only_after_motion() -> None:
     assert should_emit_campaign_stop(motion_started=False, stop_issued=False) is False
     assert should_emit_campaign_stop(motion_started=True, stop_issued=False) is True
-    assert should_emit_campaign_stop(motion_started=True, stop_issued=True) is False
+    assert should_emit_campaign_stop(motion_started=True, stop_issued=True) is True
+    assert should_emit_campaign_stop(
+        motion_started=True, stop_issued=True, cleanup_attempted=True
+    ) is False
+    assert should_emit_campaign_stop(
+        motion_started=True, stop_issued=False, abnormal_exit=False
+    ) is False
