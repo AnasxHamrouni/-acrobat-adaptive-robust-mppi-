@@ -85,6 +85,7 @@ TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL = "extended_multi_revolution_reversal"
 # Diagnostic-only; not a motion campaign. Do not add to CAMPAIGN_TEST_TYPES.
 TEST_TELEMETRY_PROBE = "telemetry_probe"
 TEST_TORQUE_PROBE = "torque_probe"
+TEST_BACKDRIVE_PROBE = "backdrive_probe"
 
 CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_TRAVEL_ENVELOPE,

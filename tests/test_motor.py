@@ -248,6 +248,26 @@ def test_a1_probe_cap_and_zero_iq(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not any(bytes(msg.data)[0] == 0xA1 for msg in bus.sent)
 
 
+def test_a1_zero_allowed_with_backdrive_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    from acrobat.protocol import build_torque_closed_loop
+
+    reply = struct.pack("<BbhhH", 0xA1, 25, 0, 0, 1000)
+    bus = FakeBus()
+    bus.replies.append(can.Message(arbitration_id=0x141, data=reply, is_extended_id=False))
+    _install_bus(monkeypatch, bus)
+    with MotorCAN(
+        _config(),
+        armed=True,
+        dry_run=False,
+        allow_torque_closed_loop=True,
+        allow_torque_zero_iq=True,
+    ) as motor:
+        motor._stop_on_exit = False
+        motor.connect()
+        motor.send_payload(build_torque_closed_loop(0), expect_reply=True)
+    assert bytes(bus.sent[0].data) == build_torque_closed_loop(0)
+
+
 def test_a1_allowed_with_flag_and_tiny_iq(monkeypatch: pytest.MonkeyPatch) -> None:
     from acrobat.protocol import build_torque_closed_loop, parse_torque_closed_loop_reply
 

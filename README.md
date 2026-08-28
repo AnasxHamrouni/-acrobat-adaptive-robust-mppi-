@@ -412,6 +412,7 @@ Console scripts after install:
 - `acrobat-extended-motor-benchmark`
 - `acrobat-telemetry-probe`
 - `acrobat-torque-probe`
+- `acrobat-backdrive-probe`
 - `acrobat-summarize-run`
 - `acrobat-inspect-run`
 - `acrobat-analyze-benchmarks`
@@ -433,6 +434,8 @@ After any successful `0xA8` in a run, **abnormal** exit (timeout, telemetry-loss
 `acrobat-telemetry-probe` is a **telemetry-only** diagnostic. It transmits verified `0x92` queries and never sends `0xA8`, `0x81`, `0x88`, or other motion/stop/mode opcodes. Default is dry-run. Live requires `--confirm-live`. `--duration-s` is required (5–120 s). Query rate defaults to 10 Hz (bounded 5–20 Hz). Abort on five consecutive missed valid replies does **not** send `0x81`. See [docs/telemetry-probe.md](docs/telemetry-probe.md).
 
 `acrobat-torque-probe` is a **separate, opt-in** check of whether this MS12025 V3 implements LK V2.35 torque closed-loop `0xA1`. It is **not** a campaign test and does **not** claim newton-metres. Live requires `--confirm-live`, `--confirm-torque-probe`, typing `CONFIRM`, a free rotor, and 24 V / 2 A. Default `|iqControl|` is 8 (hard cap 32). Sequence: `0x9A` → baseline `0x9C`/`0x92` → `0x88` → one `0xA1` → short `0x9C`/`0x92` hold → `0x81`. Never `0xA8`/`0xA0`/`0xA2`/`0xA4`/`0x280`. See [docs/torque-probe.md](docs/torque-probe.md).
+
+`acrobat-backdrive-probe` tests **manual backdrivability** under the MPPI-intended zero-torque state: `0x88` + periodic `0xA1` with `iqControl=0` (default). Live requires `--confirm-live`, `--confirm-backdrive-probe`, typing `CONFIRM`, and slow manual backdrive during a 10–60 s window. See [docs/backdrive-probe.md](docs/backdrive-probe.md).
 
 Recommended **live** order for the **MPPI motor handbook** (skip the original 2 deg/s / ±0.25° campaign). Operator only; review after each mode. See [docs/mppi-motor-handbook.md](docs/mppi-motor-handbook.md).
 
