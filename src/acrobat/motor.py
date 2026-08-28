@@ -371,8 +371,10 @@ class MotorCAN:
         reply = self._transact(payload)
         return parse_torque_closed_loop_reply(reply)
 
-    def refresh_torque_closed_loop(self, iq_control: int) -> None:
-        """Re-send ``0xA1`` without waiting for a reply (MPPI-style refresh)."""
+    def refresh_torque_closed_loop(
+        self, iq_control: int, *, expect_reply: bool = True
+    ) -> None:
+        """Re-send ``0xA1``. Default waits for the reply to keep RX clean."""
 
         require_armed(self.armed, action="refresh torque closed-loop 0xA1")
         if not self.allow_torque_closed_loop:
@@ -380,6 +382,9 @@ class MotorCAN:
                 "Refusing 0xA1 refresh: allow_torque_closed_loop is False"
             )
         payload = build_torque_closed_loop(iq_control)
+        if expect_reply:
+            self._transact(payload)
+            return
         self._send(payload, expect_reply=False)
 
     def incremental_move(self, *, angle_deg: float, speed_dps: float) -> bytes:

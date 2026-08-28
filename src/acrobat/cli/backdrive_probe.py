@@ -63,13 +63,16 @@ def main(
         "--sample-hz",
         type=float,
         default=DEFAULT_SAMPLE_HZ,
-        help=f"0x9C/0x92 sample rate (default {DEFAULT_SAMPLE_HZ:g} Hz, max 20).",
+        help=f"0x9C/0x92 sample rate (default {DEFAULT_SAMPLE_HZ:g} Hz, max 10).",
     )
     parser.add_argument(
         "--torque-refresh-hz",
         type=float,
         default=DEFAULT_TORQUE_REFRESH_HZ,
-        help=f"0xA1 refresh rate during window (default {DEFAULT_TORQUE_REFRESH_HZ:g} Hz).",
+        help=(
+            f"0xA1 refresh rate (default {DEFAULT_TORQUE_REFRESH_HZ:g} Hz, max 20). "
+            "Each refresh waits for a reply before reads."
+        ),
     )
     args = parser.parse_args(argv)
     configure_logging(args.verbose)

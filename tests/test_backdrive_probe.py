@@ -130,15 +130,19 @@ def test_not_a_campaign_test_type() -> None:
 
 def test_validate_backdrive_args() -> None:
     assert validate_backdrive_probe_args(
-        iq_control=0, duration_s=20.0, sample_hz=20.0, torque_refresh_hz=20.0
-    ) == (0, 20.0, 20.0, 20.0)
+        iq_control=0, duration_s=20.0, sample_hz=10.0, torque_refresh_hz=10.0
+    ) == (0, 20.0, 10.0, 10.0)
     with pytest.raises(SafetyError):
         validate_backdrive_probe_args(
-            iq_control=8, duration_s=20.0, sample_hz=20.0, torque_refresh_hz=20.0
+            iq_control=8, duration_s=20.0, sample_hz=10.0, torque_refresh_hz=10.0
         )
     with pytest.raises(SafetyError):
         validate_backdrive_probe_args(
-            iq_control=0, duration_s=5.0, sample_hz=20.0, torque_refresh_hz=20.0
+            iq_control=0, duration_s=5.0, sample_hz=10.0, torque_refresh_hz=10.0
+        )
+    with pytest.raises(SafetyError):
+        validate_backdrive_probe_args(
+            iq_control=0, duration_s=20.0, sample_hz=20.0, torque_refresh_hz=10.0
         )
 
 
@@ -176,8 +180,8 @@ def test_dry_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         load_config(EXAMPLE),
         iq_control=0,
         duration_s=DEFAULT_DURATION_S,
-        sample_hz=20.0,
-        torque_refresh_hz=20.0,
+        sample_hz=10.0,
+        torque_refresh_hz=10.0,
         dry_run=True,
     )
     assert code == 0
@@ -192,7 +196,12 @@ def test_iq_zero_allowed_with_backdrive_flag(monkeypatch: pytest.MonkeyPatch) ->
     bus = BackdriveBus(backdrive=False)
     _install_bus(monkeypatch, bus)
     reply = struct.pack("<BbhhH", CMD_TORQUE_CLOSED_LOOP, 25, 0, 0, 1000)
-    bus.replies.append(can.Message(arbitration_id=0x141, data=reply, is_extended_id=False))
+    bus.replies.extend(
+        [
+            can.Message(arbitration_id=0x141, data=reply, is_extended_id=False),
+            can.Message(arbitration_id=0x141, data=reply, is_extended_id=False),
+        ]
+    )
     with MotorCAN(
         load_config(EXAMPLE),
         armed=True,
@@ -203,7 +212,7 @@ def test_iq_zero_allowed_with_backdrive_flag(monkeypatch: pytest.MonkeyPatch) ->
         motor._stop_on_exit = False
         motor.connect()
         got = motor.send_torque_closed_loop(0)
-        motor.refresh_torque_closed_loop(0)
+        motor.refresh_torque_closed_loop(0, expect_reply=True)
     assert got.current_raw == 0
     assert bytes(bus.sent[0].data) == build_torque_closed_loop(0)
 

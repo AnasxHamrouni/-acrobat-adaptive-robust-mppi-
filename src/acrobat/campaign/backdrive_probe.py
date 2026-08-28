@@ -46,13 +46,14 @@ DEFAULT_IQ_CONTROL = 0
 DEFAULT_DURATION_S = 20.0
 DURATION_MIN_S = 10.0
 DURATION_MAX_S = 60.0
-DEFAULT_SAMPLE_HZ = 20.0
+DEFAULT_SAMPLE_HZ = 10.0
 SAMPLE_HZ_MIN = 5.0
-SAMPLE_HZ_MAX = 20.0
-DEFAULT_TORQUE_REFRESH_HZ = 20.0
+SAMPLE_HZ_MAX = 10.0
+DEFAULT_TORQUE_REFRESH_HZ = 10.0
 TORQUE_REFRESH_HZ_MIN = 5.0
-TORQUE_REFRESH_HZ_MAX = 50.0
+TORQUE_REFRESH_HZ_MAX = 20.0
 POST_STOP_S = 0.5
+POST_TORQUE_ENTER_S = 0.05
 MOTION_MIN_RANGE_DEG = 0.5
 BACKDRIVE_RANGE_DEG = 1.0
 BACKDRIVE_SPEED_RAW = 1
@@ -481,6 +482,8 @@ def _run_live(
             note="initial 0xA1 had no accepted reply; continuing refresh attempts",
         )
 
+    sleep_fn(POST_TORQUE_ENTER_S)
+
     angles: list[float] = []
     currents: list[int] = []
     speeds: list[int] = []
@@ -501,19 +504,31 @@ def _run_live(
 
     while monotonic_fn() < window_end:
         now = monotonic_fn()
-        if now >= next_refresh:
-            motor.refresh_torque_closed_loop(iq_control)
-            torque_refresh_count += 1
-            if torque_refresh_count <= 3 or torque_refresh_count % 20 == 0:
+        due_refresh = now >= next_refresh
+        due_sample = now >= next_sample
+        if due_refresh:
+            try:
+                motor.refresh_torque_closed_loop(iq_control, expect_reply=True)
+            except CommunicationError as exc:
                 row(
                     phase="backdrive",
-                    event="a1_refresh",
+                    event="a1_refresh_timeout",
                     command="0xA1",
                     payload=build_torque_closed_loop(iq_control),
-                    note=f"refresh #{torque_refresh_count}",
+                    note=str(exc),
                 )
+            else:
+                torque_refresh_count += 1
+                if torque_refresh_count <= 3 or torque_refresh_count % 10 == 0:
+                    row(
+                        phase="backdrive",
+                        event="a1_refresh",
+                        command="0xA1",
+                        payload=build_torque_closed_loop(iq_control),
+                        note=f"refresh #{torque_refresh_count}",
+                    )
             next_refresh += refresh_period
-        if now >= next_sample:
+        if due_sample:
             s2 = motor.read_state2()
             ang = motor.read_multi_turn()
             angles.append(ang.angle_deg)
@@ -536,7 +551,8 @@ def _run_live(
                 angle_deg=ang.angle_deg,
             )
             next_sample += sample_period
-        sleep_fn(max(0.0, min(next_sample, next_refresh, window_end) - monotonic_fn()))
+        if not due_refresh and not due_sample:
+            sleep_fn(max(0.0, min(next_sample, next_refresh, window_end) - monotonic_fn()))
 
     row(
         phase="backdrive",

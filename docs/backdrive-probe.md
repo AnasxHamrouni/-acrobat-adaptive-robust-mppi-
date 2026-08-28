@@ -24,7 +24,7 @@ Default is **dry-run**. Live requires `--confirm-live`, `--confirm-backdrive-pro
 1. `0x9A` health + baseline `0x9C` / `0x92`
 2. `0x88` enable
 3. Initial `0xA1` with `iqControl=0`
-4. For `--duration-s` (default 20 s): refresh `0xA1` at `--torque-refresh-hz` and sample `0x9C`/`0x92` at `--sample-hz`
+4. For `--duration-s` (default 20 s): refresh `0xA1` at `--torque-refresh-hz` (default 10 Hz, **each refresh waits for a reply**) and sample `0x9C`/`0x92` at `--sample-hz` (default 10 Hz, max 10).
 5. `0x81` stop + short post-stop sample
 
 ## Verdicts
@@ -53,8 +53,8 @@ sudo bash scripts/bringup_can0.sh
 acrobat-backdrive-probe \
   --config configs/extended_can0.yaml \
   --duration-s 20 \
-  --sample-hz 20 \
-  --torque-refresh-hz 20 \
+  --sample-hz 10 \
+  --torque-refresh-hz 10 \
   --confirm-live \
   --confirm-backdrive-probe
 ```
