@@ -9,6 +9,10 @@ Safety rules enforced here:
 * Incremental ``0xA8`` is refused unless the session is armed. Read-only CLIs
   leave ``armed=False``. The incremental-position CLI arms only after
   ``--confirm-motion``.
+* Torque closed-loop ``0xA1`` is refused unless the session is armed **and**
+  ``allow_torque_closed_loop=True``. Only ``acrobat-torque-probe`` sets that
+  flag. Campaign CLIs never do. Packed ``|iqControl|`` is capped at
+  ``TORQUE_PROBE_MAX_ABS_IQ`` (32). ``iqControl=0`` is refused.
 * Stop ``0x81`` is always allowed and is sent on context-manager exit when
   ``safety.send_stop_on_exit`` is true (live sessions only).
 * Dry-run never opens a bus and never transmits.
@@ -30,6 +34,7 @@ from acrobat.exceptions import (
     CommunicationError,
     DryRunError,
     MotorNotArmedError,
+    SafetyError,
 )
 from acrobat.protocol import (
     BLOCKED_COMMANDS,
@@ -41,6 +46,7 @@ from acrobat.protocol import (
     CMD_READ_STATE1,
     CMD_READ_STATE2,
     CMD_STOP,
+    CMD_TORQUE_CLOSED_LOOP,
     DLC,
     EncoderReading,
     MultiTurnAngle,
@@ -50,6 +56,8 @@ from acrobat.protocol import (
     SingleTurnAngle,
     State1,
     State2,
+    TORQUE_PROBE_MAX_ABS_IQ,
+    TorqueClosedLoopReply,
     build_enable,
     build_incremental_angle,
     build_read_encoder,
@@ -58,14 +66,17 @@ from acrobat.protocol import (
     build_read_state1,
     build_read_state2,
     build_stop,
+    build_torque_closed_loop,
     classify_reply_frame,
     parse_encoder,
     parse_multi_turn,
     parse_single_turn,
     parse_state1,
     parse_state2,
+    parse_torque_closed_loop_reply,
     payload_hex,
     is_matching_reply,
+    torque_closed_loop_iq,
 )
 from acrobat.safety import require_armed, validate_incremental_move, warn_and_countdown
 
@@ -124,7 +135,11 @@ class MotorCAN:
     config:
         Validated bench configuration (interface, IDs, timeouts, safety).
     armed:
-        Must be True to send enable ``0x88``. Read-only CLIs leave this False.
+        Must be True to send enable ``0x88``, incremental ``0xA8``, or torque
+        ``0xA1``.
+    allow_torque_closed_loop:
+        Must be True to transmit ``0xA1``. Default False. Campaign sessions
+        never set this.
     dry_run:
         If True, no bus is opened and no frames are sent.
     """
@@ -135,10 +150,12 @@ class MotorCAN:
         *,
         armed: bool = False,
         dry_run: bool = False,
+        allow_torque_closed_loop: bool = False,
     ) -> None:
         self.config = config
         self.armed = armed
         self.dry_run = dry_run
+        self.allow_torque_closed_loop = allow_torque_closed_loop
         self._bus: can.BusABC | None = None
         self._enabled = False
         self._stop_on_exit = config.safety.send_stop_on_exit
@@ -328,9 +345,24 @@ class MotorCAN:
         """Low-level transmit with the allow-list applied.
 
         Incremental ``0xA8`` is allowed only when the session is armed.
+        Torque closed-loop ``0xA1`` is allowed only when the session is armed
+        and ``allow_torque_closed_loop`` is True.
         """
 
         return self._send(bytes(payload), expect_reply=expect_reply)
+
+    def send_torque_closed_loop(self, iq_control: int) -> TorqueClosedLoopReply:
+        """Send one tiny torque closed-loop command ``0xA1``. Requires the flag."""
+
+        require_armed(self.armed, action="send torque closed-loop 0xA1")
+        if not self.allow_torque_closed_loop:
+            raise BlockedCommandError(
+                "Refusing 0xA1: allow_torque_closed_loop is False "
+                "(campaign CLIs never enable this)"
+            )
+        payload = build_torque_closed_loop(iq_control)
+        reply = self._transact(payload)
+        return parse_torque_closed_loop_reply(reply)
 
     def incremental_move(self, *, angle_deg: float, speed_dps: float) -> bytes:
         """Send one incremental position command ``0xA8``. Requires armed."""
@@ -356,6 +388,8 @@ class MotorCAN:
             raise BlockedCommandError(f"Payload DLC must be {DLC}, got {len(payload)}")
         command = payload[0]
         self._assert_command_allowed(command)
+        if command == CMD_TORQUE_CLOSED_LOOP:
+            self._assert_torque_probe_payload(payload)
 
         if self.dry_run:
             logger.info(
@@ -395,6 +429,17 @@ class MotorCAN:
         return self._recv_matching(payload)
 
     def _assert_command_allowed(self, command: int) -> None:
+        if command == CMD_TORQUE_CLOSED_LOOP:
+            if not self.allow_torque_closed_loop:
+                raise BlockedCommandError(
+                    "Command 0xA1 (torque closed-loop) is blocked unless "
+                    "allow_torque_closed_loop is set (acrobat-torque-probe only)"
+                )
+            if not self.armed:
+                raise MotorNotArmedError(
+                    "Refusing to send torque 0xA1: MotorCAN is not armed"
+                )
+            return
         if command in BLOCKED_COMMANDS:
             raise BlockedCommandError(
                 f"Command 0x{command:02X} is blocked (PID/ROM/open-loop/motion)"
@@ -412,6 +457,22 @@ class MotorCAN:
         if command not in _READ_COMMANDS and command != CMD_ENABLE:
             raise BlockedCommandError(
                 f"Command 0x{command:02X} is not in the MotorCAN allow-list"
+            )
+
+    def _assert_torque_probe_payload(self, payload: bytes) -> None:
+        if payload[1:4] != b"\x00\x00\x00" or payload[6:8] != b"\x00\x00":
+            raise SafetyError(
+                "Refusing 0xA1 payload that is not DATA[1:4]=0 and DATA[6:8]=0"
+            )
+        iq = torque_closed_loop_iq(payload)
+        if iq == 0:
+            raise SafetyError(
+                "Refusing 0xA1 with iqControl=0 (no effort; query-shaped request)"
+            )
+        if abs(iq) > TORQUE_PROBE_MAX_ABS_IQ:
+            raise SafetyError(
+                f"Refusing 0xA1 |iqControl|={abs(iq)} "
+                f"(probe cap {TORQUE_PROBE_MAX_ABS_IQ}; vendor full-scale is ±2048)"
             )
 
     def _flush_rx(self) -> None:

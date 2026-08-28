@@ -21,6 +21,11 @@ Validated on one MS12025 V3 (node ID 1, command ID 0x141):
   Example: ``A8 00 0A 00 64 00 00 00`` is +1.00 deg at 10 deg/s.
   First-version bench command: ``A8 00 02 00 19 00 00 00`` is +0.25 deg at
   2 deg/s.
+* Torque closed-loop ``0xA1`` (LK V2.35): ``iqControl`` is a signed int16
+  little-endian in ``DATA[4:5]``, range −2048..2048; other data bytes are
+  zero. The vendor protocol documents this for MF / MH / MG. Support on
+  MS12025 V3 is **unconfirmed**. Packing does not transmit. Campaign CLIs
+  never send ``0xA1``. Multi-motor broadcast ``0x280`` is not implemented.
 * Multi-turn angle read ``0x92`` on this MS12025 V3 follows the LK V2.35 /
   MS-series CAN layout used by pyLKMotor ``read_multi_turn_angle`` (official
   ``can_protocol.pdf`` / LK Motor Tool V2.35), **not** RMD-X V3/V4:
@@ -53,7 +58,13 @@ CMD_READ_MULTI_TURN: Final[int] = 0x92
 CMD_READ_SINGLE_TURN: Final[int] = 0x94
 CMD_READ_STATE1: Final[int] = 0x9A
 CMD_READ_STATE2: Final[int] = 0x9C
+CMD_TORQUE_CLOSED_LOOP: Final[int] = 0xA1
 CMD_INCREMENTAL_ANGLE: Final[int] = 0xA8
+
+IQ_CONTROL_MIN: Final[int] = -2048
+IQ_CONTROL_MAX: Final[int] = 2048
+# MotorCAN / acrobat-torque-probe transmit cap. Vendor full-scale is ±2048.
+TORQUE_PROBE_MAX_ABS_IQ: Final[int] = 32
 
 ANGLE_LSB_DEG: Final[float] = 0.01
 SPEED_LSB_DPS: Final[float] = 1.0
@@ -81,8 +92,8 @@ BLOCKED_COMMANDS: Final[frozenset[int]] = frozenset(
         0x32,  # write PID to ROM
         0x34,  # write acceleration
         0x43,  # write acceleration (some firmware)
-        0xA0,  # open-loop / torque current
-        0xA1,  # speed closed-loop
+        0xA0,  # open-loop control (documented MS-series path; never sent)
+        0xA1,  # torque closed-loop (LK V2.35; MotorCAN may send only with a flag)
         0xA2,  # multi-turn absolute position
         0xA4,  # single-turn absolute position
         0xA6,  # incremental (older encoding)
@@ -246,6 +257,36 @@ def build_read_single_turn() -> bytes:
     return _zeros_command(CMD_READ_SINGLE_TURN)
 
 
+def build_torque_closed_loop(iq_control: int) -> bytes:
+    """Build torque-current closed-loop command ``0xA1``.
+
+    LK V2.35 layout: ``DATA[0]=0xA1``, ``DATA[1:4]=0``, ``DATA[4:6]`` signed
+    int16 little-endian ``iqControl`` (−2048..2048), ``DATA[6:8]=0``.
+
+    This function only packs bytes. It does not transmit and does not apply
+    the bench probe current cap. ``0xA1`` remains in ``BLOCKED_COMMANDS``;
+    ``MotorCAN`` will not send the frame unless ``allow_torque_closed_loop``
+    is set. Campaign CLIs never set that flag.
+    """
+
+    iq = int(iq_control)
+    if iq < IQ_CONTROL_MIN or iq > IQ_CONTROL_MAX:
+        raise ProtocolError(
+            f"iqControl {iq} is outside [{IQ_CONTROL_MIN}, {IQ_CONTROL_MAX}]"
+        )
+    payload = bytearray(DLC)
+    payload[0] = CMD_TORQUE_CLOSED_LOOP
+    payload[4:6] = iq.to_bytes(2, "little", signed=True)
+    return bytes(payload)
+
+
+def torque_closed_loop_iq(payload: Payload) -> int:
+    """Return the packed ``iqControl`` int16 from an ``0xA1`` command frame."""
+
+    raw = _as_payload(payload, expected_command=CMD_TORQUE_CLOSED_LOOP)
+    return int.from_bytes(raw[4:6], "little", signed=True)
+
+
 def build_incremental_angle(*, angle_deg: float, speed_dps: float) -> bytes:
     """Build incremental angle command ``0xA8`` with a speed limit.
 
@@ -386,6 +427,32 @@ class State2:
 
 
 @dataclass(frozen=True)
+class TorqueClosedLoopCommand:
+    """Parsed torque closed-loop **command** payload ``0xA1``."""
+
+    command: int
+    iq_control: int
+    payload: bytes
+
+
+@dataclass(frozen=True)
+class TorqueClosedLoopReply:
+    """Parsed torque closed-loop **reply** ``0xA1``.
+
+    Layout matches State 2: temperature int8, realized ``iq`` int16, speed
+    int16 (1 deg/s per LSB), encoder uint16. ``current_raw`` is **not**
+    treated as calibrated torque in newton-metres.
+    """
+
+    command: int
+    temperature_raw: int
+    current_raw: int
+    speed_raw: int
+    encoder: int
+    payload: bytes
+
+
+@dataclass(frozen=True)
 class AngleFieldCandidate:
     """One possible decode of an 0x92 payload.
 
@@ -505,6 +572,34 @@ def parse_state2(data: Payload) -> State2:
         "<BbhhH", payload
     )
     return State2(
+        command=command,
+        temperature_raw=temperature_raw,
+        current_raw=current_raw,
+        speed_raw=speed_raw,
+        encoder=encoder,
+        payload=payload,
+    )
+
+
+def parse_torque_closed_loop_command(data: Payload) -> TorqueClosedLoopCommand:
+    """Parse a host-to-motor ``0xA1`` command payload."""
+
+    payload = _as_payload(data, expected_command=CMD_TORQUE_CLOSED_LOOP)
+    return TorqueClosedLoopCommand(
+        command=payload[0],
+        iq_control=torque_closed_loop_iq(payload),
+        payload=payload,
+    )
+
+
+def parse_torque_closed_loop_reply(data: Payload) -> TorqueClosedLoopReply:
+    """Parse a motor ``0xA1`` reply. Fields are uncalibrated; not newton-metres."""
+
+    payload = _as_payload(data, expected_command=CMD_TORQUE_CLOSED_LOOP)
+    command, temperature_raw, current_raw, speed_raw, encoder = struct.unpack(
+        "<BbhhH", payload
+    )
+    return TorqueClosedLoopReply(
         command=command,
         temperature_raw=temperature_raw,
         current_raw=current_raw,

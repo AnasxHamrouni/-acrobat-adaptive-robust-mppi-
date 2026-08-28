@@ -51,7 +51,7 @@ These are implemented in software. They do not replace a physical e-stop, a curr
 3. **Import is inert.** Creating the package or `MotorCAN` does not open a bus. Frames are sent only after `connect()` / `with MotorCAN(...)`.
 4. **Stop on the way out.** Live `MotorCAN` context managers send stop `0x81` in `finally` (normal return, exception, Ctrl+C) when `safety.send_stop_on_exit` is true. `acrobat-estop` and `scripts/estop.sh` send `0x81` immediately.
 5. **State 1 gate.** Before encoder-noise sampling, State 1 is queried. The test aborts if the error byte is nonzero or voltage is outside `safety.voltage_min_v` / `safety.voltage_max_v`. Temperature is parsed but **not** used as a trip (unvalidated on this motor).
-6. **Allow-list only.** `MotorCAN` transmits `0x81`, `0x90`, `0x92`, `0x9A`, `0x9C`, `0x94`, and (if armed) `0x88` and `0xA8`. It blocks `0xA0` (open-loop), `0xA1`/`0xA2`/`0xA4`, PID/acceleration/ROM writes, and other motion modes. The incremental CLI never sends torque, velocity, absolute-position, or enable-only commands.
+6. **Allow-list only.** `MotorCAN` transmits `0x81`, `0x90`, `0x92`, `0x9A`, `0x9C`, `0x94`, and (if armed) `0x88` and `0xA8`. Torque closed-loop `0xA1` is transmitted **only** when `allow_torque_closed_loop=True` (`acrobat-torque-probe` only, `|iqControl|≤32`). It blocks `0xA0` (open-loop), `0xA2`/`0xA4`, PID/acceleration/ROM writes, multi-motor `0x280`, and other motion modes. Campaign CLIs never send `0xA1`. The incremental CLI never sends torque, velocity, absolute-position, or enable-only commands.
 7. **IDs and limits live in YAML.** Motor node ID, CAN interface, bitrate, voltage window, max increment, max/min speed, duration, repetitions, and countdown are not hardcoded as operational defaults in Python.
 8. **One motor.** Config describes a single node. The second actuator is broken; do not add it in software.
 9. **Software cannot limit PSU current.** Keep the bench supply at **24 V, 2 A** for low-energy tests. That limit is physical, not enforced here.
@@ -370,6 +370,7 @@ Standard classical CAN, DLC = 8.
 | Read state 1 | `0x9A` | Voltage + error byte |
 | Read state 2 | `0x9C` | Readable; current not treated as torque |
 | Incremental angle | `0xA8` | incremental-position-test, actuator-characterize, post-stop-drift |
+| Torque closed-loop | `0xA1` | `acrobat-torque-probe` only; MS-series support unconfirmed; not Nm |
 
 Encoder `0x90`: `DATA[2:3]` corrected, `DATA[4:5]` raw, `DATA[6:7]` offset, little-endian uint16. Observed offset `0x2D26` = 11558. Relation: `corrected = (raw - offset) mod 16384`.
 
@@ -381,7 +382,7 @@ MS12025 V3 replies on the command ID (`0x141` for node 1). A host query is `9A 0
 
 Validated `0xA8` layout (pyLKMotor `incremental_position_control` / LK V2.35): `DATA[1]=0x00`, `DATA[2:4]` speed uint16 LE (1 deg/s/LSB), `DATA[4:8]` increment int32 LE (0.01 deg/LSB). First-version command: `A8 00 02 00 19 00 00 00` = +0.25° at 2 deg/s; `A8 00 02 00 E7 FF FF FF` = −0.25° at 2 deg/s. Broader YAML example: `A8 00 0A 00 64 00 00 00` = +1.00° at 10 deg/s.
 
-Not implemented on purpose: open-loop `0xA0`, speed `0xA1`, absolute position `0xA2`/`0xA4`, PID writes, acceleration writes, ROM writes.
+LK V2.35 `0xA1` is **torque current closed-loop** (`iqControl` int16 LE in `DATA[4:5]`), documented for MF/MH/MG. MS12025 V3 support is unconfirmed. Campaign CLIs still never send it. `acrobat-torque-probe` is the only opt-in empirical check (tiny `iqControl`, rotor free). Open-loop `0xA0`, absolute position `0xA2`/`0xA4`, PID writes, acceleration writes, ROM writes, and multi-motor `0x280` remain unimplemented on purpose.
 
 ## Development
 
@@ -410,6 +411,7 @@ Console scripts after install:
 - `acrobat-motion-telemetry-loss-benchmark`
 - `acrobat-extended-motor-benchmark`
 - `acrobat-telemetry-probe`
+- `acrobat-torque-probe`
 - `acrobat-summarize-run`
 - `acrobat-inspect-run`
 - `acrobat-analyze-benchmarks`
@@ -429,6 +431,8 @@ After any successful `0xA8` in a run, **abnormal** exit (timeout, telemetry-loss
 `acrobat-extended-motor-benchmark` is a **separate, opt-in** suite for higher-speed (up to 20 deg/s with `--allow-high-speed`, 50 deg/s with `--allow-very-high-speed`, or 120 deg/s with `--allow-extreme-speed`) and longer-travel characterization. Existing campaign CLIs keep the 10 deg/s hard cap. YAML `safety.max_speed_dps` still applies. Live requires `--confirm-live`, `--confirm-extended-motor-benchmark`, `--max-travel-deg`, and `--max-speed-dps`. Default is dry-run. Use `configs/extended_example.yaml` (virtual) for dry-run only; live hardware must use `configs/extended_can0.yaml` (`interface: socketcan`, `channel: can0`). Successful live startup logs `Opened socketcan can0`, never `Opened virtual can0`. See [docs/extended-motor-benchmark.md](docs/extended-motor-benchmark.md).
 
 `acrobat-telemetry-probe` is a **telemetry-only** diagnostic. It transmits verified `0x92` queries and never sends `0xA8`, `0x81`, `0x88`, or other motion/stop/mode opcodes. Default is dry-run. Live requires `--confirm-live`. `--duration-s` is required (5–120 s). Query rate defaults to 10 Hz (bounded 5–20 Hz). Abort on five consecutive missed valid replies does **not** send `0x81`. See [docs/telemetry-probe.md](docs/telemetry-probe.md).
+
+`acrobat-torque-probe` is a **separate, opt-in** check of whether this MS12025 V3 implements LK V2.35 torque closed-loop `0xA1`. It is **not** a campaign test and does **not** claim newton-metres. Live requires `--confirm-live`, `--confirm-torque-probe`, typing `CONFIRM`, a free rotor, and 24 V / 2 A. Default `|iqControl|` is 8 (hard cap 32). Sequence: `0x9A` → baseline `0x9C`/`0x92` → `0x88` → one `0xA1` → short `0x9C`/`0x92` hold → `0x81`. Never `0xA8`/`0xA0`/`0xA2`/`0xA4`/`0x280`. See [docs/torque-probe.md](docs/torque-probe.md).
 
 Recommended **live** order for the **MPPI motor handbook** (skip the original 2 deg/s / ±0.25° campaign). Operator only; review after each mode. See [docs/mppi-motor-handbook.md](docs/mppi-motor-handbook.md).
 

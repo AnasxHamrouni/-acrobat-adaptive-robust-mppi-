@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import struct
 from pathlib import Path
 
 import can
@@ -199,6 +200,69 @@ def test_blocked_open_loop_a0(monkeypatch: pytest.MonkeyPatch) -> None:
     with MotorCAN(_config(), armed=True, dry_run=False) as motor:
         with pytest.raises(BlockedCommandError):
             motor.send_payload(bytes([0xA0, 0, 0, 0, 0, 0, 0, 0]))
+
+
+def test_a1_blocked_without_torque_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    from acrobat.protocol import build_torque_closed_loop
+
+    bus = FakeBus()
+    _install_bus(monkeypatch, bus)
+    payload = build_torque_closed_loop(8)
+    with MotorCAN(_config(), armed=True, dry_run=False) as motor:
+        with pytest.raises(BlockedCommandError):
+            motor.send_payload(payload)
+        with pytest.raises(BlockedCommandError):
+            motor.send_torque_closed_loop(8)
+    assert not any(bytes(msg.data)[0] == 0xA1 for msg in bus.sent)
+
+
+def test_a1_requires_armed_even_with_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    from acrobat.protocol import build_torque_closed_loop
+
+    bus = FakeBus()
+    _install_bus(monkeypatch, bus)
+    with MotorCAN(
+        _config(), armed=False, dry_run=False, allow_torque_closed_loop=True
+    ) as motor:
+        motor._stop_on_exit = False
+        with pytest.raises(MotorNotArmedError):
+            motor.send_payload(build_torque_closed_loop(8))
+    assert not any(bytes(msg.data)[0] == 0xA1 for msg in bus.sent)
+
+
+def test_a1_probe_cap_and_zero_iq(monkeypatch: pytest.MonkeyPatch) -> None:
+    from acrobat.exceptions import SafetyError
+    from acrobat.protocol import build_torque_closed_loop
+
+    bus = FakeBus()
+    _install_bus(monkeypatch, bus)
+    with MotorCAN(
+        _config(), armed=True, dry_run=False, allow_torque_closed_loop=True
+    ) as motor:
+        with pytest.raises(SafetyError):
+            motor.send_payload(build_torque_closed_loop(0))
+        with pytest.raises(SafetyError):
+            motor.send_payload(build_torque_closed_loop(2048))
+        with pytest.raises(SafetyError):
+            motor.send_torque_closed_loop(33)
+    assert not any(bytes(msg.data)[0] == 0xA1 for msg in bus.sent)
+
+
+def test_a1_allowed_with_flag_and_tiny_iq(monkeypatch: pytest.MonkeyPatch) -> None:
+    from acrobat.protocol import build_torque_closed_loop, parse_torque_closed_loop_reply
+
+    reply = struct.pack("<BbhhH", 0xA1, 25, 8, 1, 1000)
+    bus = FakeBus()
+    bus.replies.append(can.Message(arbitration_id=0x141, data=reply, is_extended_id=False))
+    _install_bus(monkeypatch, bus)
+    with MotorCAN(
+        _config(), armed=True, dry_run=False, allow_torque_closed_loop=True
+    ) as motor:
+        motor._stop_on_exit = False
+        got = motor.send_torque_closed_loop(8)
+    assert bytes(bus.sent[0].data) == build_torque_closed_loop(8)
+    assert parse_torque_closed_loop_reply(reply).current_raw == got.current_raw
+    assert got.current_raw == 8
 
 
 def test_read_state1_same_id_reply(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -179,6 +179,54 @@ def test_state2_layout() -> None:
     assert state.encoder == 4096
 
 
+def test_torque_closed_loop_pack_and_parse() -> None:
+    from acrobat.protocol import (
+        BLOCKED_COMMANDS,
+        CMD_TORQUE_CLOSED_LOOP,
+        IQ_CONTROL_MAX,
+        build_torque_closed_loop,
+        parse_torque_closed_loop_command,
+        parse_torque_closed_loop_reply,
+        torque_closed_loop_iq,
+    )
+
+    payload = build_torque_closed_loop(8)
+    assert payload == bytes([0xA1, 0, 0, 0, 8, 0, 0, 0])
+    assert payload_hex(payload) == "A1 00 00 00 08 00 00 00"
+    assert torque_closed_loop_iq(payload) == 8
+    assert parse_torque_closed_loop_command(payload).iq_control == 8
+    assert CMD_TORQUE_CLOSED_LOOP in BLOCKED_COMMANDS
+
+    negative = build_torque_closed_loop(-8)
+    assert negative == bytes([0xA1, 0, 0, 0, 0xF8, 0xFF, 0, 0])
+    assert torque_closed_loop_iq(negative) == -8
+
+    full = build_torque_closed_loop(IQ_CONTROL_MAX)
+    assert torque_closed_loop_iq(full) == 2048
+    with pytest.raises(ProtocolError):
+        build_torque_closed_loop(2049)
+
+    reply = struct.pack("<BbhhH", CMD_TORQUE_CLOSED_LOOP, 25, 8, 2, 1000)
+    parsed = parse_torque_closed_loop_reply(reply)
+    assert parsed.current_raw == 8
+    assert parsed.speed_raw == 2
+    assert parsed.encoder == 1000
+    assert classify_reply_frame(
+        arbitration_id=0x141,
+        data=payload,
+        expected_id=0x141,
+        expected_command=CMD_TORQUE_CLOSED_LOOP,
+        request=payload,
+    ) == REPLY_HOST_QUERY
+    assert classify_reply_frame(
+        arbitration_id=0x141,
+        data=reply,
+        expected_id=0x141,
+        expected_command=CMD_TORQUE_CLOSED_LOOP,
+        request=payload,
+    ) == REPLY_ACCEPTED
+
+
 def test_single_turn_angle() -> None:
     angle_lsb = 12345  # 123.45 deg
     payload = bytes([CMD_READ_SINGLE_TURN, 0, 0, 0]) + angle_lsb.to_bytes(
