@@ -324,27 +324,36 @@ def cmd_save(bus: BitbangOrbis, args: argparse.Namespace) -> int:
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--period-s", type=float, default=0.05)
-    p.add_argument("--sample-rising", action="store_true")
-    p.add_argument(
+def _common_flags() -> argparse.ArgumentParser:
+    """Shared SPI timing flags (valid before or after the subcommand)."""
+    c = argparse.ArgumentParser(add_help=False)
+    c.add_argument("--period-s", type=float, default=0.05)
+    c.add_argument("--sample-rising", action="store_true")
+    c.add_argument(
         "--multiturn",
         action=argparse.BooleanOptionalAction,
         default=True,
     )
-    p.add_argument("--nbytes", type=int, default=6)
-    p.add_argument("--half-us", type=float, default=8.0)
-    p.add_argument("--ts-us", type=float, default=150.0)
+    c.add_argument("--nbytes", type=int, default=6)
+    c.add_argument("--half-us", type=float, default=8.0)
+    c.add_argument("--ts-us", type=float, default=150.0)
+    return c
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = _common_flags()
+    p = argparse.ArgumentParser(description=__doc__, parents=[common])
     sub = p.add_subparsers(dest="cmd", required=False)
 
-    s = sub.add_parser("stream", help="Live read (default)")
+    s = sub.add_parser("stream", help="Live read (default)", parents=[common])
     s.add_argument("--csv", type=Path, default=None)
     s.add_argument("--duration-s", type=float, default=None)
 
-    sub.add_parser("selfcal", help="BRD09 self-calibration trigger")
-    sub.add_parser("zero-here", help="BRD09 set offset to current angle (RAM)")
-    sub.add_parser("save", help="BRD09 save config to NVM")
+    sub.add_parser("selfcal", help="BRD09 self-calibration trigger", parents=[common])
+    sub.add_parser(
+        "zero-here", help="BRD09 set offset to current angle (RAM)", parents=[common]
+    )
+    sub.add_parser("save", help="BRD09 save config to NVM", parents=[common])
     return p
 
 
