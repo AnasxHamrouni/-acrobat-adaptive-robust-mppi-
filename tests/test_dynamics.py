@@ -1,0 +1,110 @@
+"""Planar Acrobat EOM identities and rollout."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from acrobat.dynamics import AcrobatDynamics
+from acrobat.plant import load_plant, sample_plant
+from acrobat.sim_env import DelayFIFO, PlanarAcrobatEnv
+
+ROOT = Path(__file__).resolve().parents[1]
+PLANT = ROOT / "params" / "acrobat_plant.yaml"
+
+
+@pytest.fixture
+def plant():
+    return load_plant(PLANT)
+
+
+@pytest.fixture
+def dyn(plant):
+    return AcrobatDynamics.from_plant(plant)
+
+
+def test_effects_and_uncertainty_load(plant) -> None:
+    assert plant.effects.timestep_s == pytest.approx(0.002)
+    assert plant.effects.delay_s == pytest.approx(0.055)
+    assert plant.effects.delay_steps == 28
+    assert plant.effects.torque_gain == 1.0
+    assert plant.uncertainty.delay_s.status == "identified"
+    assert plant.uncertainty.damping_nms_rad.status == "unidentified"
+    assert plant.uncertainty.mass_rel.low == pytest.approx(0.95)
+
+
+def test_mass_spd_and_hanging_equilibrium(dyn) -> None:
+    mass = dyn.mass_matrix(np.zeros(2))
+    eig = np.linalg.eigvalsh(mass)
+    assert np.all(eig > 0)
+    assert dyn.gravity(np.zeros(2)) == pytest.approx(np.zeros(2), abs=1e-12)
+    qdd = dyn.accelerations(np.zeros(2), np.zeros(2), 0.0)
+    assert qdd == pytest.approx(np.zeros(2), abs=1e-10)
+
+
+def test_positive_q1_is_restoring(dyn) -> None:
+    qdd = dyn.accelerations(np.array([0.2, 0.0]), np.zeros(2), 0.0)
+    assert qdd[0] < 0.0
+
+
+def test_energy_conserved_rk4(dyn, plant) -> None:
+    dt = plant.effects.timestep_s
+    x = np.array([0.4, -0.25, 0.0, 0.0])
+    e0 = float(dyn.energy_from_state(x))
+    for _ in range(1500):
+        x = dyn.step_rk4(x, 0.0, dt)
+    e1 = float(dyn.energy_from_state(x))
+    assert abs(e1 - e0) / abs(e0) < 5e-5
+    assert np.all(np.isfinite(x))
+
+
+def test_saturation_and_gain(dyn, plant) -> None:
+    assert float(dyn.apply_input(10.0)) == pytest.approx(3.5)
+    assert float(dyn.apply_input(-10.0)) == pytest.approx(-3.5)
+    from dataclasses import replace
+
+    scaled = AcrobatDynamics.from_plant(
+        replace(plant, effects=replace(plant.effects, torque_gain=0.5))
+    )
+    assert float(scaled.apply_input(3.5)) == pytest.approx(1.75)
+
+
+def test_rollout_batch_shapes(dyn, plant) -> None:
+    dt = plant.effects.timestep_s
+    x0 = np.zeros((4, 4))
+    u = np.ones((4, 10))
+    traj = dyn.rollout(x0, u, dt)
+    assert traj.shape == (4, 11, 4)
+    traj1 = dyn.rollout(np.zeros(4), np.zeros(12), dt)
+    assert traj1.shape == (13, 4)
+
+
+def test_sample_plant_changes_inertial(plant) -> None:
+    drawn = sample_plant(plant, seed=7)
+    assert drawn.m1 != plant.m1 or drawn.m2 != plant.m2 or drawn.izz1 != plant.izz1
+    assert plant.uncertainty.mass_rel.low * plant.m1 <= drawn.m1 <= plant.uncertainty.mass_rel.high * plant.m1
+
+
+def test_delay_fifo() -> None:
+    fifo = DelayFIFO(2)
+    assert fifo.push(1.0) == 0.0
+    assert fifo.push(2.0) == 0.0
+    assert fifo.push(3.0) == 1.0
+    assert fifo.push(4.0) == 2.0
+    z = DelayFIFO(0)
+    assert z.push(1.5) == 1.5
+
+
+def test_planar_env_delay_and_clip(plant) -> None:
+    env = PlanarAcrobatEnv(plant, delay=True, encoder_noise=False, seed=0)
+    env.reset()
+    first = env.step(10.0)
+    assert first.u_applied == pytest.approx(0.0)
+    assert first.u_cmd == pytest.approx(10.0)
+    for _ in range(plant.effects.delay_steps - 1):
+        env.step(10.0)
+    after = env.step(10.0)
+    assert after.u_applied == pytest.approx(plant.tau_max_nm)
+    assert abs(after.u_applied) <= plant.tau_max_nm + 1e-12

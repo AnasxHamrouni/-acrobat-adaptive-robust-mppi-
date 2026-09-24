@@ -1,0 +1,9 @@
+# Nominal Acrobat simulation (YAML plant, no parameter sampling).
+# Delay FIFO is on; encoder noise is on. Damping/friction nominal 0.
+plant: params/acrobat_plant.yaml
+data_root: data/sim
+seed: 0
+sample: false
+delay: true
+encoder_noise: true
+duration_s: 4.0

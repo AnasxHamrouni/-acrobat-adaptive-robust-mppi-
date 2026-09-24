@@ -1,0 +1,9 @@
+# Evaluation plant sampled once from params/acrobat_plant.yaml uncertainty:.
+# Use for robust-MPPI true-plant trials later; not identified hardware.
+plant: params/acrobat_plant.yaml
+data_root: data/sim
+seed: 1
+sample: true
+delay: true
+encoder_noise: true
+duration_s: 4.0

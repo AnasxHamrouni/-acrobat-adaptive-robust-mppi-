@@ -1,0 +1,53 @@
+<!-- Generated from params/acrobat_plant.yaml. Do not edit numbers here;
+     change the YAML and run: python params/scale_inertia.py --mjcf -->
+<mujoco model="acrobat">
+  <compiler angle="radian" meshdir="/Users/anashamrouni/Documents/InnopolisUniversity/Bachelor/Thesis/ acrobat-adaptive-robust-mppi /sim/meshes" autolimits="true"/>
+  <option gravity="0.0 0.0 -9.81" timestep="0.002"/>
+  <statistic center="0 0 0" extent="0.856"/>
+  <visual>
+    <global azimuth="90" elevation="0" fovy="40" offwidth="960" offheight="960"/>
+    <headlight diffuse="0.7 0.7 0.7" ambient="0.3 0.3 0.3"/>
+  </visual>
+
+  <asset>
+    <mesh name="link1" file="link1-shoulder-joint.stl"/>
+    <mesh name="link2" file="link2-elbow-joint.stl"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 -0.4 1.2" dir="0 0.2 -1" diffuse="0.8 0.8 0.8"/>
+    <camera name="side" pos="0 -4.0125 0" xyaxes="1 0 0 0 0 1"/>
+    <geom name="world_origin" type="sphere" size="0.008" group="3" rgba="1 1 1 0" contype="0" conaffinity="0"/>
+
+    <body name="shoulder_mount" pos="0 0 0" xyaxes="0 0 -1 -1 0 0">
+      <body name="link1" pos="0 0 0">
+        <inertial pos="0.1504 0.0 -0.0009"
+                  mass="1.317"
+                  fullinertia="0.00303194244604 0.020086618705 0.0181916546763 0 -0.000126330935252 0"/>
+        <joint name="shoulder" type="hinge" axis="0 0 1" limited="true"
+               range="-3.1416 3.1416" damping="0" frictionloss="0"/>
+        <geom name="link1_visual" type="mesh" mesh="link1"
+              rgba="0.55 0.58 0.62 1" contype="0" conaffinity="0"/>
+        <geom name="link1_collision" type="capsule" fromto="0 0 0 0.335 0 0" size="0.02"
+              group="3" rgba="0.2 0.4 0.8 0"/>
+
+        <body name="link2" pos="0.335 0 0">
+          <inertial pos="0.0607 0.0 -0.008"
+                    mass="0.5"
+                    fullinertia="0.000170183798502 0.00289312457454 0.00272294077604 0 0.000340367597005 0"/>
+          <joint name="elbow" type="hinge" axis="0 0 1"
+                 damping="0" frictionloss="0"/>
+          <geom name="link2_visual" type="mesh" mesh="link2"
+                rgba="0.75 0.55 0.35 1" contype="0" conaffinity="0"/>
+          <geom name="link2_collision" type="capsule" fromto="0 0 0 0.2 0 0" size="0.015"
+                group="3" rgba="0.8 0.4 0.2 0"/>
+          <site name="distal_joint" pos="0.2 0 0" size="0.008" group="3" rgba="0.1 0.8 0.2 0"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="elbow_motor" joint="elbow" gear="1.0" ctrlrange="-3.5 3.5" ctrllimited="true"/>
+  </actuator>
+</mujoco>

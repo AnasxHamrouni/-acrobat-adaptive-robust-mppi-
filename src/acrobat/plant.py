@@ -1,0 +1,358 @@
+"""Load Acrobat plant YAML and apply uniform-density inertia scaling."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any, Mapping
+
+import numpy as np
+import yaml
+
+TENSOR_KEYS = ("ixx", "iyy", "izz", "ixy", "ixz", "iyz")
+STATUS_TAGS = frozenset({"identified", "datasheet", "engineering_bound", "unidentified"})
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_PLANT_PATH = REPO_ROOT / "params" / "acrobat_plant.yaml"
+
+
+class PlantError(ValueError):
+    """Invalid plant YAML or CAD / scale masses."""
+
+
+@dataclass(frozen=True)
+class InertiaTensor:
+    ixx: float
+    iyy: float
+    izz: float
+    ixy: float
+    ixz: float
+    iyz: float
+
+    def as_dict(self) -> dict[str, float]:
+        return {key: float(getattr(self, key)) for key in TENSOR_KEYS}
+
+    def scaled(self, scale: float) -> InertiaTensor:
+        return InertiaTensor(**{key: scale * getattr(self, key) for key in TENSOR_KEYS})
+
+    def mujoco_fullinertia(self) -> str:
+        """MuJoCo fullinertia attribute: Ixx Iyy Izz Ixy Ixz Iyz."""
+        return (
+            f"{self.ixx:.12g} {self.iyy:.12g} {self.izz:.12g} "
+            f"{self.ixy:.12g} {self.ixz:.12g} {self.iyz:.12g}"
+        )
+
+
+@dataclass(frozen=True)
+class LinkInertial:
+    name: str
+    frame: str
+    mass_scale_kg: float
+    mass_cad_kg: float
+    scale: float
+    com_m: tuple[float, float, float]
+    inertia_cad: InertiaTensor
+    inertia_used: InertiaTensor
+
+    @property
+    def i_planar_izz(self) -> float:
+        return self.inertia_used.izz
+
+    @property
+    def lc_m(self) -> float:
+        """Planar CoM distance along +X (joint CS)."""
+        return float(self.com_m[0])
+
+
+@dataclass(frozen=True)
+class EncoderEffects:
+    counts_per_rev: int
+    noise_std_counts: float
+    sample_dt_s: float
+
+    @property
+    def quant_rad(self) -> float:
+        return 2.0 * np.pi / float(self.counts_per_rev)
+
+    @property
+    def noise_std_rad(self) -> float:
+        return self.noise_std_counts * self.quant_rad
+
+
+@dataclass(frozen=True)
+class PlantEffects:
+    timestep_s: float
+    delay_s: float
+    torque_gain: float
+    belt_efficiency: float
+    damping_shoulder_nms_rad: float
+    damping_elbow_nms_rad: float
+    coulomb_shoulder_nm: float
+    coulomb_elbow_nm: float
+    coulomb_tanh_eps_rad_s: float
+    backlash_rad: float
+    encoder: EncoderEffects
+
+    @property
+    def delay_steps(self) -> int:
+        return int(round(self.delay_s / self.timestep_s))
+
+    @property
+    def transmission_gain(self) -> float:
+        return self.torque_gain * self.belt_efficiency
+
+
+@dataclass(frozen=True)
+class Bound:
+    low: float
+    high: float
+    status: str
+
+    def sample(self, rng: np.random.Generator) -> float:
+        if self.high < self.low:
+            raise PlantError(f"uncertainty bound high < low: {self}")
+        return float(rng.uniform(self.low, self.high))
+
+
+@dataclass(frozen=True)
+class PlantUncertainty:
+    mass_rel: Bound
+    lc_abs_m: Bound
+    izz1_rel: Bound
+    izz2_rel: Bound
+    damping_nms_rad: Bound
+    coulomb_nm: Bound
+    delay_s: Bound
+    torque_gain: Bound
+    belt_efficiency: Bound
+    backlash_rad: Bound
+
+
+@dataclass(frozen=True)
+class AcrobatPlant:
+    raw: dict[str, Any]
+    l1_m: float
+    l2_m: float
+    link1: LinkInertial
+    link2: LinkInertial
+    tau_max_nm: float
+    delay_mean_s: float
+    delay_robust_s: float
+    gravity_world_m_s2: tuple[float, float, float]
+    mujoco_gravity_m_s2: tuple[float, float, float]
+    mujoco_mount_xyaxes: tuple[float, float, float, float, float, float]
+    belt_ratio: float
+    effects: PlantEffects
+    uncertainty: PlantUncertainty
+
+    @property
+    def g(self) -> float:
+        return float(self.gravity_world_m_s2[0])
+
+    @property
+    def m1(self) -> float:
+        return self.link1.mass_scale_kg
+
+    @property
+    def m2(self) -> float:
+        return self.link2.mass_scale_kg
+
+    @property
+    def lc1(self) -> float:
+        return self.link1.lc_m
+
+    @property
+    def lc2(self) -> float:
+        return self.link2.lc_m
+
+    @property
+    def izz1(self) -> float:
+        return self.link1.i_planar_izz
+
+    @property
+    def izz2(self) -> float:
+        return self.link2.i_planar_izz
+
+
+def load_plant(path: Path | None = None) -> AcrobatPlant:
+    plant_path = Path(path) if path is not None else DEFAULT_PLANT_PATH
+    with plant_path.open(encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle)
+    if not isinstance(raw, dict):
+        raise PlantError(f"plant file is not a mapping: {plant_path}")
+    geometry = _mapping(raw, "geometry")
+    actuator = _mapping(raw, "actuator")
+    frames = _mapping(raw, "frames")
+    transmission = _mapping(raw, "transmission")
+    gravity = _vec3(frames["gravity_world_m_s2"])
+    mujoco = _mapping(frames, "mujoco")
+    mount = mujoco["mount_xyaxes"]
+    if not isinstance(mount, (list, tuple)) or len(mount) != 6:
+        raise PlantError("frames.mujoco.mount_xyaxes must have 6 components")
+    return AcrobatPlant(
+        raw=raw,
+        l1_m=float(geometry["l1_m"]),
+        l2_m=float(geometry["l2_m"]),
+        link1=_link_inertial(_mapping(raw, "link1")),
+        link2=_link_inertial(_mapping(raw, "link2")),
+        tau_max_nm=float(actuator["tau_max_nm"]),
+        delay_mean_s=float(actuator["delay_mean_s"]),
+        delay_robust_s=float(actuator["delay_robust_s"]),
+        gravity_world_m_s2=gravity,
+        mujoco_gravity_m_s2=_vec3(mujoco["gravity_m_s2"]),
+        mujoco_mount_xyaxes=tuple(float(v) for v in mount),
+        belt_ratio=float(transmission["belt_ratio"]),
+        effects=_effects(_mapping(raw, "effects")),
+        uncertainty=_uncertainty(_mapping(raw, "uncertainty")),
+    )
+
+
+def sample_plant(
+    plant: AcrobatPlant,
+    rng: np.random.Generator | None = None,
+    *,
+    seed: int | None = None,
+) -> AcrobatPlant:
+    """Draw a true-plant instance from ``uncertainty`` (evaluation plant)."""
+    if rng is None:
+        rng = np.random.default_rng(seed)
+    u = plant.uncertainty
+    m1 = plant.m1 * u.mass_rel.sample(rng)
+    m2 = plant.m2 * u.mass_rel.sample(rng)
+    com1 = (plant.lc1 + u.lc_abs_m.sample(rng), plant.link1.com_m[1], plant.link1.com_m[2])
+    com2 = (plant.lc2 + u.lc_abs_m.sample(rng), plant.link2.com_m[1], plant.link2.com_m[2])
+    i1 = plant.link1.inertia_used.scaled(u.izz1_rel.sample(rng))
+    i2 = plant.link2.inertia_used.scaled(u.izz2_rel.sample(rng))
+    damp1 = u.damping_nms_rad.sample(rng)
+    damp2 = u.damping_nms_rad.sample(rng)
+    fc1 = u.coulomb_nm.sample(rng)
+    fc2 = u.coulomb_nm.sample(rng)
+    effects = replace(
+        plant.effects,
+        delay_s=u.delay_s.sample(rng),
+        torque_gain=u.torque_gain.sample(rng),
+        belt_efficiency=u.belt_efficiency.sample(rng),
+        damping_shoulder_nms_rad=damp1,
+        damping_elbow_nms_rad=damp2,
+        coulomb_shoulder_nm=fc1,
+        coulomb_elbow_nm=fc2,
+        backlash_rad=u.backlash_rad.sample(rng),
+    )
+    return replace(
+        plant,
+        link1=replace(plant.link1, mass_scale_kg=m1, com_m=com1, inertia_used=i1),
+        link2=replace(plant.link2, mass_scale_kg=m2, com_m=com2, inertia_used=i2),
+        effects=effects,
+    )
+
+
+def compute_used_block(link: Mapping[str, Any]) -> dict[str, Any]:
+    inertial = _link_inertial(link)
+    com = inertial.com_m
+    return {
+        "mass_kg": inertial.mass_scale_kg,
+        "scale": inertial.scale,
+        "com_m": [com[0], com[1], com[2]],
+        "inertia_com": inertial.inertia_used.as_dict(),
+        "i_planar_izz": inertial.i_planar_izz,
+    }
+
+
+def apply_used_blocks(raw: dict[str, Any]) -> dict[str, Any]:
+    updated = dict(raw)
+    for name in ("link1", "link2"):
+        link = dict(_mapping(raw, name))
+        link["used"] = compute_used_block(link)
+        updated[name] = link
+    return updated
+
+
+def _effects(raw: Mapping[str, Any]) -> PlantEffects:
+    encoder = _mapping(raw, "encoder")
+    timestep = float(raw["timestep_s"])
+    if timestep <= 0.0:
+        raise PlantError("effects.timestep_s must be > 0")
+    return PlantEffects(
+        timestep_s=timestep,
+        delay_s=float(raw["delay_s"]),
+        torque_gain=float(raw["torque_gain"]),
+        belt_efficiency=float(raw["belt_efficiency"]),
+        damping_shoulder_nms_rad=float(raw["damping_shoulder_nms_rad"]),
+        damping_elbow_nms_rad=float(raw["damping_elbow_nms_rad"]),
+        coulomb_shoulder_nm=float(raw["coulomb_shoulder_nm"]),
+        coulomb_elbow_nm=float(raw["coulomb_elbow_nm"]),
+        coulomb_tanh_eps_rad_s=float(raw["coulomb_tanh_eps_rad_s"]),
+        backlash_rad=float(raw["backlash_rad"]),
+        encoder=EncoderEffects(
+            counts_per_rev=int(encoder["counts_per_rev"]),
+            noise_std_counts=float(encoder["noise_std_counts"]),
+            sample_dt_s=float(encoder["sample_dt_s"]),
+        ),
+    )
+
+
+def _uncertainty(raw: Mapping[str, Any]) -> PlantUncertainty:
+    return PlantUncertainty(
+        mass_rel=_bound(raw, "mass_rel"),
+        lc_abs_m=_bound(raw, "lc_abs_m"),
+        izz1_rel=_bound(raw, "izz1_rel"),
+        izz2_rel=_bound(raw, "izz2_rel"),
+        damping_nms_rad=_bound(raw, "damping_nms_rad"),
+        coulomb_nm=_bound(raw, "coulomb_nm"),
+        delay_s=_bound(raw, "delay_s"),
+        torque_gain=_bound(raw, "torque_gain"),
+        belt_efficiency=_bound(raw, "belt_efficiency"),
+        backlash_rad=_bound(raw, "backlash_rad"),
+    )
+
+
+def _bound(raw: Mapping[str, Any], key: str) -> Bound:
+    item = _mapping(raw, key)
+    status = str(item["status"])
+    if status not in STATUS_TAGS:
+        raise PlantError(f"uncertainty.{key}.status must be one of {sorted(STATUS_TAGS)}")
+    return Bound(low=float(item["low"]), high=float(item["high"]), status=status)
+
+
+def _link_inertial(link: Mapping[str, Any]) -> LinkInertial:
+    mass_scale = float(link["mass_scale_kg"])
+    mass_cad = float(link["mass_cad_kg"])
+    if mass_cad <= 0.0:
+        raise PlantError(f"{link.get('name', 'link')}: mass_cad_kg must be > 0")
+    if mass_scale <= 0.0:
+        raise PlantError(f"{link.get('name', 'link')}: mass_scale_kg must be > 0")
+    scale = mass_scale / mass_cad
+    com = _vec3(link["com_cad_m"])
+    inertia_cad = _tensor(link["inertia_com_cad"])
+    return LinkInertial(
+        name=str(link.get("name", "")),
+        frame=str(link.get("frame", "")),
+        mass_scale_kg=mass_scale,
+        mass_cad_kg=mass_cad,
+        scale=scale,
+        com_m=com,
+        inertia_cad=inertia_cad,
+        inertia_used=inertia_cad.scaled(scale),
+    )
+
+
+def _mapping(raw: Mapping[str, Any], key: str) -> Mapping[str, Any]:
+    value = raw.get(key)
+    if not isinstance(value, Mapping):
+        raise PlantError(f"missing mapping '{key}'")
+    return value
+
+
+def _vec3(value: Any) -> tuple[float, float, float]:
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        raise PlantError("expected a 3-vector")
+    return (float(value[0]), float(value[1]), float(value[2]))
+
+
+def _tensor(value: Any) -> InertiaTensor:
+    if not isinstance(value, Mapping):
+        raise PlantError("inertia tensor must be a mapping")
+    missing = [key for key in TENSOR_KEYS if key not in value]
+    if missing:
+        raise PlantError(f"inertia tensor missing {missing}")
+    return InertiaTensor(**{key: float(value[key]) for key in TENSOR_KEYS})

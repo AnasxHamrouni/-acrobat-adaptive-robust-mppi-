@@ -14,6 +14,7 @@ keywords = ["acrobat", "acrobot", "can", "socketcan", "lk-tech", "characterizati
 dependencies = [
     "python-can>=4.3",
     "PyYAML>=6.0",
+    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +24,9 @@ dev = [
 ]
 reports = [
     "matplotlib>=3.7",
+]
+sim = [
+    "mujoco>=3.1",
 ]
 
 [project.scripts]
@@ -47,6 +51,8 @@ acrobat-torque-probe = "acrobat.cli.torque_probe:main"
 acrobat-backdrive-probe = "acrobat.cli.backdrive_probe:main"
 acrobat-summarize-run = "acrobat.cli.summarize_run:main"
 acrobat-inspect-run = "acrobat.cli.inspect_run:main"
+acrobat-sim-verify = "acrobat.cli.sim_verify:main"
+acrobat-sim-mppi = "acrobat.cli.mppi_run:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

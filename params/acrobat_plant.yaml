@@ -1,0 +1,171 @@
+# Acrobat (Acrobot-style) plant parameters.
+# Edit CAD / hardware numbers here, then run:
+#   python params/scale_inertia.py --write
+#   python params/scale_inertia.py --mjcf
+# Methodology: params/METHODOLOGY.md
+#
+# Frames (SolidWorks joint CS, same as the mass-properties reports):
+#   +X  along the link, proximal joint → distal joint
+#   +Z  joint axis
+#   +Y  Z × X
+# Lengths are joint-to-joint, not mesh AABB / part tip.
+
+meta:
+  robot: acrobat
+  notes: >
+    Scale masses are ground truth. CAD mass is low because SolidWorks densities
+    do not match the physical parts; mass distribution is treated as the same
+    (uniform density scale). CoM is not scaled. Inertia tensor at CoM is scaled
+    by m_scale / m_cad. Planar inertia for 2D models is Izz (rotation about Z).
+  spreadsheet_izz_note: >
+    The hardware sheet values Izz1=0.0201 and Izz2=0.00289 were s * Iyy.
+    With Z as the joint axis those are the wrong planar scalars. Used planar
+    Izz is s * Lzz (0.01819 and 0.00272).
+
+frames:
+  link1_origin: shoulder-joint
+  link2_origin: elbow-joint
+  x: along_link_proximal_to_distal
+  z: joint_axis
+  planar_motion: XY
+  # Plant / SolidWorks: q=0 has both links along +X. Down is +X.
+  # Do not use this vector as MuJoCo option gravity — the Simulate GUI is Z-up.
+  gravity_world_m_s2: [9.81, 0.0, 0.0]
+  mujoco:
+    gravity_m_s2: [0.0, 0.0, -9.81]
+    # Shoulder mount: plant +X → world −Z (hanging), plant +Z (hinge) → world +Y.
+    mount_xyaxes: [0.0, 0.0, -1.0, -1.0, 0.0, 0.0]
+
+geometry:
+  l1_m: 0.335   # shoulder hinge → elbow hinge
+  l2_m: 0.20    # elbow hinge → empty distal hinge (not the STL tip)
+
+transmission:
+  belt_ratio: 1.0
+  description: 1:1 belt pulley
+
+# Nominal sim effects. Friction / damping / gain / backlash are NOT identified;
+# status tags live under uncertainty:. Zero means "omit from the EOM".
+effects:
+  timestep_s: 0.002
+  delay_s: 0.055
+  torque_gain: 1.0
+  belt_efficiency: 1.0
+  damping_shoulder_nms_rad: 0.0
+  damping_elbow_nms_rad: 0.0
+  coulomb_shoulder_nm: 0.0
+  coulomb_elbow_nm: 0.0
+  coulomb_tanh_eps_rad_s: 0.05
+  backlash_rad: 0.0
+  encoder:
+    counts_per_rev: 16384
+    noise_std_counts: 1.5
+    sample_dt_s: 0.002
+
+actuator:
+  joint: elbow
+  tau_max_nm: 3.5
+  tau_max_source: MS12025 V3 datasheet nominal (1.5 A, 24 V); unmeasured on hardware
+  tau_stall_nm: 5.0
+  tau_stall_note: Datasheet stall at 8.1 A; not reachable on the 24 V / 2 A bench PSU
+  delay_mean_s: 0.055
+  delay_robust_s: 0.11
+  delay_source: Pre-mount handbook 27 Aug 2026, 0xA8 to |dangle|>=0.02 deg (n=281)
+  delay_in_mjcf: false
+
+joints:
+  shoulder:
+    axis: [0.0, 0.0, 1.0]
+    actuated: false
+    limit_rad: [-3.1416, 3.1416]
+    limit_note: Encoder cable crosses this joint; not a measured mechanical stop
+  elbow:
+    axis: [0.0, 0.0, 1.0]
+    actuated: true
+    limit_rad: null
+    limit_note: No mechanical limit recorded
+
+# Visual bake (sim/align_meshes.py). Identity: STLs are already in the joint frames
+# (link1-components / link2-components, Sep 2026 re-export). Origin = hinge centre,
+# +X along the link, +Z = joint axis. Do not add a 90° rotation.
+visual:
+  meshes_baked: true
+  link1_mesh:
+    pos_m: [0.0, 0.0, 0.0]
+    euler_xyz_rad: [0.0, 0.0, 0.0]
+  link2_mesh:
+    pos_m: [0.0, 0.0, 0.0]
+    euler_xyz_rad: [0.0, 0.0, 0.0]
+
+open_items:
+  - joint damping / Coulomb friction (unmeasured; ranges are engineering bounds)
+  - belt efficiency and backlash (unidentified)
+  - command delay buffer in the control loop (FIFO in sim_env, not a MuJoCo filter)
+
+# Robust-MPPI experiment ranges, not claimed hardware identification.
+# status: identified | datasheet | engineering_bound | unidentified
+uncertainty:
+  mass_rel: {low: 0.95, high: 1.05, status: engineering_bound}
+  lc_abs_m: {low: -0.005, high: 0.005, status: engineering_bound}
+  izz1_rel: {low: 0.85, high: 1.15, status: engineering_bound}
+  izz2_rel: {low: 0.80, high: 1.20, status: engineering_bound}
+  damping_nms_rad: {low: 0.0, high: 0.05, status: unidentified}
+  coulomb_nm: {low: 0.0, high: 0.15, status: unidentified}
+  delay_s: {low: 0.02, high: 0.11, status: identified}
+  torque_gain: {low: 0.8, high: 1.0, status: unidentified}
+  belt_efficiency: {low: 0.85, high: 1.0, status: unidentified}
+  backlash_rad: {low: 0.0, high: 0.02, status: unidentified}
+
+link1:
+  name: link1
+  frame: shoulder-joint
+  mass_scale_kg: 1.317
+  mass_cad_kg: 1.0425
+  # CoM in shoulder-joint CS. Do not scale.
+  com_cad_m: [0.1504, 0.0000, -0.0009]
+  # Moments at CoM, aligned with shoulder-joint (SW "Lxx…Lzz").
+  inertia_com_cad:
+    ixx: 0.0024
+    iyy: 0.0159
+    izz: 0.0144
+    ixy: 0.0
+    ixz: -0.0001
+    iyz: 0.0
+  used:
+    mass_kg: 1.317
+    scale: 1.2633093525179855
+    com_m: [0.1504, 0.0, -0.0009]
+    inertia_com:
+      ixx: 0.003031942446043165
+      iyy: 0.02008661870503597
+      izz: 0.01819165467625899
+      ixy: 0.0
+      ixz: -0.00012633093525179855
+      iyz: 0.0
+    i_planar_izz: 0.01819165467625899
+
+link2:
+  name: link2
+  frame: elbow-joint
+  mass_scale_kg: 0.500
+  mass_cad_kg: 0.2938
+  com_cad_m: [0.0607, 0.0000, -0.0080]
+  inertia_com_cad:
+    ixx: 0.0001
+    iyy: 0.0017
+    izz: 0.0016
+    ixy: 0.0
+    ixz: 0.0002
+    iyz: 0.0
+  used:
+    mass_kg: 0.5
+    scale: 1.7018379850238257
+    com_m: [0.0607, 0.0, -0.008]
+    inertia_com:
+      ixx: 0.00017018379850238256
+      iyy: 0.0028931245745405037
+      izz: 0.002722940776038121
+      ixy: 0.0
+      ixz: 0.0003403675970047651
+      iyz: 0.0
+    i_planar_izz: 0.002722940776038121

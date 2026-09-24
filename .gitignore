@@ -29,14 +29,27 @@ plots/
 *.pdf
 *.svg
 *.csv
+!notebooks/figures/
+!notebooks/figures/**
 !tests/fixtures/**/*.csv
 !reports/pre_mount_motor_performance/**/*.png
 !reports/pre_mount_motor_performance/**/*.pdf
 !reports/pre_mount_motor_performance/**/*.svg
 !reports/pre_mount_motor_performance/**/*.csv
 
+# Local Orbis / hardware bring-up dumps (keep scripts/*.py tracked)
+orbis_*.log
+orbis_*.csv
+**/test_orbis*.csv
+**/test_orbis*.log
+
+# Vendor datasheets dropped in-tree (also covered by *.pdf above)
+docs/**/BRD*.pdf
+docs/vendor/
+
 # OS / editor
 .DS_Store
 .idea/
 .vscode/
 *.swp
+*~
