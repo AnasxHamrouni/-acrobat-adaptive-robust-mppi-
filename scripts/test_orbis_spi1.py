@@ -14,6 +14,7 @@ Boot overlay (once):
 
 BRD01: dummy/unknown MOSI command → 16-bit position+status + 8-bit inverted CRC.
 Status bits are active-low. CRC poly 0x97 (datasheet appendix / CRCD01).
+Pi SPI1 (bcm2835-aux) only accepts SPI mode 0 or 2 — default is 0.
 """
 
 from __future__ import annotations
@@ -74,7 +75,8 @@ def main() -> int:
     p.add_argument("--bus", type=int, default=1)
     p.add_argument("--device", type=int, default=0)
     p.add_argument("--hz", type=int, default=500_000)
-    p.add_argument("--mode", type=int, default=1, choices=(0, 1, 2, 3))
+    # Pi SPI1 is bcm2835-aux: only mode 0 or 2 (CPHA must be 0). Mode 1/3 → EINVAL.
+    p.add_argument("--mode", type=int, default=0, choices=(0, 2))
     p.add_argument("--period-s", type=float, default=0.1)
     args = p.parse_args()
 
@@ -89,9 +91,17 @@ def main() -> int:
         )
         return 1
 
-    spi.max_speed_hz = args.hz
-    spi.mode = args.mode
     spi.bits_per_word = 8
+    spi.max_speed_hz = args.hz
+    try:
+        spi.mode = args.mode
+    except OSError as exc:
+        print(
+            f"spi.mode={args.mode} rejected ({exc}). "
+            "On Pi SPI1 use --mode 0 (or 2).",
+            file=sys.stderr,
+        )
+        return 1
 
     print(
         f"Orbis on spidev{args.bus}.{args.device}  "
