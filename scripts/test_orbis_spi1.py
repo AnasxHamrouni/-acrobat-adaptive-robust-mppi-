@@ -1,28 +1,18 @@
 #!/usr/bin/env python3
-"""Orbis BR10 SPI smoke test per RLS BRD01 (short position frame).
+"""Orbis BR10 SPI smoke test per RLS BRD01 (short / multiturn frame).
 
-Wiring (Pi 4):
-  SCK  -> GPIO21 (pin 40)
-  MOSI -> GPIO20 (pin 38)
-  MISO -> GPIO19 (pin 35)
-  NCS  -> GPIO18 (pin 12)
-  Vdd  -> 5 V
-  GND  -> GND
+Wiring (Pi 4): SCK=GPIO21 MOSI=GPIO20 MISO=GPIO19 NCS=GPIO18, Vdd=5V, GND.
 
-BRD01:
-  - Mode 1 (CPOL=0, CPHA=1): change on rising SCK, sample on falling
-  - tS ≥ 9 µs (14B) after NCS↓ before first clock
-  - tP ≥ 20 µs NCS high between frames
-  - Short reply: 16-bit (pos<<2 | status) + 8-bit inverted CRC-8 (poly 0x97)
-  - Status bits active-low (b1=error, b0=warning)
+BRD01: Mode 1 (sample on falling SCK), tS≥9µs, tP≥20µs,
+16-bit (or 32-bit if 14M) position+status + inverted CRC-8 poly 0x97.
 
-Pi SPI1 hardware cannot do Mode 1 — this script bit-bangs Mode 1 by default.
-Do NOT load dtoverlay=spi1-1cs while bit-banging (pins must be free).
+Pi SPI1 cannot do Mode 1 — bit-bang only. Keep spi1-1cs overlay OFF.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 
@@ -46,9 +36,6 @@ CRC_TABLE = [
 ]
 
 NCS, MISO, MOSI, SCK = 18, 19, 20, 21
-TS_S = 50e-6  # ≥ 9 µs; longer helps if first byte was 0x00
-TP_S = 30e-6
-HALF_CLK_S = 2e-6  # slower bit-bang ≈ 250 kHz, more margin on Pi
 
 
 def crc8(data: bytes) -> int:
@@ -58,45 +45,105 @@ def crc8(data: bytes) -> int:
     return CRC_TABLE[t]
 
 
-def decode_word(word: int) -> tuple[int, float, bool, bool]:
+def decode_status_word(word: int) -> tuple[int, float, bool, bool]:
     pos = (word >> 2) & 0x3FFF
     error = (word & 0b10) == 0
     warn = (word & 0b01) == 0
-    deg = pos * 360.0 / 16384.0
-    return pos, deg, error, warn
+    return pos, pos * 360.0 / 16384.0, error, warn
 
 
-def try_align(raw: list[int]) -> tuple[int, int, float, bool, bool, bool, int]:
-    """Return (align, pos, deg, err, warn, crc_ok, word) for best BRD01 short frame.
+def bits_from_bytes(raw: list[int]) -> list[int]:
+    bits: list[int] = []
+    for b in raw:
+        for i in range(7, -1, -1):
+            bits.append((b >> i) & 1)
+    return bits
 
-    Tries starting offsets 0..(len-3) so a leading 0x00 shift still finds CRC.
-    """
-    best = None
-    for align in range(0, max(1, len(raw) - 2)):
-        if align + 3 > len(raw):
+
+def bytes_from_bits(bits: list[int]) -> list[int]:
+    out: list[int] = []
+    for i in range(0, len(bits) - 7, 8):
+        v = 0
+        for j in range(8):
+            v = (v << 1) | bits[i + j]
+        out.append(v)
+    return out
+
+
+def find_frame(raw: list[int], multiturn: bool) -> dict:
+    """Search bit offsets for a BRD01 frame with valid inverted CRC."""
+    bits = bits_from_bytes(raw)
+    payload_bits = 32 if multiturn else 16
+    frame_bits = payload_bits + 8
+    best = {
+        "ok": False,
+        "bit_align": 0,
+        "pos": 0,
+        "deg": 0.0,
+        "err": True,
+        "warn": True,
+        "multiturn": 0,
+        "word": 0,
+    }
+    for align in range(0, max(1, len(bits) - frame_bits + 1)):
+        chunk = bits[align : align + frame_bits]
+        if len(chunk) < frame_bits:
             break
-        b0, b1, b2 = raw[align], raw[align + 1], raw[align + 2]
-        word = (b0 << 8) | b1
-        pos, deg, err, warn = decode_word(word)
-        ok = ((b2 ^ 0xFF) == crc8(bytes((b0, b1))))
-        cand = (align, pos, deg, err, warn, ok, word)
+        data = bytes_from_bits(chunk)
+        if multiturn:
+            if len(data) < 5:
+                continue
+            mt = (data[0] << 8) | data[1]
+            word = (data[2] << 8) | data[3]
+            rx_crc = data[4]
+            payload = bytes(data[:4])
+        else:
+            if len(data) < 3:
+                continue
+            mt = 0
+            word = (data[0] << 8) | data[1]
+            rx_crc = data[2]
+            payload = bytes(data[:2])
+        ok = ((rx_crc ^ 0xFF) == crc8(payload))
+        pos, deg, err, warn = decode_status_word(word)
         if ok:
-            return cand
-        if best is None:
-            best = cand
-    assert best is not None
+            return {
+                "ok": True,
+                "bit_align": align,
+                "pos": pos,
+                "deg": deg,
+                "err": err,
+                "warn": warn,
+                "multiturn": mt,
+                "word": word,
+            }
+        if align == 8 and not multiturn:
+            # Common case from earlier logs: one leading zero byte.
+            best = {
+                "ok": False,
+                "bit_align": align,
+                "pos": pos,
+                "deg": deg,
+                "err": err,
+                "warn": warn,
+                "multiturn": mt,
+                "word": word,
+            }
     return best
 
 
 class BitbangOrbis:
-    def __init__(self, sample_on_falling: bool = True) -> None:
+    def __init__(self, *, mode1: bool, half_clk_s: float, ts_s: float, tp_s: float) -> None:
         try:
             import lgpio
         except ImportError as exc:
             raise SystemExit("Need: sudo apt install -y python3-lgpio") from exc
         self._lg = lgpio
         self._h = lgpio.gpiochip_open(0)
-        self._sample_falling = sample_on_falling
+        self._mode1 = mode1
+        self._half = half_clk_s
+        self._ts = ts_s
+        self._tp = tp_s
         lgpio.gpio_claim_output(self._h, NCS, 1)
         lgpio.gpio_claim_output(self._h, SCK, 0)
         lgpio.gpio_claim_output(self._h, MOSI, 0)
@@ -109,70 +156,89 @@ class BitbangOrbis:
     def xfer(self, tx: list[int]) -> list[int]:
         lg, h = self._lg, self._h
         lg.gpio_write(h, SCK, 0)
+        lg.gpio_write(h, MOSI, 0)
         lg.gpio_write(h, NCS, 0)
-        time.sleep(TS_S)
+        time.sleep(self._ts)
         rx: list[int] = []
         for byte_out in tx:
             byte_in = 0
             for i in range(8):
                 lg.gpio_write(h, MOSI, (byte_out >> (7 - i)) & 1)
-                if self._sample_falling:
-                    # Mode 1: rise (slave shifts) → fall (master samples)
+                if self._mode1:
+                    # Rise: slave updates MISO. Sample while high, then fall.
                     lg.gpio_write(h, SCK, 1)
-                    time.sleep(HALF_CLK_S)
-                    lg.gpio_write(h, SCK, 0)
+                    time.sleep(self._half)
                     bit = lg.gpio_read(h, MISO)
-                    time.sleep(HALF_CLK_S)
+                    lg.gpio_write(h, SCK, 0)
+                    time.sleep(self._half)
                 else:
-                    # Mode 0-ish: rise+sample
                     lg.gpio_write(h, SCK, 1)
-                    time.sleep(HALF_CLK_S)
+                    time.sleep(self._half)
                     bit = lg.gpio_read(h, MISO)
                     lg.gpio_write(h, SCK, 0)
-                    time.sleep(HALF_CLK_S)
+                    time.sleep(self._half)
                 byte_in = (byte_in << 1) | (1 if bit else 0)
             rx.append(byte_in)
         lg.gpio_write(h, NCS, 1)
-        time.sleep(TP_S)
+        time.sleep(self._tp)
         return rx
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--period-s", type=float, default=0.05)
+    p.add_argument("--sample-rising", action="store_true", help="Mode 0-style sample")
     p.add_argument(
-        "--sample-rising",
-        action="store_true",
-        help="Sample on rising edge (Mode 0 style) instead of Mode 1",
+        "--multiturn",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="14M multiturn frame (default True for BR10…14M…); use --no-multiturn for 14B",
     )
-    p.add_argument(
-        "--nbytes",
-        type=int,
-        default=4,
-        help="Bytes to clock (4 catches a 1-byte shift + CRC)",
-    )
+    p.add_argument("--nbytes", type=int, default=6)
+    p.add_argument("--half-us", type=float, default=5.0, help="Half-clock delay (µs)")
+    p.add_argument("--ts-us", type=float, default=100.0, help="NCS→first clock (µs)")
     args = p.parse_args()
 
-    # Clock enough zeros that a leading junk byte still leaves pos+CRC.
-    tx = [0x00] * max(3, args.nbytes)
-    bus = BitbangOrbis(sample_on_falling=not args.sample_rising)
-    edge = "falling/Mode1" if not args.sample_rising else "rising/Mode0"
-    print(f"Bit-bang SPI sample={edge}  GPIO 18/19/20/21  tS={TS_S*1e6:.0f}us")
-    time.sleep(0.2)
+    try:
+        os.nice(-10)
+    except PermissionError:
+        pass
 
+    bus = BitbangOrbis(
+        mode1=not args.sample_rising,
+        half_clk_s=args.half_us * 1e-6,
+        ts_s=args.ts_us * 1e-6,
+        tp_s=30e-6,
+    )
+    edge = "Mode1/falling-setup" if not args.sample_rising else "Mode0/rising"
+    print(
+        f"Bit-bang {edge}  tS={args.ts_us:.0f}us  half={args.half_us:.1f}us  "
+        f"multiturn={args.multiturn}"
+    )
+    time.sleep(0.2)
+    tx = [0x00] * max(3, args.nbytes)
+
+    ok_n = 0
+    n = 0
     try:
         while True:
             raw = bus.xfer(tx)
-            align, pos, deg, err, warn, crc_ok, word = try_align(raw)
+            fr = find_frame(raw, multiturn=args.multiturn)
+            n += 1
+            if fr["ok"]:
+                ok_n += 1
             hx = " ".join(f"{b:02X}" for b in raw)
+            rate = (100.0 * ok_n / n) if n else 0.0
             print(
-                f"raw=[{hx}]  align={align}  word=0x{word:04X}  "
-                f"pos={pos:5d}  {deg:7.2f}°  "
-                f"err={err} warn={warn} crc_ok={crc_ok}"
+                f"raw=[{hx}]  bit_align={fr['bit_align']:2d}  "
+                f"mt={fr['multiturn']:5d}  word=0x{fr['word']:04X}  "
+                f"pos={fr['pos']:5d}  {fr['deg']:7.2f}°  "
+                f"err={fr['err']} warn={fr['warn']}  "
+                f"crc_ok={fr['ok']}  ok_rate={rate:5.1f}%"
             )
             time.sleep(args.period_s)
     except KeyboardInterrupt:
-        print()
+        print(f"\nStopped. crc_ok {ok_n}/{n}")
     finally:
         bus.close()
     return 0
