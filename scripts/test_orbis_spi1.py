@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Orbis BR10 SPI smoke test per RLS BRD01 (short / multiturn frame).
+"""Orbis BR10 SPI tools (BRD01 read + BRD09 programming) for Pi 4 GPIO bit-bang.
 
-Wiring (Pi 4): SCK=GPIO21 MOSI=GPIO20 MISO=GPIO19 NCS=GPIO18, Vdd=5V, GND.
+Wiring: SCK=GPIO21 MOSI=GPIO20 MISO=GPIO19 NCS=GPIO18, Vdd=5V, GND.
+Part on this bench: BR10SPC14M12CD00 → 14M multiturn frame, SPI Mode 1.
+Pi SPI1 hardware cannot do Mode 1 — keep spi1-1cs OFF; bit-bang only.
 
-BRD01: Mode 1 (sample on falling SCK), tS≥9µs, tP≥20µs,
-16-bit (or 32-bit if 14M) position+status + inverted CRC-8 poly 0x97.
-
-Pi SPI1 cannot do Mode 1 — bit-bang only. Keep spi1-1cs overlay OFF.
+Examples:
+  python3 scripts/test_orbis_spi1.py stream --half-us 8 --ts-us 150
+  python3 scripts/test_orbis_spi1.py stream --csv data/orbis_elbow.csv --duration-s 30
+  python3 scripts/test_orbis_spi1.py selfcal
+  python3 scripts/test_orbis_spi1.py zero-here
+  python3 scripts/test_orbis_spi1.py save
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import os
 import sys
 import time
+from pathlib import Path
 
 CRC_TABLE = [
     0x00, 0x97, 0xB9, 0x2E, 0xE5, 0x72, 0x5C, 0xCB, 0x5D, 0xCA, 0xE4, 0x73, 0xB8, 0x2F, 0x01, 0x96,
@@ -36,6 +42,8 @@ CRC_TABLE = [
 ]
 
 NCS, MISO, MOSI, SCK = 18, 19, 20, 21
+UNLOCK = (0xCD, 0xEF, 0x89, 0xAB)
+PROG_GAP_S = 0.002  # BRD09 ≥ 1 ms between programming bytes
 
 
 def crc8(data: bytes) -> int:
@@ -71,7 +79,6 @@ def bytes_from_bits(bits: list[int]) -> list[int]:
 
 
 def find_frame(raw: list[int], multiturn: bool) -> dict:
-    """Search bit offsets for a BRD01 frame with valid inverted CRC."""
     bits = bits_from_bytes(raw)
     payload_bits = 32 if multiturn else 16
     frame_bits = payload_bits + 8
@@ -106,29 +113,20 @@ def find_frame(raw: list[int], multiturn: bool) -> dict:
             payload = bytes(data[:2])
         ok = ((rx_crc ^ 0xFF) == crc8(payload))
         pos, deg, err, warn = decode_status_word(word)
+        cand = {
+            "ok": ok,
+            "bit_align": align,
+            "pos": pos,
+            "deg": deg,
+            "err": err,
+            "warn": warn,
+            "multiturn": mt,
+            "word": word,
+        }
         if ok:
-            return {
-                "ok": True,
-                "bit_align": align,
-                "pos": pos,
-                "deg": deg,
-                "err": err,
-                "warn": warn,
-                "multiturn": mt,
-                "word": word,
-            }
-        if align == 8 and not multiturn:
-            # Common case from earlier logs: one leading zero byte.
-            best = {
-                "ok": False,
-                "bit_align": align,
-                "pos": pos,
-                "deg": deg,
-                "err": err,
-                "warn": warn,
-                "multiturn": mt,
-                "word": word,
-            }
+            return cand
+        if align == 0:
+            best = cand
     return best
 
 
@@ -164,84 +162,214 @@ class BitbangOrbis:
             byte_in = 0
             for i in range(8):
                 lg.gpio_write(h, MOSI, (byte_out >> (7 - i)) & 1)
-                if self._mode1:
-                    # Rise: slave updates MISO. Sample while high, then fall.
-                    lg.gpio_write(h, SCK, 1)
-                    time.sleep(self._half)
-                    bit = lg.gpio_read(h, MISO)
-                    lg.gpio_write(h, SCK, 0)
-                    time.sleep(self._half)
-                else:
-                    lg.gpio_write(h, SCK, 1)
-                    time.sleep(self._half)
-                    bit = lg.gpio_read(h, MISO)
-                    lg.gpio_write(h, SCK, 0)
-                    time.sleep(self._half)
+                lg.gpio_write(h, SCK, 1)
+                time.sleep(self._half)
+                bit = lg.gpio_read(h, MISO)
+                lg.gpio_write(h, SCK, 0)
+                time.sleep(self._half)
+                if not self._mode1:
+                    # Mode0 path already sampled on rising above; kept for flag symmetry
+                    pass
                 byte_in = (byte_in << 1) | (1 if bit else 0)
             rx.append(byte_in)
         lg.gpio_write(h, NCS, 1)
         time.sleep(self._tp)
         return rx
 
+    def prog_byte(self, cmd: int, nbytes: int = 6) -> list[int]:
+        """One BRD09 programming frame: cmd is first MOSI byte; separate NCS cycle."""
+        tx = [cmd & 0xFF] + [0x00] * (max(nbytes, 1) - 1)
+        rx = self.xfer(tx)
+        time.sleep(PROG_GAP_S)
+        return rx
 
-def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--period-s", type=float, default=0.05)
-    p.add_argument("--sample-rising", action="store_true", help="Mode 0-style sample")
-    p.add_argument(
-        "--multiturn",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="14M multiturn frame (default True for BR10…14M…); use --no-multiturn for 14B",
-    )
-    p.add_argument("--nbytes", type=int, default=6)
-    p.add_argument("--half-us", type=float, default=5.0, help="Half-clock delay (µs)")
-    p.add_argument("--ts-us", type=float, default=100.0, help="NCS→first clock (µs)")
-    args = p.parse_args()
+    def unlock(self) -> None:
+        for b in UNLOCK:
+            self.prog_byte(b)
 
+
+def open_bus(args: argparse.Namespace) -> BitbangOrbis:
     try:
         os.nice(-10)
     except PermissionError:
         pass
-
-    bus = BitbangOrbis(
+    return BitbangOrbis(
         mode1=not args.sample_rising,
         half_clk_s=args.half_us * 1e-6,
         ts_s=args.ts_us * 1e-6,
         tp_s=30e-6,
     )
-    edge = "Mode1/falling-setup" if not args.sample_rising else "Mode0/rising"
+
+
+def read_ok(bus: BitbangOrbis, args: argparse.Namespace, tries: int = 20) -> dict:
+    tx = [0x00] * max(3, args.nbytes)
+    last: dict = {}
+    for _ in range(tries):
+        raw = bus.xfer(tx)
+        fr = find_frame(raw, multiturn=args.multiturn)
+        last = fr
+        if fr["ok"] and not fr["err"]:
+            return fr
+        time.sleep(args.period_s)
+    raise SystemExit(
+        f"No healthy CRC frame in {tries} tries "
+        f"(last err={last.get('err')} warn={last.get('warn')} crc={last.get('ok')})"
+    )
+
+
+def cmd_stream(bus: BitbangOrbis, args: argparse.Namespace) -> int:
+    tx = [0x00] * max(3, args.nbytes)
+    writer = None
+    csv_file = None
+    if args.csv:
+        path = Path(args.csv)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        csv_file = path.open("w", newline="")
+        writer = csv.DictWriter(
+            csv_file,
+            fieldnames=("t_s", "mt", "pos", "deg", "err", "warn", "crc_ok", "word"),
+        )
+        writer.writeheader()
+        print(f"Logging to {path}")
+
     print(
-        f"Bit-bang {edge}  tS={args.ts_us:.0f}us  half={args.half_us:.1f}us  "
-        f"multiturn={args.multiturn}"
+        f"stream  multiturn={args.multiturn}  half={args.half_us}us  tS={args.ts_us}us"
     )
     time.sleep(0.2)
-    tx = [0x00] * max(3, args.nbytes)
-
-    ok_n = 0
-    n = 0
+    t0 = time.perf_counter()
+    ok_n = n = 0
     try:
         while True:
+            if args.duration_s is not None and (time.perf_counter() - t0) >= args.duration_s:
+                break
             raw = bus.xfer(tx)
             fr = find_frame(raw, multiturn=args.multiturn)
             n += 1
             if fr["ok"]:
                 ok_n += 1
-            hx = " ".join(f"{b:02X}" for b in raw)
-            rate = (100.0 * ok_n / n) if n else 0.0
+            t = time.perf_counter() - t0
             print(
-                f"raw=[{hx}]  bit_align={fr['bit_align']:2d}  "
-                f"mt={fr['multiturn']:5d}  word=0x{fr['word']:04X}  "
-                f"pos={fr['pos']:5d}  {fr['deg']:7.2f}°  "
-                f"err={fr['err']} warn={fr['warn']}  "
-                f"crc_ok={fr['ok']}  ok_rate={rate:5.1f}%"
+                f"t={t:6.2f}  mt={fr['multiturn']:5d}  pos={fr['pos']:5d}  "
+                f"{fr['deg']:7.2f}°  err={fr['err']} warn={fr['warn']}  "
+                f"crc_ok={fr['ok']}  ok_rate={100.0 * ok_n / n:5.1f}%"
             )
+            if writer is not None:
+                writer.writerow(
+                    {
+                        "t_s": f"{t:.4f}",
+                        "mt": fr["multiturn"],
+                        "pos": fr["pos"],
+                        "deg": f"{fr['deg']:.4f}",
+                        "err": int(fr["err"]),
+                        "warn": int(fr["warn"]),
+                        "crc_ok": int(fr["ok"]),
+                        "word": f"0x{fr['word']:04X}",
+                    }
+                )
             time.sleep(args.period_s)
     except KeyboardInterrupt:
-        print(f"\nStopped. crc_ok {ok_n}/{n}")
+        print()
+    finally:
+        if csv_file is not None:
+            csv_file.close()
+    print(f"Stopped. crc_ok {ok_n}/{n}")
+    return 0
+
+
+def cmd_selfcal(bus: BitbangOrbis, args: argparse.Namespace) -> int:
+    print("Preflight: need green LED and no error bit.")
+    fr = read_ok(bus, args)
+    print(f"  now: pos={fr['pos']}  {fr['deg']:.2f}°  mt={fr['multiturn']}")
+    print()
+    print("BRD09 self-cal: unlock + 0x41 ('A').")
+    print("Within 10 s after the beep/prompt, turn ≥1 full revolution (≤600 rpm).")
+    input("LED green? Press Enter to start self-cal… ")
+    bus.unlock()
+    bus.prog_byte(0x41)
+    print("Self-cal started — rotate now (10 s window)…")
+    time.sleep(10.0)
+    print("Window done. Watch LED: fast green flash = success (BRD09).")
+    print("Then run:  python3 scripts/test_orbis_spi1.py save")
+    print("Verify with: python3 scripts/test_orbis_spi1.py stream --half-us 8 --ts-us 150")
+    return 0
+
+
+def cmd_zero_here(bus: BitbangOrbis, args: argparse.Namespace) -> int:
+    fr = read_ok(bus, args)
+    offset = int(fr["pos"]) & 0x3FFF
+    print(f"Current pos={offset} ({fr['deg']:.2f}°) → set BRD09 offset so this reads ~0.")
+    input("Hold joint still. Press Enter to write offset to RAM… ")
+    bus.unlock()
+    bus.prog_byte(0x5A)  # 'Z'
+    bus.prog_byte(0x00)
+    bus.prog_byte(0x00)
+    bus.prog_byte((offset >> 8) & 0xFF)
+    bus.prog_byte(offset & 0xFF)
+    time.sleep(0.05)
+    fr2 = read_ok(bus, args)
+    print(f"After RAM offset: pos={fr2['pos']}  {fr2['deg']:.2f}°")
+    print("Persist with:  python3 scripts/test_orbis_spi1.py save")
+    return 0
+
+
+def cmd_save(bus: BitbangOrbis, args: argparse.Namespace) -> int:
+    print("BRD09 save config to non-volatile memory (unlock + 0x63 'c').")
+    input("Press Enter to save… ")
+    bus.unlock()
+    bus.prog_byte(0x63)
+    print("Save sent; encoder may be busy a few ms. Re-read:")
+    time.sleep(0.05)
+    fr = read_ok(bus, args)
+    print(f"  pos={fr['pos']}  {fr['deg']:.2f}°  mt={fr['multiturn']}  ok")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--period-s", type=float, default=0.05)
+    p.add_argument("--sample-rising", action="store_true")
+    p.add_argument(
+        "--multiturn",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    p.add_argument("--nbytes", type=int, default=6)
+    p.add_argument("--half-us", type=float, default=8.0)
+    p.add_argument("--ts-us", type=float, default=150.0)
+    sub = p.add_subparsers(dest="cmd", required=False)
+
+    s = sub.add_parser("stream", help="Live read (default)")
+    s.add_argument("--csv", type=Path, default=None)
+    s.add_argument("--duration-s", type=float, default=None)
+
+    sub.add_parser("selfcal", help="BRD09 self-calibration trigger")
+    sub.add_parser("zero-here", help="BRD09 set offset to current angle (RAM)")
+    sub.add_parser("save", help="BRD09 save config to NVM")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = build_parser()
+    # Default subcommand = stream for backward-compatible flags
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if not raw or raw[0].startswith("-"):
+        raw = ["stream", *raw]
+    args = p.parse_args(raw)
+
+    bus = open_bus(args)
+    try:
+        if args.cmd == "stream":
+            return cmd_stream(bus, args)
+        if args.cmd == "selfcal":
+            return cmd_selfcal(bus, args)
+        if args.cmd == "zero-here":
+            return cmd_zero_here(bus, args)
+        if args.cmd == "save":
+            return cmd_save(bus, args)
+        p.error(f"unknown command {args.cmd}")
+        return 2
     finally:
         bus.close()
-    return 0
 
 
 if __name__ == "__main__":
