@@ -277,10 +277,13 @@ def cmd_stream(bus: BitbangOrbis, args: argparse.Namespace) -> int:
             if fr["ok"]:
                 ok_n += 1
             t = time.perf_counter() - t0
+            raw_s = ""
+            if args.show_raw or not fr["ok"]:
+                raw_s = "  raw=" + " ".join(f"{b:02X}" for b in raw)
             print(
                 f"t={t:6.2f}  mt={fr['multiturn']:5d}  pos={fr['pos']:5d}  "
                 f"{fr['deg']:7.2f}°  err={fr['err']} warn={fr['warn']}  "
-                f"crc_ok={fr['ok']}  ok_rate={100.0 * ok_n / n:5.1f}%"
+                f"crc_ok={fr['ok']}  ok_rate={100.0 * ok_n / n:5.1f}%{raw_s}"
             )
             if writer is not None:
                 writer.writerow(
@@ -387,6 +390,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("stream", help="Live read (default)", parents=[common])
     s.add_argument("--csv", type=Path, default=None)
     s.add_argument("--duration-s", type=float, default=None)
+    s.add_argument(
+        "--show-raw",
+        action="store_true",
+        help="Always print raw SPI bytes (also printed automatically on CRC fail)",
+    )
 
     sub.add_parser("selfcal", help="BRD09 self-calibration trigger", parents=[common])
     sub.add_parser(
