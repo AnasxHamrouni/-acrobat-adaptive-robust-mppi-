@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Orbis BR10 SPI tools (BRD01 read + BRD09 programming) for Pi 4 GPIO bit-bang.
 
-Wiring: SCK=GPIO21 MOSI=GPIO20 MISO=GPIO19 NCS=GPIO18, Vdd=5V, GND.
-Part on this bench: BR10SPC14M12CD00 → 14M multiturn frame, SPI Mode 1.
+Shared bus: SCK=GPIO21 MOSI=GPIO20 MISO=GPIO19, Vdd=5V, GND.
+NCS: elbow=GPIO18 (default), shoulder=GPIO16. Idle CS lines are held high.
+Part: BR10SPC14M12CD00 → 14M multiturn frame, SPI Mode 1.
 Pi SPI1 hardware cannot do Mode 1 — keep spi1-1cs OFF; bit-bang only.
 
 Examples:
   python3 scripts/test_orbis_spi1.py stream --half-us 8 --ts-us 150
-  python3 scripts/test_orbis_spi1.py stream --csv data/orbis_elbow.csv --duration-s 30
-  python3 scripts/test_orbis_spi1.py selfcal
-  python3 scripts/test_orbis_spi1.py zero-here
-  python3 scripts/test_orbis_spi1.py save
+  python3 scripts/test_orbis_spi1.py stream --ncs 16 --csv data/orbis_shoulder.csv --duration-s 30
+  python3 scripts/test_orbis_spi1.py selfcal --ncs 16
+  python3 scripts/test_orbis_spi1.py zero-here --ncs 16
+  python3 scripts/test_orbis_spi1.py save --ncs 16
 """
 
 from __future__ import annotations
@@ -41,7 +42,11 @@ CRC_TABLE = [
     0xAA, 0x3D, 0x13, 0x84, 0x4F, 0xD8, 0xF6, 0x61, 0xF7, 0x60, 0x4E, 0xD9, 0x12, 0x85, 0xAB, 0x3C,
 ]
 
-NCS, MISO, MOSI, SCK = 18, 19, 20, 21
+MISO, MOSI, SCK = 19, 20, 21
+NCS_ELBOW = 18
+NCS_SHOULDER = 16
+# Always drive both known CS pins high when idle so a floating second Orbis cannot talk.
+KNOWN_NCS = (NCS_ELBOW, NCS_SHOULDER)
 UNLOCK = (0xCD, 0xEF, 0x89, 0xAB)
 PROG_GAP_S = 0.002  # BRD09 ≥ 1 ms between programming bytes
 
@@ -131,31 +136,51 @@ def find_frame(raw: list[int], multiturn: bool) -> dict:
 
 
 class BitbangOrbis:
-    def __init__(self, *, mode1: bool, half_clk_s: float, ts_s: float, tp_s: float) -> None:
+    def __init__(
+        self,
+        *,
+        ncs: int,
+        hold_ncs_high: tuple[int, ...] = KNOWN_NCS,
+        mode1: bool,
+        half_clk_s: float,
+        ts_s: float,
+        tp_s: float,
+    ) -> None:
         try:
             import lgpio
         except ImportError as exc:
             raise SystemExit("Need: sudo apt install -y python3-lgpio") from exc
         self._lg = lgpio
         self._h = lgpio.gpiochip_open(0)
+        self._ncs = int(ncs)
         self._mode1 = mode1
         self._half = half_clk_s
         self._ts = ts_s
         self._tp = tp_s
-        lgpio.gpio_claim_output(self._h, NCS, 1)
+        # Claim every known CS as output high first; active CS is still among them.
+        claimed: set[int] = set()
+        for pin in (*hold_ncs_high, self._ncs):
+            if pin in claimed:
+                continue
+            lgpio.gpio_claim_output(self._h, pin, 1)
+            claimed.add(pin)
+        self._all_ncs = tuple(sorted(claimed))
         lgpio.gpio_claim_output(self._h, SCK, 0)
         lgpio.gpio_claim_output(self._h, MOSI, 0)
         lgpio.gpio_claim_input(self._h, MISO)
 
     def close(self) -> None:
-        self._lg.gpio_write(self._h, NCS, 1)
+        for pin in self._all_ncs:
+            self._lg.gpio_write(self._h, pin, 1)
         self._lg.gpiochip_close(self._h)
 
     def xfer(self, tx: list[int]) -> list[int]:
         lg, h = self._lg, self._h
+        ncs = self._ncs
         lg.gpio_write(h, SCK, 0)
         lg.gpio_write(h, MOSI, 0)
-        lg.gpio_write(h, NCS, 0)
+        for pin in self._all_ncs:
+            lg.gpio_write(h, pin, 0 if pin == ncs else 1)
         time.sleep(self._ts)
         rx: list[int] = []
         for byte_out in tx:
@@ -172,7 +197,8 @@ class BitbangOrbis:
                     pass
                 byte_in = (byte_in << 1) | (1 if bit else 0)
             rx.append(byte_in)
-        lg.gpio_write(h, NCS, 1)
+        for pin in self._all_ncs:
+            lg.gpio_write(h, pin, 1)
         time.sleep(self._tp)
         return rx
 
@@ -193,7 +219,10 @@ def open_bus(args: argparse.Namespace) -> BitbangOrbis:
         os.nice(-10)
     except PermissionError:
         pass
+    print(f"NCS=GPIO{args.ncs}  (idle high: {', '.join(f'GPIO{p}' for p in KNOWN_NCS)})")
     return BitbangOrbis(
+        ncs=args.ncs,
+        hold_ncs_high=KNOWN_NCS,
         mode1=not args.sample_rising,
         half_clk_s=args.half_us * 1e-6,
         ts_s=args.ts_us * 1e-6,
@@ -289,8 +318,11 @@ def cmd_selfcal(bus: BitbangOrbis, args: argparse.Namespace) -> int:
     print("Self-cal started — rotate now (10 s window)…")
     time.sleep(10.0)
     print("Window done. Watch LED: fast green flash = success (BRD09).")
-    print("Then run:  python3 scripts/test_orbis_spi1.py save")
-    print("Verify with: python3 scripts/test_orbis_spi1.py stream --half-us 8 --ts-us 150")
+    ncs = f" --ncs {args.ncs}" if args.ncs != NCS_ELBOW else ""
+    print(f"Then run:  python3 scripts/test_orbis_spi1.py save{ncs}")
+    print(
+        f"Verify with: python3 scripts/test_orbis_spi1.py stream{ncs} --half-us 8 --ts-us 150"
+    )
     return 0
 
 
@@ -308,7 +340,8 @@ def cmd_zero_here(bus: BitbangOrbis, args: argparse.Namespace) -> int:
     time.sleep(0.05)
     fr2 = read_ok(bus, args)
     print(f"After RAM offset: pos={fr2['pos']}  {fr2['deg']:.2f}°")
-    print("Persist with:  python3 scripts/test_orbis_spi1.py save")
+    ncs = f" --ncs {args.ncs}" if args.ncs != NCS_ELBOW else ""
+    print(f"Persist with:  python3 scripts/test_orbis_spi1.py save{ncs}")
     return 0
 
 
@@ -337,6 +370,12 @@ def _common_flags() -> argparse.ArgumentParser:
     c.add_argument("--nbytes", type=int, default=6)
     c.add_argument("--half-us", type=float, default=8.0)
     c.add_argument("--ts-us", type=float, default=150.0)
+    c.add_argument(
+        "--ncs",
+        type=int,
+        default=NCS_ELBOW,
+        help=f"Chip-select BCM pin (elbow={NCS_ELBOW}, shoulder={NCS_SHOULDER})",
+    )
     return c
 
 
