@@ -338,20 +338,33 @@ def cmd_selfcal(bus: BitbangOrbis, args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_zero_here(bus: BitbangOrbis, args: argparse.Namespace) -> int:
-    fr = read_ok(bus, args)
-    offset = int(fr["pos"]) & 0x3FFF
-    print(f"Current pos={offset} ({fr['deg']:.2f}°) → set BRD09 offset so this reads ~0.")
-    input("Hold joint still. Press Enter to write offset to RAM… ")
+def write_pos_offset(bus: BitbangOrbis, counts: int) -> None:
+    """BRD09 absolute Pos_offset (0..16383). Replaces the register; it does not add."""
+    counts &= 0x3FFF
     bus.unlock()
     bus.prog_byte(0x5A)  # 'Z'
     bus.prog_byte(0x00)
     bus.prog_byte(0x00)
-    bus.prog_byte((offset >> 8) & 0xFF)
-    bus.prog_byte(offset & 0xFF)
+    bus.prog_byte((counts >> 8) & 0xFF)
+    bus.prog_byte(counts & 0xFF)
     time.sleep(0.05)
+
+
+def cmd_zero_here(bus: BitbangOrbis, args: argparse.Namespace) -> int:
+    fr = read_ok(bus, args)
+    print(f"Current pos={fr['pos']} ({fr['deg']:.2f}°).")
+    print("BRD09 Pos_offset replaces the shift register. To make this pose read 0,")
+    print("write offset 0, read the raw counts, then write those counts back.")
+    input("Hold joint still. Press Enter to zero this pose in RAM… ")
+    write_pos_offset(bus, 0)
+    raw = read_ok(bus, args)
+    print(f"  raw pos={raw['pos']} ({raw['deg']:.2f}°)")
+    write_pos_offset(bus, int(raw["pos"]))
     fr2 = read_ok(bus, args)
     print(f"After RAM offset: pos={fr2['pos']}  {fr2['deg']:.2f}°")
+    if fr2["pos"] > 2 and fr2["pos"] < 16382:
+        print("Warning: result is not near 0°. Do not save. Leave the joint still and retry.")
+        return 1
     ncs = f" --ncs {args.ncs}" if args.ncs != NCS_ELBOW else ""
     print(f"Persist with:  python3 scripts/test_orbis_spi1.py save{ncs}")
     return 0
