@@ -169,6 +169,15 @@ class BitbangOrbis:
         lgpio.gpio_claim_output(self._h, MOSI, 0)
         lgpio.gpio_claim_input(self._h, MISO)
 
+    def select(self, ncs: int) -> None:
+        """Choose which claimed chip-select is driven low on the next transfer."""
+        pin = int(ncs)
+        if pin not in self._all_ncs:
+            raise SystemExit(
+                f"NCS GPIO{pin} was not claimed (have {list(self._all_ncs)})"
+            )
+        self._ncs = pin
+
     def close(self) -> None:
         for pin in self._all_ncs:
             self._lg.gpio_write(self._h, pin, 1)
