@@ -164,3 +164,50 @@ Positive `q1` from hang **raises** the CoM (x decreases). `G(0) = 0`, so `q = 0`
 Assumptions: planar XY; no belt compliance; Coulomb via `tanh`; 3D products of inertia and CoM z-offset exist only in MuJoCo (small 2D↔3D residual). Integrator: semi-implicit Euler at `dt = 0.002` s for rollouts; RK4 for energy checks.
 
 Implementation: [`src/acrobat/dynamics.py`](../src/acrobat/dynamics.py). Theory, architecture, and run analysis: [`notebooks/acrobat_reference.ipynb`](../notebooks/acrobat_reference.ipynb).
+
+## Passive friction log
+
+Motor off or e-stop pressed, arm held off hang, then released. One process logs both Orbis encoders. Fit only `b1`, `b2`, `fc1`, `fc2`. Masses, lengths, centers of mass, and inertias stay at the CAD values. The plant file is not edited unless `--write-plant` is passed. `k_tau` is never written into `torque_gain`.
+
+On the Pi:
+
+```bash
+python3 scripts/log_orbis_dual.py --duration-s 20 --csv data/passive_swing.csv
+python3 scripts/log_orbis_dual.py --duration-s 20 --csv data/passive_swing_2.csv
+```
+
+On the Mac or the Pi:
+
+```bash
+PYTHONPATH=src python3 -m acrobat.cli.identify_friction data/passive_swing.csv \
+    --holdout data/passive_swing_2.csv
+```
+
+The fit writes `data/identification/<stamp>/friction.json` and an unwrapped-angle plot `angles.png`.
+
+## Excitation references
+
+A fit trajectory and a held-out trajectory use different sets of 3–5 sines, both directions. The default peak is 30° and the default rate is 2 deg/s. Raising either cap is an operator choice.
+
+```bash
+PYTHONPATH=src python3 -m acrobat.cli.make_excitation --out-dir data/excitation
+python3 scripts/log_orbis_dual.py --confirm-motion --play data/excitation/fit.csv \
+    --max-travel-deg 30 --csv data/excitation_run.csv
+```
+
+Until `k_tau` is known, that log is a dataset. It is not a second inertia estimate.
+
+## Torque scale, after the probe
+
+`0xA1` is an integer current command. Do not play it until `acrobat-torque-probe` on this mounted arm has `support.verdict` equal to `iq_feedback_present`. If the verdict is anything else, the logger refuses and sends no current command.
+
+```bash
+PYTHONPATH=src python3 -m acrobat.cli.make_excitation --out-dir data/excitation --iq
+python3 scripts/log_orbis_dual.py --confirm-motion \
+    --play-iq data/excitation/fit_iq.csv \
+    --probe-summary data/<probe-run>/summary.json \
+    --csv data/iq_swing.csv
+PYTHONPATH=src python3 -m acrobat.cli.identify_friction data/iq_swing.csv
+```
+
+The regressor is `M q̈ + C q̇ + G + F = B k_tau iq_cmd`. `k_tau` is newton-metres per integer count and is stored in `friction.json`.
