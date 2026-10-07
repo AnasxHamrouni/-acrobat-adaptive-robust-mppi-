@@ -4,7 +4,7 @@ This is the **high-speed / long-travel** characterization path. Skip the origina
 
 All numbers are **INTERNAL MOTOR ANGLE** from verified `0x92`. They are not output-shaft, elbow-joint, or shoulder accuracy. Verified live TX remains `0x92`, `0xA8`, `0x81`. `0x81` is **stop**, not active hold or braking. There is no torque, current, thermal, or power sensing on this bench.
 
-Do **not** run these commands from an agent. Operator only, on the Pi, with the rotor free, 24 V / 2 A supply, and a way to cut power.
+Do **not** run these commands from an agent. Operator only, on the Jetson (the host that owns `can0`; see `docs/bench-wiring.md`), with the rotor free, 24 V / 2 A supply, and a way to cut power.
 
 ## What MPPI can take from this bench
 
@@ -40,9 +40,9 @@ Optional no-motion check before the first long live run:
 acrobat-telemetry-probe --config configs/default.yaml --duration-s 30 --sample-hz 10 --confirm-live
 ```
 
-## Live matrix (Pi + `configs/extended_can0.yaml`)
+## Live matrix (Jetson + `configs/extended_can0.yaml`)
 
-Bring up `can0` (`scripts/bringup_can0.sh`). Startup must log **`Opened socketcan can0`**, never `Opened virtual can0`. Type `CONFIRM` after the countdown. Review `summary.json` / `acrobat-summarize-run` after each mode before raising speed or travel.
+Bring up `can0` (`scripts/bringup_jetson_can0.sh`). Startup must log **`Opened socketcan can0`**, never `Opened virtual can0`. Type `CONFIRM` after the countdown. Review `summary.json` / `acrobat-summarize-run` after each mode before raising speed or travel.
 
 Skip 2 deg/s in the sweep so the first motion block is 5–20 deg/s at 30/60/90°.
 

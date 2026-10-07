@@ -45,10 +45,10 @@ Artifacts: `data/YYYY-MM-DD/backdrive_probe_HHMMSS/`.
 acrobat-backdrive-probe --config configs/example.yaml
 ```
 
-## Live (Pi)
+## Live (Jetson, the host that owns can0)
 
 ```bash
-sudo bash scripts/bringup_can0.sh
+sudo bash scripts/bringup_jetson_can0.sh
 
 acrobat-backdrive-probe \
   --config configs/extended_can0.yaml \

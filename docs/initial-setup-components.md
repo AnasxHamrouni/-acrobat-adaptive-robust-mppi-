@@ -29,15 +29,13 @@
   - Brand: Raspberry Pi
   - Model: Raspberry Pi 4 Model B
   - Supply: 5 V through USB-C
-  - Interfaces used: GPIO header, Ethernet, SPI through CAN HAT
+  - Interfaces used: GPIO header for the two Orbis encoders on SPI0. The CAN HAT is removed
+  - Current map: `docs/bench-wiring.md`
 
-- **Dual CAN interface board — 2-channel MCP2515 CAN HAT**
-  - Brand/model: Likely Waveshare 2-CH CAN HAT or compatible
-  - CAN controllers: likely 2× Microchip MCP2515
-  - Channels: `CAN0` and `CAN1`
-  - Interface to Pi: SPI via 40-pin GPIO header
-  - Known mapping: `CAN0` shoulder actuator; `CAN1` elbow actuator
-  - Known CAN1 wiring: green = CAN-H; purple = CAN-L
+- **Motor CAN — AVerMedia NX215 on the Jetson Xavier NX**
+  - The Waveshare HAT is no longer on the Pi
+  - Native controller `mttcan`, interface `can0`, classical 1 Mbit/s
+  - Elbow motor wires: green = CANH (terminal A9), purple = CANL (terminal A8), plus GND on A2
 
 - **Shoulder integrated actuator assembly**
   - Brand/model: To verify

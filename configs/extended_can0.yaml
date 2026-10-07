@@ -1,8 +1,8 @@
 # Live SocketCAN configuration for acrobat-extended-motor-benchmark.
 #
 # Hardware this file targets (same bench as configs/default.yaml):
-#   - Raspberry Pi + Linux SocketCAN
-#   - Waveshare 2-CH CAN HAT (MCP2515), interface can0 @ 1 Mbit/s
+#   - Jetson Xavier NX SocketCAN can0 @ 1 Mbit/s (see docs/bench-wiring.md)
+#   - Classical CAN. The Pi CAN HAT is removed.
 #   - One working LK-TECH / Lingkong MS12025 V3, node ID 1 (CAN ID 0x141)
 #
 # Do not use configs/extended_example.yaml for live hardware: that file uses
