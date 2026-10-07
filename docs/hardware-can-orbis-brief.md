@@ -1,5 +1,7 @@
 # Acrobat bench CAN context — for Orbis BR10 (RLS) integration
 
+> **Historical.** This page describes the Pi plus Waveshare CAN HAT. As of 2026-10-07 the HAT is off the Pi, the Orbis encoders are on Pi SPI0, and the motor is on the Jetson `can0`. Use [bench-wiring.md](bench-wiring.md).
+
 Paste this document into Perplexity (or attach it) when asking for wiring, overlay, and bring-up help for an **RLS Orbis BR10** on the same Raspberry Pi as the Acrobat motor bench.
 
 **Scope of this repo:** live SocketCAN control of **one** LK-TECH MS12025 V3 motor. It does **not** yet implement Orbis BR10 drivers, pinouts, or node IDs. “Encoder” in this project means the **motor’s internal encoder** over LK-TECH CAN, unless noted otherwise.
