@@ -9,6 +9,7 @@ Pi SPI1 hardware cannot do Mode 1 — keep spi1-1cs OFF; bit-bang only.
 Examples:
   python3 scripts/test_orbis_spi1.py stream --half-us 8 --ts-us 150
   python3 scripts/test_orbis_spi1.py stream --ncs 16 --csv data/orbis_shoulder.csv --duration-s 30
+  python3 scripts/test_orbis_spi1.py degree-wheel --half-us 8 --ts-us 150
   python3 scripts/test_orbis_spi1.py selfcal --ncs 16
   python3 scripts/test_orbis_spi1.py zero-here --ncs 16
   python3 scripts/test_orbis_spi1.py save --ncs 16
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import sys
 import time
@@ -45,6 +47,12 @@ CRC_TABLE = [
 MISO, MOSI, SCK = 19, 20, 21
 NCS_ELBOW = 18
 NCS_SHOULDER = 16
+# Main SPI (SPI0) chip-selects. The aux block on GPIO18–21 cannot do Mode 1.
+SPI0_CE_ELBOW = 8    # physical pin 24, /dev/spidev0.0
+SPI0_CE_SHOULDER = 7  # physical pin 26, /dev/spidev0.1
+ORBIS_MAX_SCK_HZ = 4_000_000  # BRD01
+ORBIS_TS_S = 9e-6             # BRD01, 14-bit, after NCS falls
+ORBIS_TP_S = 20e-6            # BRD01, NCS high between frames
 # Always drive both known CS pins high when idle so a floating second Orbis cannot talk.
 KNOWN_NCS = (NCS_ELBOW, NCS_SHOULDER)
 UNLOCK = (0xCD, 0xEF, 0x89, 0xAB)
@@ -255,6 +263,186 @@ def read_ok(bus: BitbangOrbis, args: argparse.Namespace, tries: int = 20) -> dic
     )
 
 
+def continuous_deg(frame: dict) -> float:
+    """Unwrapped angle. Extra whole turns cancel in a difference."""
+    return (float(frame["multiturn"]) + float(frame["pos"]) / 16384.0) * 360.0
+
+
+def degree_marks(step_deg: float) -> list[float]:
+    """Wheel lines for one turn, plus the return to the same 0° line."""
+    if step_deg <= 0.0 or step_deg > 180.0:
+        raise SystemExit("degree step must be between 0 and 180")
+    marks = []
+    mark = 0.0
+    while mark < 360.0 - 1e-9:
+        marks.append(mark)
+        mark += step_deg
+    marks.append(360.0)
+    return marks
+
+
+def hold_summary(frames: list[dict]) -> dict[str, float]:
+    """Mean unwrapped angle of CRC-good frames with no error bit."""
+    good = [continuous_deg(frame) for frame in frames if frame.get("ok") and not frame.get("err")]
+    bad = len(frames) - len(good)
+    if not good:
+        return {"n_ok": 0.0, "n_bad": float(bad), "mean_deg": 0.0, "std_deg": 0.0, "encoder_deg": 0.0}
+    mean = sum(good) / len(good)
+    var = sum((value - mean) ** 2 for value in good) / len(good)
+    return {
+        "n_ok": float(len(good)),
+        "n_bad": float(bad),
+        "mean_deg": mean,
+        "std_deg": var**0.5,
+        "encoder_deg": mean % 360.0,
+    }
+
+
+def pass_errors(marks: list[float], continuous: list[float]) -> list[float]:
+    """Encoder change from this pass's 0° line, minus the wheel mark."""
+    zero = continuous[0]
+    return [(angle - zero) - mark for angle, mark in zip(continuous, marks)]
+
+
+def _solve3(ata: list[list[float]], atb: list[float]) -> list[float]:
+    matrix = [row + [atb[index]] for index, row in enumerate(ata)]
+    for col in range(3):
+        pivot = max(range(col, 3), key=lambda row: abs(matrix[row][col]))
+        matrix[col], matrix[pivot] = matrix[pivot], matrix[col]
+        scale = matrix[col][col]
+        if abs(scale) < 1e-12:
+            return [0.0, 0.0, 0.0]
+        for row in range(3):
+            if row == col:
+                continue
+            factor = matrix[row][col] / scale
+            for k in range(col, 4):
+                matrix[row][k] -= factor * matrix[col][k]
+    return [matrix[index][3] / matrix[index][index] for index in range(3)]
+
+
+def once_per_turn_amplitude(marks: list[float], errors: list[float]) -> float:
+    """Amplitude, in degrees, of a + b sin(mark) + c cos(mark). Skips the 360° closure."""
+    ata = [[0.0, 0.0, 0.0] for _ in range(3)]
+    atb = [0.0, 0.0, 0.0]
+    used = 0
+    for mark, error in zip(marks, errors):
+        if mark >= 360.0 - 1e-6:
+            continue
+        row = [1.0, math.sin(math.radians(mark)), math.cos(math.radians(mark))]
+        for i in range(3):
+            atb[i] += row[i] * error
+            for j in range(3):
+                ata[i][j] += row[i] * row[j]
+        used += 1
+    if used < 4:
+        return 0.0
+    _offset, sine, cosine = _solve3(ata, atb)
+    return math.hypot(sine, cosine)
+
+
+def pair_read_ceiling_hz(
+    *,
+    nbytes: int = 5,
+    sck_hz: int = ORBIS_MAX_SCK_HZ,
+    ts_s: float = ORBIS_TS_S,
+    tp_s: float = ORBIS_TP_S,
+) -> float:
+    """Back-to-back rate for both encoders at the Orbis clock and chip-select limits."""
+    frame_s = (nbytes * 8) / float(sck_hz)
+    return 1.0 / (2.0 * (ts_s + frame_s + tp_s))
+
+
+def _busy_wait(seconds: float) -> None:
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        pass
+
+
+class HardwareOrbis:
+    """Mode 1 on Pi SPI0. The peripheral shifts the bits; GPIO only times NCS.
+
+    Kernel chip-select rises too soon for the Orbis tS of 9 µs, so CE0/CE1 are
+    driven here and ``no_cs`` is set on the SPI device. Clock stays at 4 MHz.
+    """
+
+    def __init__(self, *, sck_hz: int = ORBIS_MAX_SCK_HZ, nbytes: int = 5) -> None:
+        if sck_hz <= 0 or sck_hz > ORBIS_MAX_SCK_HZ:
+            raise SystemExit(f"Orbis SCK must be 1..{ORBIS_MAX_SCK_HZ} Hz")
+        try:
+            import spidev
+        except ImportError as exc:
+            raise SystemExit("Need: sudo apt install -y python3-spidev") from exc
+        try:
+            import lgpio
+        except ImportError as exc:
+            raise SystemExit("Need: sudo apt install -y python3-lgpio") from exc
+        self._nbytes = nbytes
+        self._tx = [0x00] * nbytes
+        self._lg = lgpio
+        self._h = lgpio.gpiochip_open(0)
+        for pin in (SPI0_CE_ELBOW, SPI0_CE_SHOULDER):
+            lgpio.gpio_claim_output(self._h, pin, 1)
+        self._spi = spidev.SpiDev()
+        self._spi.open(0, 0)
+        self._spi.mode = 1
+        self._spi.max_speed_hz = int(sck_hz)
+        self._spi.no_cs = True
+
+    def close(self) -> None:
+        for pin in (SPI0_CE_ELBOW, SPI0_CE_SHOULDER):
+            self._lg.gpio_write(self._h, pin, 1)
+        self._spi.close()
+        self._lg.gpiochip_close(self._h)
+
+    def read(self, ncs: int) -> dict:
+        lg, h = self._lg, self._h
+        lg.gpio_write(h, ncs, 0)
+        _busy_wait(ORBIS_TS_S)
+        raw = self._spi.xfer2(self._tx)
+        lg.gpio_write(h, ncs, 1)
+        _busy_wait(ORBIS_TP_S)
+        return find_frame(list(raw), multiturn=True)
+
+    def read_pair(self) -> tuple[dict, dict]:
+        return self.read(SPI0_CE_ELBOW), self.read(SPI0_CE_SHOULDER)
+
+
+def cmd_hw_stream(args: argparse.Namespace) -> int:
+    bus = HardwareOrbis(sck_hz=args.sck_hz, nbytes=args.nbytes)
+    print(
+        f"SPI0 Mode 1 at {args.sck_hz} Hz. "
+        f"Elbow CE0 GPIO{SPI0_CE_ELBOW}, shoulder CE1 GPIO{SPI0_CE_SHOULDER}."
+    )
+    print(f"Datasheet pair ceiling at this clock: {pair_read_ceiling_hz(nbytes=args.nbytes, sck_hz=args.sck_hz):.0f} Hz")
+    t0 = time.perf_counter()
+    n = ok_n = 0
+    try:
+        while True:
+            if args.duration_s is not None and (time.perf_counter() - t0) >= args.duration_s:
+                break
+            elbow, shoulder = bus.read_pair()
+            n += 1
+            if elbow["ok"] and shoulder["ok"] and not elbow["err"] and not shoulder["err"]:
+                ok_n += 1
+            elapsed = time.perf_counter() - t0
+            rate = n / elapsed if elapsed else 0.0
+            print(
+                f"\rt={elapsed:6.2f}  elbow {elbow['deg']:7.2f}°  "
+                f"shoulder {shoulder['deg']:7.2f}°  "
+                f"crc {100.0 * ok_n / n:5.1f}%  {rate:7.0f} pairs/s   ",
+                end="",
+                flush=True,
+            )
+    except KeyboardInterrupt:
+        print()
+    finally:
+        bus.close()
+    elapsed = time.perf_counter() - t0
+    print(f"\nStopped. pairs={n}  crc_ok={ok_n}  {n / elapsed if elapsed else 0:.0f} Hz")
+    return 0 if n and ok_n == n else 1
+
+
 def cmd_stream(bus: BitbangOrbis, args: argparse.Namespace) -> int:
     tx = [0x00] * max(3, args.nbytes)
     writer = None
@@ -314,6 +502,177 @@ def cmd_stream(bus: BitbangOrbis, args: argparse.Namespace) -> int:
         if csv_file is not None:
             csv_file.close()
     print(f"Stopped. crc_ok {ok_n}/{n}")
+    return 0
+
+
+def _sample_hold(bus: BitbangOrbis, args: argparse.Namespace, seconds: float, on_sample) -> list[dict]:
+    tx = [0x00] * max(3, args.nbytes)
+    t0 = time.perf_counter()
+    frames: list[dict] = []
+    while True:
+        elapsed = time.perf_counter() - t0
+        if elapsed >= seconds:
+            break
+        raw = bus.xfer(tx)
+        frame = find_frame(raw, multiturn=args.multiturn)
+        frame["t"] = elapsed
+        frames.append(frame)
+        on_sample(elapsed, frame)
+        time.sleep(args.period_s)
+    return frames
+
+
+def _print_degree_summary(marks: list[float], by_pass: list[list[float]]) -> None:
+    passes = len(by_pass)
+    print()
+    print("Error = (encoder change from this pass's 0° line) − wheel mark")
+    header = "mark".rjust(6) + "".join(f"  pass{index + 1}".rjust(8) for index in range(passes))
+    header += "    mean   spread"
+    print(header)
+    mean_errors: list[float] = []
+    body_marks: list[float] = []
+    for index, mark in enumerate(marks):
+        errors = [pass_errors_row[index] for pass_errors_row in by_pass]
+        mean = sum(errors) / len(errors)
+        spread = max(errors) - min(errors)
+        if mark < 360.0 - 1e-6:
+            mean_errors.append(mean)
+            body_marks.append(mark)
+        cells = "".join(f"{error:+8.2f}" for error in errors)
+        label = "360" if mark >= 360.0 - 1e-6 else f"{mark:.0f}"
+        print(f"{label:>6}{cells}{mean:+8.2f}{spread:8.2f}")
+    peak = max(mean_errors) - min(mean_errors)
+    amplitude = once_per_turn_amplitude(body_marks, mean_errors)
+    closure = [row[-1] for row in by_pass]
+    print()
+    print(f"Peak-to-peak of the mean error over the marks: {peak:.2f}°")
+    print(f"Once-per-turn wave amplitude: {amplitude:.2f}°  (peak-to-peak {2.0 * amplitude:.2f}°)")
+    print(
+        "Closure, encoder change minus 360° when the pointer is back on the 0° line: "
+        + ", ".join(f"{error:+.2f}°" for error in closure)
+    )
+    print("A wave that rises and falls once around the circle is leftover shaft bend.")
+    print("The closure alone hides that wave. A few tenths of a degree is at the card's resolution.")
+
+
+def cmd_degree_wheel(bus: BitbangOrbis, args: argparse.Namespace) -> int:
+    marks = degree_marks(args.step_deg)
+    path = Path(args.csv)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    csv_file = path.open("w", newline="")
+    writer = csv.DictWriter(
+        csv_file,
+        fieldnames=(
+            "pass",
+            "mark_deg",
+            "encoder_deg",
+            "continuous_deg",
+            "std_deg",
+            "n_ok",
+            "n_bad",
+            "delta_from_zero_deg",
+            "error_deg",
+        ),
+    )
+    writer.writeheader()
+    csv_file.flush()
+    print("Elbow degree-wheel check. This does not zero or recalibrate the encoder.")
+    print("E-stop pressed. Turn the elbow one way only, toward higher marks.")
+    print("Watch the cable. Orange or red on the encoder means the gap left the valid range.")
+    print(f"Each mark is held for {args.hold_s:.0f}s. Passes: {args.passes}. Log: {path}")
+    print("Enter = pointer is on the line and still.  r = restart this pass.  q = stop and save.")
+    by_pass: list[list[float]] = []
+    try:
+        for pass_index in range(1, args.passes + 1):
+            print()
+            print(f"===== Pass {pass_index}/{args.passes} =====")
+            continuous_zero: float | None = None
+            errors: list[float] = []
+            mark_index = 0
+            while mark_index < len(marks):
+                mark = marks[mark_index]
+                label = "the 0° line again (one full turn)" if mark >= 360.0 - 1e-6 else f"{mark:.0f}°"
+                print()
+                print(f"Pass {pass_index}/{args.passes}  —  put the pointer on {label}.")
+                answer = input("Enter when still on the mark, r to restart this pass, q to stop: ").strip().lower()
+                if answer == "q":
+                    print("Stopped. Partial log kept.")
+                    if by_pass:
+                        _print_degree_summary(marks, by_pass)
+                    return 0
+                if answer == "r":
+                    print("Restarting this pass. Go back to the 0° line.")
+                    continuous_zero = None
+                    errors = []
+                    mark_index = 0
+                    continue
+                accepted: dict[str, float] | None = None
+                while accepted is None:
+                    print(f"Hold still on {label} for {args.hold_s:.0f}s.")
+
+                    def _show(elapsed: float, frame: dict, _mark: float = mark) -> None:
+                        if not frame.get("ok") or frame.get("err"):
+                            text = f"HOLD  mark {_mark:6.0f}°   no valid frame   {elapsed:4.1f}/{args.hold_s:.0f}s"
+                        else:
+                            encoder = continuous_deg(frame) % 360.0
+                            text = f"HOLD  mark {_mark:6.0f}°   encoder {encoder:7.2f}°   {elapsed:4.1f}/{args.hold_s:.0f}s"
+                            if continuous_zero is not None:
+                                change = continuous_deg(frame) - continuous_zero
+                                text += f"   change {change:+7.2f}°   error {change - _mark:+6.2f}°"
+                        print("\r" + text + "   ", end="", flush=True)
+
+                    frames = _sample_hold(bus, args, args.hold_s, _show)
+                    print()
+                    summary = hold_summary(frames)
+                    if summary["n_ok"] < 5:
+                        print("Too few valid frames. Settle and the mark will be sampled again.")
+                        continue
+                    if summary["std_deg"] > args.still_deg:
+                        print(
+                            f"Hold spread is {summary['std_deg']:.2f}°. The link was moving."
+                        )
+                        keep = input("Enter = sample again, k = keep this sample: ").strip().lower()
+                        if keep != "k":
+                            continue
+                    accepted = summary
+                assert accepted is not None
+                if continuous_zero is None:
+                    continuous_zero = accepted["mean_deg"]
+                delta = accepted["mean_deg"] - continuous_zero
+                error = delta - mark
+                if mark_index == 1 and delta < -5.0:
+                    print("Encoder moved toward lower marks. Turn toward higher marks. Restarting this pass.")
+                    continuous_zero = None
+                    errors = []
+                    mark_index = 0
+                    continue
+                errors.append(error)
+                print(
+                    f"locked  mark {mark:6.0f}°   encoder {accepted['encoder_deg']:7.2f}°"
+                    f"   spread {accepted['std_deg']:.3f}°   change {delta:+7.2f}°   error {error:+6.2f}°"
+                )
+                writer.writerow(
+                    {
+                        "pass": pass_index,
+                        "mark_deg": f"{mark:.1f}",
+                        "encoder_deg": f"{accepted['encoder_deg']:.4f}",
+                        "continuous_deg": f"{accepted['mean_deg']:.4f}",
+                        "std_deg": f"{accepted['std_deg']:.4f}",
+                        "n_ok": int(accepted["n_ok"]),
+                        "n_bad": int(accepted["n_bad"]),
+                        "delta_from_zero_deg": f"{delta:.4f}",
+                        "error_deg": f"{error:.4f}",
+                    }
+                )
+                csv_file.flush()
+                mark_index += 1
+            by_pass.append(errors)
+    except KeyboardInterrupt:
+        print("\nStopped. Partial log kept.")
+    finally:
+        csv_file.close()
+    if by_pass:
+        _print_degree_summary(marks, by_pass)
     return 0
 
 
@@ -418,6 +777,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Always print raw SPI bytes (also printed automatically on CRC fail)",
     )
 
+    wheel = sub.add_parser(
+        "degree-wheel",
+        help="Guided elbow check against a 30° degree wheel",
+        parents=[common],
+    )
+    wheel.add_argument("--csv", type=Path, default=Path("data/elbow_degree_wheel.csv"))
+    wheel.add_argument("--passes", type=int, default=3)
+    wheel.add_argument("--hold-s", type=float, default=3.0)
+    wheel.add_argument("--step-deg", type=float, default=30.0)
+    wheel.add_argument(
+        "--still-deg",
+        type=float,
+        default=0.25,
+        help="Hold standard deviation above this asks for another sample",
+    )
+
+    hw = sub.add_parser(
+        "hw-stream",
+        help="Both encoders on Pi SPI0, hardware Mode 1 (not bit-bang)",
+        parents=[common],
+    )
+    hw.add_argument("--sck-hz", type=int, default=ORBIS_MAX_SCK_HZ)
+    hw.add_argument("--duration-s", type=float, default=None)
+
     sub.add_parser("selfcal", help="BRD09 self-calibration trigger", parents=[common])
     sub.add_parser(
         "zero-here", help="BRD09 set offset to current angle (RAM)", parents=[common]
@@ -434,10 +817,15 @@ def main(argv: list[str] | None = None) -> int:
         raw = ["stream", *raw]
     args = p.parse_args(raw)
 
+    if args.cmd == "hw-stream":
+        return cmd_hw_stream(args)
+
     bus = open_bus(args)
     try:
         if args.cmd == "stream":
             return cmd_stream(bus, args)
+        if args.cmd == "degree-wheel":
+            return cmd_degree_wheel(bus, args)
         if args.cmd == "selfcal":
             return cmd_selfcal(bus, args)
         if args.cmd == "zero-here":
