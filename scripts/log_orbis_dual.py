@@ -7,7 +7,9 @@ exit. A commanded run (``--confirm-motion``) sends either one first-version
 ``0xA8``, a position reference, or — only after a torque-probe verdict of
 ``iq_feedback_present`` — an ``iqControl`` reference. It then sends ``0x81``.
 
-Elbow NCS = GPIO18, shoulder NCS = GPIO16.
+This logger still bit-bangs the retired SPI1 pins (elbow NCS GPIO18, shoulder
+NCS GPIO16). The encoders are now on SPI0; see docs/bench-wiring.md. Do not
+use this script for a new reading-rate benchmark until it calls HardwareOrbis.
 
 Examples (on the Pi, .venv active):
   python3 scripts/log_orbis_dual.py --duration-s 20 --csv data/passive_swing.csv

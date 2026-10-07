@@ -11,12 +11,13 @@ Importing the `acrobat` package does not open a CAN interface, send frames, or e
 ```
 .
 ├── configs/
-│   ├── default.yaml          # Pi + can0 + node 1 (operational)
+│   ├── default.yaml          # Jetson can0 + node 1 (operational)
 │   └── example.yaml          # python-can virtual bus (no hardware)
 ├── data/                     # run logs (gitignored except .gitkeep)
 ├── reports/                  # offline derived benchmarks (generated)
 ├── scripts/
-│   ├── bringup_can0.sh       # ip link can0 @ 1 Mbit/s (root)
+│   ├── bringup_can0.sh       # generic ip link (root); motor bus is the Jetson script
+│   ├── bringup_jetson_can0.sh  # mttcan can0 @ 1 Mbit/s, classical CAN
 │   └── estop.sh              # last-resort cansend stop 0x81
 ├── src/acrobat/
 │   ├── config.py             # YAML load + validation
@@ -79,13 +80,13 @@ First-version characterize CLI window (also bounded by YAML voltage/angle/speed/
 
 ## Hardware (this bench)
 
+Current wiring, pinout, and the three reading rates are in [docs/bench-wiring.md](docs/bench-wiring.md). Use that page. The summary below matches it as of 2026-10-07.
+
 | Item | Value |
 |------|--------|
-| Host | Raspberry Pi, Linux, SSH |
-| CAN HAT | Waveshare 2-CH CAN HAT (MCP2515) |
-| Interface | `can0` |
-| Bitrate | 1 000 000 bit/s |
-| Termination | ~60 Ω CANH–CANL, devices unpowered |
+| Joint encoders | Two Orbis BR10 on the Pi main SPI (Mode 1, 4 MHz). Reader: `scripts/test_orbis_spi1.py hw-stream` |
+| Motor bus | Jetson Xavier NX on an AVerMedia NX215, native `can0` at 1 Mbit/s, classical CAN |
+| CAN HAT | Removed from the Pi. Do not load `mcp2515` overlays |
 | Motor | LK-TECH MS12025 V3 (one working unit) |
 | Node ID | 1 |
 | Command CAN ID | `0x141` |
@@ -94,13 +95,15 @@ First-version characterize CLI window (also bounded by YAML voltage/angle/speed/
 
 ## Raspberry Pi deployment
 
-1. Enable the MCP2515 overlay (Waveshare 2-CH CAN HAT, check crystal and IRQ against the HAT docs; common values are 8 MHz and GPIO 25):
+The Pi reads the Orbis encoders only. Motor CAN is brought up on the Jetson with `scripts/bringup_jetson_can0.sh`. See [docs/bench-wiring.md](docs/bench-wiring.md).
+
+1. On the Pi, `/boot/firmware/config.txt` must contain:
 
    ```text
-   dtoverlay=mcp2515-can0,oscillator=8000000,interrupt=25
+   dtoverlay=spi0-2cs,cs0_pin=5,cs1_pin=6
    ```
 
-   Reboot after editing `/boot/firmware/config.txt` (or `/boot/config.txt` on older images).
+   Do not also set `dtparam=spi=on` or any `mcp2515` overlay. Reboot after editing.
 
 2. Install CAN utilities and Python tooling:
 
@@ -117,10 +120,10 @@ First-version characterize CLI window (also bounded by YAML voltage/angle/speed/
    pip install -e ".[dev]"
    ```
 
-4. Bring up `can0` at 1 Mbit/s (does not talk to the motor):
+4. On the Jetson, bring up `can0` at 1 Mbit/s (does not talk to the motor):
 
    ```bash
-   sudo bash scripts/bringup_can0.sh
+   sudo bash scripts/bringup_jetson_can0.sh
    ip -details link show can0
    ```
 
@@ -130,7 +133,7 @@ First-version characterize CLI window (also bounded by YAML voltage/angle/speed/
    candump can0 -n 20
    ```
 
-Use `configs/default.yaml` on the Pi. Use `configs/example.yaml` only on a laptop with no hardware.
+Use `configs/default.yaml` on the Jetson (the machine that owns `can0`). Use `configs/example.yaml` only on a laptop with no hardware.
 
 ## Test workflow (no motion)
 

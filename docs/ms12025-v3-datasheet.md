@@ -87,8 +87,8 @@ The same product page also prints a generic driver blurb of 6–24 V / 2 A / 3 A
 
 | Item | Value |
 |---|---|
-| Host | Raspberry Pi 4, Linux SocketCAN |
-| HAT | Waveshare 2-CH CAN (MCP2515 × 2) |
+| Host | Jetson Xavier NX on AVerMedia NX215, Linux SocketCAN. See `docs/bench-wiring.md` |
+| HAT | Removed. Native `mttcan`, classical CAN, not CAN FD |
 | Channel | `can0` @ 1 000 000 bit/s |
 | Termination | ~60 Ω CANH–CANL, unpowered |
 | Supply | 24 V, typically 2 A limit |

@@ -1,9 +1,10 @@
-# Acrobat bench defaults for the Raspberry Pi characterization setup.
+# Acrobat bench defaults for the elbow motor.
 #
-# Hardware this file targets:
-#   - Raspberry Pi + Linux SocketCAN
-#   - Waveshare 2-CH CAN HAT (MCP2515), interface can0 @ 1 Mbit/s
+# Hardware this file targets (2026-10-07, see docs/bench-wiring.md):
+#   - Jetson Xavier NX on an AVerMedia NX215, native SocketCAN can0
+#   - Classical CAN at 1 Mbit/s (not CAN FD, not 500 kbit/s)
 #   - One working LK-TECH / Lingkong MS12025 V3, node ID 1 (CAN ID 0x141)
+# The Pi no longer hosts this bus. Orbis encoders are SPI on the Pi.
 #
 # The second motor is broken. Do not add a second node to this file.
 # Software cannot limit PSU current; keep the bench supply at 24 V / 2 A

@@ -2,7 +2,7 @@
 # Classical CAN at 1 Mbit/s on the AVerMedia NX215 native controller (mttcan).
 # The motor is not CAN FD and is not 500 kbit/s. Do not copy the carrier
 # manual's example: that one sets "fd on" and bitrate 500000.
-# Does not transmit. Requires root.
+# Does not transmit. Requires root. See docs/bench-wiring.md.
 set -euo pipefail
 
 IFACE="${1:-can0}"

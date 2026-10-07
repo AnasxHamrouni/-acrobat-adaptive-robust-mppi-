@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Orbis BR10 SPI tools (BRD01 read + BRD09 programming) for Pi 4 GPIO bit-bang.
+"""Orbis BR10 SPI tools (BRD01 read + BRD09 programming) for the Pi 4.
 
-Shared bus: SCK=GPIO21 MOSI=GPIO20 MISO=GPIO19, Vdd=5V, GND.
-NCS: elbow=GPIO18 (default), shoulder=GPIO16. Idle CS lines are held high.
+Current wiring is docs/bench-wiring.md. Both encoders are on SPI0:
+  python3 scripts/test_orbis_spi1.py hw-stream
+
+``stream``, ``degree-wheel``, and self-cal still bit-bang the retired SPI1 pins
+(SCK GPIO21, MOSI GPIO20, MISO GPIO19, elbow NCS GPIO18, shoulder NCS GPIO16).
+Those pins are no longer wired.
+
 Part: BR10SPC14M12CD00 → 14M multiturn frame, SPI Mode 1.
-Pi SPI1 hardware cannot do Mode 1 — keep spi1-1cs OFF; bit-bang only.
-
-Examples:
-  python3 scripts/test_orbis_spi1.py stream --half-us 8 --ts-us 150
-  python3 scripts/test_orbis_spi1.py stream --ncs 16 --csv data/orbis_shoulder.csv --duration-s 30
-  python3 scripts/test_orbis_spi1.py degree-wheel --half-us 8 --ts-us 150
-  python3 scripts/test_orbis_spi1.py selfcal --ncs 16
-  python3 scripts/test_orbis_spi1.py zero-here --ncs 16
-  python3 scripts/test_orbis_spi1.py save --ncs 16
 """
 
 from __future__ import annotations

@@ -46,7 +46,7 @@ acrobat-extended-motor-benchmark --config configs/extended_example.yaml \
 
 ## Confirmed live (operator only)
 
-Use **`configs/extended_can0.yaml`**. Type `CONFIRM` after the countdown. Bring up physical `can0` first (`scripts/bringup_can0.sh`). Startup must log `Opened socketcan can0`.
+Use **`configs/extended_can0.yaml`**. Type `CONFIRM` after the countdown. Bring up physical `can0` on the Jetson first (`scripts/bringup_jetson_can0.sh`, see `docs/bench-wiring.md`). Startup must log `Opened socketcan can0`.
 
 ```bash
 acrobat-extended-motor-benchmark --config configs/extended_can0.yaml \
