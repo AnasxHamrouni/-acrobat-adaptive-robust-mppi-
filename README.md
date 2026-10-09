@@ -416,6 +416,7 @@ Console scripts after install:
 - `acrobat-telemetry-probe`
 - `acrobat-torque-probe`
 - `acrobat-backdrive-probe`
+- `acrobat-can-rtt`
 - `acrobat-summarize-run`
 - `acrobat-inspect-run`
 - `acrobat-analyze-benchmarks`

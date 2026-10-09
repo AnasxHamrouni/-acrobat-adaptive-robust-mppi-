@@ -86,6 +86,7 @@ TEST_EXTENDED_MULTI_REVOLUTION_REVERSAL = "extended_multi_revolution_reversal"
 TEST_TELEMETRY_PROBE = "telemetry_probe"
 TEST_TORQUE_PROBE = "torque_probe"
 TEST_BACKDRIVE_PROBE = "backdrive_probe"
+TEST_CAN_RTT = "can_rtt"
 
 CAMPAIGN_TEST_TYPES: Final[tuple[str, ...]] = (
     TEST_TRAVEL_ENVELOPE,
