@@ -190,9 +190,9 @@ Copy this into the log table before session 6.
 
 ## Session 6 — shared clock (C1)
 
-Do not skip this session. The short link run on 2026-10-09 already failed C2: the Pi clock was about 43 hours behind the Jetson (offset about 154236 s, drift about −14 ppm). C2 requires the offset under 0.5 ms and the drift under 5 ppm. Until this session passes, sample age on the Jetson and the motor-versus-joint fit are not valid.
+Do not skip this session. The short link run on 2026-10-09 found the Pi clock about 43 hours behind the Jetson. C1 passed later that day: `chronyc sources` showed `^* 192.168.77.1` and the RMS offset was 35 µs. Sample age and the motor-versus-joint fit are valid only for logs taken after that.
 
-Both boards stamp samples with `CLOCK_REALTIME`. Those stamps can be compared only after the Pi is following the Jetson. The Pi log folders from 2026-10-09 are dated 2026-10-08 because of this offset.
+The 10-minute `link_bench` run still printed `C2 FAIL`. Its offset is a userspace packet stamp, about 0.9 ms typical and 3.4 ms at the 99th percentile, not the chrony error. Pi log folders from before C1 are dated 2026-10-08 because of the old offset.
 
 ### Jetson
 
@@ -387,11 +387,11 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | A3 | open | | |
 | B1 | pass | 2026-10-09 | Direct cable. Jetson `192.168.77.1/24`, Pi `192.168.77.2/24`. Ping 0% loss both ways, about 0.5 ms. Pi `ethtool`: 1000Mb/s full duplex. |
 | B2 short | 0 lost; p99.9 over the 2 ms starting line | 2026-10-09 | Keep the non-realtime run: lost 0, RTT p50 502 µs, p99 866 µs, p99.9 2400 µs, max 4496 µs. Pi file `data/2026-10-08/link_bench_011229` (Pi clock). The realtime retry was worse (p99.9 6035 µs, max 10160 µs, `link_bench_011548`) and is not the result to keep. |
-| D1 short | open | | |
-| D4 short (`lost` only) | open | | |
-| C2 at the short link run | fail — do not skip session 6 | 2026-10-09 | Found before any encoder stream. Offset about 154236 s (Pi about 43 h behind the Jetson), drift about −14 ppm. Pi log date 2026-10-08 is this clock error. D4 age and the E2 fit stay invalid until session 6 passes. |
-| C1 | open | | |
-| B2 / C2 10 min | open | | |
+| D1 short | pass | 2026-10-09 | 1000.0 Hz, interval p99 1003 µs, max 1063 µs, skipped 0, crc_fail 0 on both joints. Pi file `data/2026-10-08/orbis_stream_012607` (Pi clock still behind). |
+| D4 short | lost 0; age not valid yet | 2026-10-09 | Jetson received 10001, lost 0, reordered 0. `D4 FAIL` because age was still the 43 h clock (about 154236 s). `D5 FAIL` is 13 quiet gaps over 3 ms while the Pi interval max was 1.05 ms, not the cable-pull test. Jetson file `data/2026-10-09/orbis_rx_201918`. Pi file `data/2026-10-08/orbis_stream_012849`. |
+| C2 before chrony | fail, superseded by C1 | 2026-10-09 | Short link run, before session 6. Offset about 154236 s (Pi about 43 h behind), drift about −14 ppm. |
+| C1 | pass | 2026-10-09 | Pi `chronyc`: `^* 192.168.77.1`, stratum 9, RMS offset 35 µs, last offset +20 µs, system time 5 ns slow. Ref time 19:12:09 UTC. |
+| B2 / C2 10 min | lost 0; both printed FAIL on the starting tails | 2026-10-09 | 599259 sent and received. RTT p50 500 µs, p99 993 µs, p99.9 3844 µs, max 21633 µs. Tool offset p50 916 µs, abs p99 3418 µs, drift 5.41 ppm. Chrony, not this offset, is the clock result. Pi file `data/2026-10-09/link_bench_221614`. |
 | D1 30 min | open | | |
 | D2 | open | | |
 | D4 / D5 30 min | open | | |
