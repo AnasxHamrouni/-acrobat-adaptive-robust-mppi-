@@ -1,190 +1,397 @@
 # Plant validation gates
 
-The Pi 4 (both Orbis encoders) and the Jetson Xavier NX (motor CAN) are now connected by Ethernet. This page lists the checks that must pass, in order, before the bench data can be trusted for identification and before any closed-loop run. Each gate names the tool, the number it produces, and a starting pass criterion.
+Run one session, write down the result, then start the next. A short run has to pass before the matching long run. Stop at the first failure.
 
-The pass criteria are starting values. They come from the 20 ms control period and the 500 Hz–1 kHz encoder target in [bench-wiring.md](bench-wiring.md), not from a measurement. Revise them after the first run and record the reason.
+The Pi 4 owns both Orbis encoders. The Jetson Xavier NX owns motor CAN. They are joined by a direct Ethernet cable. The Mac reaches each board over Wi-Fi.
 
-Live runs are operator only. Every tool here defaults to a dry run or is read-only. None of them sends enable `0x88`, motion `0xA8`, or current `0xA1`.
+Live runs are operator only. The commands in sessions 0–9 do not power the motor and do not send enable `0x88`, motion `0xA8`, or current `0xA1`. Session 10 is the first command that talks to the motor, and it only reads.
 
-## Who runs what
+Pass lines are starting values from the 20 ms control period and the 500 Hz–1 kHz encoder target in [bench-wiring.md](bench-wiring.md). Revise a line after the first real run and record the reason in the log at the bottom.
 
-| Machine | Owns | Runs |
+Repo on both boards: `~/projects/acrobat-adaptive-robust-mppi`.
+
+| Machine | Address on the cable | Runs |
 |---|---|---|
-| Raspberry Pi 4 | Both Orbis encoders on SPI0 | `scripts/orbis_stream.py`, `scripts/link_bench.py client` |
-| Jetson Xavier NX | Motor CAN `can0`, the planner | `scripts/orbis_rx.py`, `scripts/link_bench.py server`, `acrobat-can-rtt`, `acrobat-torque-probe`, `acrobat-backdrive-probe` |
-| Mac | The repository | `scripts/align_motor_orbis.py` and other offline analysis |
+| Jetson Xavier NX | `192.168.77.1` | link server, encoder receiver, CAN reads |
+| Raspberry Pi 4 | `192.168.77.2` | link client, encoder stream |
+| Mac | Wi-Fi only | offline fit after session 11 |
 
-The scripts in `scripts/` use only the Python standard library, plus `spidev` and `lgpio` for the encoder reader. Copy or pull them on both boards. `acrobat-can-rtt` is part of the package (`pip install -e .` on the Jetson).
+`ipv4.never-default` keeps SSH and internet on Wi-Fi. If the cable interface is not `eth0`, use the name from `ip -br link`.
 
-## Network and clock setup
+## Session 0 — put `main` on both boards
 
-### Addresses
+The tools are on `main` at the pull-request #2 merge. Each board needs that checkout.
 
-A direct cable between the two boards, on its own subnet, keeps SSH and file copies off the robot link. The Mac then reaches each board over Wi-Fi.
+### Jetson
 
-| Board | Interface | Robot-link address |
-|---|---|---|
-| Jetson | `eth0` | `192.168.77.1/24` |
-| Pi | `eth0` | `192.168.77.2/24` |
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+git fetch origin
+git checkout main
+git pull --ff-only
+python3 -m pip install -e .
+acrobat-can-rtt --help
+```
 
-On each board (NetworkManager), replace the address for that board:
+`acrobat-can-rtt --help` should print and exit. If `pip` is not the environment that already runs the other `acrobat-*` commands, install into that environment instead.
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+git fetch origin
+git checkout main
+git pull --ff-only
+python3 scripts/link_bench.py --help
+python3 scripts/orbis_stream.py --help
+```
+
+Both `--help` lines should print. The Pi does not need `pip install`.
+
+## Session 1 — mechanism, power off (A1, A3)
+
+E-stop pressed. Motor supply off.
+
+Hold the motor pulley so the shaft cannot turn, and swing link 1.
+
+Link 2 should keep pointing the same way relative to the chassis while the elbow angle changes. That is the remotely driven layout: the motor turns `q1 + q2`. Write **A1 pass** or **A1 fail**. Leave `transmission.drive: direct` in `params/acrobat_plant.yaml` until this passes. The switch is session G, after the angle fit.
+
+Then turn each joint slowly, both ways, until its encoder cable is taut. Write the stop as a short note (which joint, which direction). The count values are filled in during session 4, while the streamer is printing.
+
+## Session 2 — cable addresses (B1)
+
+SSH stays on Wi-Fi. Run the Jetson block on the Jetson and the Pi block on the Pi.
+
+### Jetson
 
 ```bash
 sudo nmcli con add type ethernet ifname eth0 con-name robot-link \
-  ipv4.method manual ipv4.addresses 192.168.77.2/24 ipv4.never-default yes ipv6.method disabled
+  ipv4.method manual ipv4.addresses 192.168.77.1/24 \
+  ipv4.never-default yes ipv6.method disabled
+sudo nmcli con up robot-link
+ip -br addr show eth0
+ethtool eth0
+ping -c 20 -i 0.2 192.168.77.2
+```
+
+If NetworkManager says `robot-link` already exists, skip `con add` and run:
+
+```bash
+sudo nmcli con modify robot-link ipv4.method manual ipv4.addresses 192.168.77.1/24 ipv4.never-default yes ipv6.method disabled
 sudo nmcli con up robot-link
 ```
 
-`ipv4.never-default yes` stops the cable from becoming the default route, so internet and SSH stay on Wi-Fi. If both boards instead sit on a switch with the Mac, use their LAN addresses below and expect gate B to be noisier.
+### Pi
 
-Fill in what is on the bench:
+```bash
+sudo nmcli con add type ethernet ifname eth0 con-name robot-link \
+  ipv4.method manual ipv4.addresses 192.168.77.2/24 \
+  ipv4.never-default yes ipv6.method disabled
+sudo nmcli con up robot-link
+ip -br addr show eth0
+ethtool eth0
+ping -c 20 -i 0.2 192.168.77.1
+```
 
-| Item | Value |
+Same rule if `robot-link` already exists, with `192.168.77.2/24`.
+
+Go on when both pings show `0% packet loss` and both `ethtool` lines say `1000Mb/s` and `Full`. Write those two lines into the log.
+
+## Session 3 — ten-second link (short B2)
+
+Ignore the `C2` line. The clocks are not synced yet, so that check is allowed to fail.
+
+### Jetson
+
+Leave this running.
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/link_bench.py server --bind 192.168.77.1
+```
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/link_bench.py client --server 192.168.77.1 --rate-hz 1000 --duration-s 10
+```
+
+Go on when the Pi prints `lost 0` and `B2 pass`. Stop the Jetson server with Ctrl-C.
+
+If `B2` fails on the round-trip tail, repeat once with realtime scheduling. Jetson:
+
+```bash
+sudo python3 scripts/link_bench.py server --bind 192.168.77.1 --rt-priority 20
+```
+
+Pi:
+
+```bash
+sudo python3 scripts/link_bench.py client --server 192.168.77.1 --rate-hz 1000 --duration-s 10 --rt-priority 20
+```
+
+## Session 4 — ten-second encoders (short D1)
+
+Motor still off. Both encoder LEDs should be green while this runs.
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_stream.py --rate-hz 1000 --duration-s 10 --note "D1 smoke"
+```
+
+Go on when the last lines show about `1000 Hz`, `crc_fail` 0 on both joints, and `D1 pass`. If the achieved rate is far below 1000 Hz, repeat at 500 Hz and use `--rate-hz 500` in every later encoder command:
+
+```bash
+python3 scripts/orbis_stream.py --rate-hz 500 --duration-s 10 --note "D1 smoke 500"
+```
+
+To fill the A3 cable limits, start a live log, move one joint to each taut stop, and Ctrl-C. Read `elbow_mt` and `shoulder_mt` from the last rows of `samples.csv` in the printed run directory.
+
+```bash
+python3 scripts/orbis_stream.py --rate-hz 50 --duration-s 0 --note "A3 cable limits"
+```
+
+## Session 5 — ten-second stream across the cable (short D4)
+
+Judge `lost` only. `D4 FAIL` on age is expected until session 6, because the two clocks do not agree yet.
+
+Start the Jetson receiver first, then the Pi sender.
+
+### Jetson
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_rx.py --bind 0.0.0.0:5600 --expect-hz 1000 --duration-s 20 --note "D4 smoke"
+```
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_stream.py --rate-hz 1000 --duration-s 10 --send 192.168.77.1:5600 --note "D4 smoke"
+```
+
+Go on when the Jetson prints `lost 0`. `D5 not exercised` is the right line for this run. Do not pull the cable yet.
+
+## Stop and write four lines
+
+Copy this into the log table before session 6.
+
+| Item | What to copy from the terminal |
 |---|---|
-| Topology (direct cable or switch) | |
-| Jetson robot-link address | |
-| Pi robot-link address | |
-| `ethtool eth0` speed and duplex, Jetson | |
-| `ethtool eth0` speed and duplex, Pi | |
-| `ethtool -T eth0` hardware timestamping, Jetson | |
-| `ethtool -T eth0` hardware timestamping, Pi | |
+| A1 | pass or fail |
+| B1 | ping loss, and `ethtool` speed on both boards |
+| B2 | `lost`, RTT p99.9, RTT max, from the Pi |
+| D1 | achieved Hz, both `crc_fail` counts |
+| D4 | `lost` and `reordered` from the Jetson. Leave age blank. |
 
-### Shared clock (chrony)
+## Session 6 — shared clock (C1)
 
-Both boards stamp samples with `CLOCK_REALTIME`. Those stamps can only be compared if the clocks agree. The Jetson serves time to the Pi over the robot link. The Jetson may keep its internet NTP sources on Wi-Fi.
+Do this only after the four lines above are filled in. Both boards stamp samples with `CLOCK_REALTIME`. Those stamps can be compared only after the Pi is following the Jetson.
 
-Install on both: `sudo apt install -y chrony`. It replaces `systemd-timesyncd`.
+### Jetson
 
-Jetson, add to `/etc/chrony/chrony.conf`:
-
-```text
-allow 192.168.77.0/24
-local stratum 8
+```bash
+sudo apt install -y chrony
+CONF=/etc/chrony/chrony.conf
+[ -f "$CONF" ] || CONF=/etc/chrony.conf
+grep -q 'allow 192.168.77.0/24' "$CONF" || printf '\nallow 192.168.77.0/24\nlocal stratum 8\n' | sudo tee -a "$CONF"
+sudo systemctl restart chrony
+chronyc tracking
 ```
 
-Pi, in `/etc/chrony/chrony.conf`, comment out the `pool` lines and add:
+### Pi
 
-```text
-server 192.168.77.1 iburst minpoll 0 maxpoll 2 prefer
-makestep 0.1 3
+```bash
+sudo apt install -y chrony
+CONF=/etc/chrony/chrony.conf
+[ -f "$CONF" ] || CONF=/etc/chrony.conf
+sudo sed -i 's/^pool /# pool /' "$CONF"
+sudo sed -i 's/^server /# server /' "$CONF"
+grep -q '192.168.77.1 iburst' "$CONF" || printf '\nserver 192.168.77.1 iburst minpoll 0 maxpoll 2 prefer\nmakestep 0.1 3\n' | sudo tee -a "$CONF"
+sudo systemctl restart chrony
 ```
 
-Restart with `sudo systemctl restart chrony` on both. Check on the Pi with `chronyc sources -v` (the Jetson line should start with `^*`) and `chronyc tracking`.
+Wait 10 minutes. Then on the Pi:
 
-Use `linuxptp` only if `ethtool -T eth0` reports hardware transmit and receive timestamping on both boards. Otherwise chrony with software timestamps is the right tool.
-
-## Gate order
-
-```mermaid
-flowchart LR
-  A[A_Mechanism] --> E
-  B[B_Link] --> C[C_Clock]
-  C --> D[D_EncoderStream]
-  D --> F
-  E[E_MotorCAN] --> F[F_CommandToJoint]
-  A --> G[G_Model]
-  F --> G
-  G --> H[H_RealTimeLoop]
-  D --> H
+```bash
+chronyc sources -v
+chronyc tracking
 ```
 
-A, B, and E do not depend on each other and can run on the same day. F needs B through E. Nothing in G or H is trusted until F has data.
+Go on when the Jetson line in `sources` starts with `^*` and `chronyc tracking` shows RMS offset under 100 µs. Paste both outputs into the log.
 
-## A. Mechanism, unpowered
+`linuxptp` is the next step only if `ethtool -T eth0` on both boards reports hardware transmit and receive timestamping. Otherwise chrony with software timestamps is the tool for this cable.
 
-E-stop pressed, motor unpowered.
+## Session 7 — ten-minute link and clock check (B2, C2)
 
-| ID | Check | How | Pass (starting) | Record |
-|---|---|---|---|---|
-| A1 | Remote-drive arrangement | Hold the motor pulley still and swing link 1 by hand. | Link 2 keeps pointing the same way relative to the chassis while the elbow angle changes. That means the motor drives link 2's angle relative to the chassis (q1+q2), not the elbow angle. | Pass or fail, and a short video. If it passes, set `transmission.drive: remote` in [params/acrobat_plant.yaml](../params/acrobat_plant.yaml) (see G1). |
-| A2 | Belt dead band | Hold the motor shaft and rock link 2 gently both ways while `orbis_stream.py` logs. | Dead band in q1+q2 recorded. Flag it if it exceeds 0.5°. | Dead band in degrees, and the log file. |
-| A3 | Cable-wrap limits | Turn each joint slowly until the encoder cable is taut, in both directions. | Soft limits written in Orbis multiturn counts for each joint. | The limits table below. |
-| A4 | E-stop path | With 24 V on and the motor not enabled, press the e-stop. | The relay drops the motor supply. `0x9A` stops replying or shows the voltage falling. | Pass or fail. |
+### Jetson
 
-| Joint | Negative limit (turns) | Positive limit (turns) | Measured on |
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/link_bench.py server --bind 192.168.77.1
+```
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/link_bench.py client --server 192.168.77.1 --rate-hz 1000 --duration-s 600
+```
+
+Go on when the Pi prints `lost 0`, `B2 pass`, and `C2 pass`. Stop the Jetson server with Ctrl-C. The summary is `data/<date>/link_bench_<time>/summary.json` on the Pi.
+
+B3, the same run while the encoders stream and `acrobat-sim-mppi` runs, waits until session 9 has passed. Repeat this client command then, with the session 9 processes already running, and use `--duration-s 600`.
+
+## Session 8 — encoder hour and still-arm noise (D1, D2)
+
+Motor off. Use `--rate-hz 500` instead of `1000` if session 4 kept 500 Hz.
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_stream.py --rate-hz 1000 --duration-s 1800 --note "D1"
+```
+
+`D1 pass` closes the rate check. Then, with the arm hanging still:
+
+```bash
+python3 scripts/orbis_stream.py --rate-hz 1000 --duration-s 60 --note "D2 arm still"
+```
+
+There is no pass line for D2. Copy the `noise` block from `summary.json`. That block sets the velocity filter later.
+
+## Session 9 — half-hour stream, then a cable pull (D4, D5)
+
+Age is a real latency only after session 6. Start the receiver first.
+
+### Jetson
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_rx.py --bind 0.0.0.0:5600 --expect-hz 1000 --duration-s 1800 --note "D4 D5"
+```
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_stream.py --rate-hz 1000 --duration-s 1800 --send 192.168.77.1:5600 --note "D4 D5"
+```
+
+About a minute before the Pi command ends, unplug the Ethernet cable for a few seconds and plug it back. The Jetson should print `STALE`. When the run ends, `lost 0` apart from that gap, age p99 under 2000 µs, and `D5 pass` close this session.
+
+## Session 10 — motor bus, read only (A4, E1)
+
+24 V available. E-stop in reach. Do not enable the motor.
+
+Press the e-stop and confirm the relay drops the motor supply. Release it so the bus can answer. That is A4.
+
+### Jetson
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+sudo bash scripts/bringup_jetson_can0.sh
+acrobat-can-rtt --config configs/extended_can0.yaml --rates-hz 50,100,250,500,1000 --step-s 60 --confirm-live
+```
+
+This sends `0x92` at each rate and `0x9A` at the start and end of each 60 s step. It does not send `0x81`, `0x88`, `0xA8`, or `0xA1`. The run is about 5 minutes. Go on when the rate you want for control has 0 missed replies, 0 bus errors, and RTT p99 under 1000 µs. The summary path is printed at the end.
+
+## Session 11 — motor angle against the joints (E2)
+
+E-stop released, 24 V on, motor not enabled. The shaft should coast while you move the links by hand. Start both logs, then move the arm: swing link 1 while holding link 2 in one orientation, then turn link 2 while holding link 1, slowly, both directions. About one minute.
+
+### Jetson
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+acrobat-estop --config configs/extended_can0.yaml
+acrobat-can-rtt --config configs/extended_can0.yaml --rates-hz 200 --step-s 70 --confirm-live
+```
+
+### Pi
+
+```bash
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/orbis_stream.py --rate-hz 200 --duration-s 70 --note "E2 hand moves"
+```
+
+### Mac
+
+Copy the two CSVs. Replace the date and time with the run directories printed on each board.
+
+```bash
+scp acrobat@pi:~/projects/acrobat-adaptive-robust-mppi/data/YYYY-MM-DD/orbis_stream_HHMMSS/samples.csv /tmp/orbis_e2.csv
+scp nvidia@tegra-ubuntu:~/projects/acrobat-adaptive-robust-mppi/data/YYYY-MM-DD/can_rtt_HHMMSS/raw.csv /tmp/motor_e2.csv
+cd ~/projects/acrobat-adaptive-robust-mppi
+python3 scripts/align_motor_orbis.py --motor /tmp/motor_e2.csv --orbis /tmp/orbis_e2.csv --search-ms 20
+```
+
+Remote drive passes when the fit is `motor = c1·shoulder + c2·elbow + c0` with `|c1|` and `|c2|` within 0.02 of 1. The residual is the belt hysteresis. If `c1` is near 0, the motor is measuring the elbow angle and the plant stays `direct`.
+
+If the hostnames differ, use the SSH names that already work from the Mac. The Jetson run directory name follows the campaign logger; if `raw.csv` is not under `can_rtt_HHMMSS`, use the path the command printed.
+
+## After session 11
+
+These stay closed until the sessions above have artifacts.
+
+| Next | When | What |
+|---|---|---|
+| A2 dead band | After D1 smoke passes | Hold the motor shaft, rock link 2 both ways during `orbis_stream.py --rate-hz 200 --duration-s 30 --note "A2"`. Record the dead band in `q1+q2`. Flag it above 0.5°. |
+| D3 zero repeatability | After D1 | Mark a pose, log 5 s, power-cycle the Pi and the encoders, repeat 5 times. Spread of the mean under 4 counts (about 0.09°) on each joint. |
+| G1 plant switch | After A1 and E2 both say remote | In `params/acrobat_plant.yaml` set `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4`. Then `python params/scale_inertia.py --mjcf`. `tests/test_remote_drive.py` is the check. |
+| E3 torque mode | Belt off, free rotor | `acrobat-torque-probe`, following [torque-probe.md](torque-probe.md). Nothing in F runs without verdict `iq_feedback_present`. |
+| E4 backdrive | Belt back on | `acrobat-backdrive-probe`, following [backdrive-probe.md](backdrive-probe.md), while `orbis_stream.py` logs. |
+| F command to joint | After E3 | Small current steps from the hanging rest. The torque-step tool is not written yet. |
+| H planner time | After G1 | MPPI 768 × 40 on the Jetson CPU. Step time p99 under 15 ms, and 0 steps over 20 ms. |
+
+## Pass lines
+
+| ID | Pass |
+|---|---|
+| A1 | Link 2 keeps its orientation relative to the chassis while link 1 swings and the motor pulley is held. |
+| A2 | Dead band in `q1+q2` recorded. Flag above 0.5°. |
+| A3 | Soft limits written in Orbis multiturn counts, both directions, both joints. |
+| A4 | E-stop drops the motor supply. `0x9A` stops or shows the voltage falling. |
+| B1 | 1000 Mb/s full duplex both ends, 0% ping loss. |
+| B2 | 0 lost, RTT p99.9 under 2 ms, RTT max under 5 ms. |
+| B3 | Same as B2 while the encoder stream and `acrobat-sim-mppi` are running. |
+| C1 | Pi source is the Jetson (`^*`). RMS offset under 100 µs. |
+| C2 | Offset p99 magnitude under 0.5 ms. Drift under 5 ppm. |
+| D1 | Achieved rate within 1% of target. Interval p99 under 1.5 periods. 0 CRC failures. 0 error-bit samples. |
+| D2 | Count spread and velocity noise recorded. No pass line yet. |
+| D3 | Five means, spread under 4 counts per joint. |
+| D4 | Age p99 under 2 ms. 0 lost. 0 reordered. Age counts only after C1. |
+| D5 | Stale flag within 5 ms of the last packet, on a cable pull and on streamer stop. |
+| E1 | At the control rate: 0 missed replies, 0 bus errors, RTT p99 under 1 ms. |
+| E2 | `\|c1\|` and `\|c2\|` within 0.02 of 1 for remote drive. Residual is the belt hysteresis. |
+| E3 | `iq_feedback_present`. |
+| E4 | `backdrive_observed`, plus the decay comparison against the motor unpowered. |
+| G1 | `tests/test_remote_drive.py` passes after the YAML switch. |
+| H1 | Planner step p99 under 15 ms. 0 steps over 20 ms. |
+| H2 | Sample age + estimator + planner + CAN round trip, p99 sum under 20 ms. |
+
+Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine that ran it. Copy that file, or the four lines from the terminal, into the log below. A gate is closed only when its artifact exists.
+
+## Log
+
+| Gate | Status | Date | What the terminal showed |
 |---|---|---|---|
-| Shoulder | | | |
-| Elbow | | | |
-
-## B. Pi–Jetson link
-
-| ID | Check | How | Pass (starting) | Record |
-|---|---|---|---|---|
-| B1 | Link up | `ethtool eth0` on both; `ping -c 100 -i 0.01` both ways. | 1000 Mb/s full duplex on both, 0 % ping loss. | The address table above. |
-| B2 | UDP latency at control rate | Jetson: `python3 scripts/link_bench.py server --bind 192.168.77.1`. Pi: `python3 scripts/link_bench.py client --server 192.168.77.1 --rate-hz 1000 --duration-s 600`. | 0 lost, RTT p99.9 < 2 ms, RTT max < 5 ms. | `summary.json` from the client run directory. |
-| B3 | Latency under load | Repeat B2 while `orbis_stream.py` runs at 1 kHz on the Pi and `acrobat-sim-mppi` runs on the Jetson. | Same as B2. | `summary.json`. |
-
-## C. Shared clock
-
-| ID | Check | How | Pass (starting) | Record |
-|---|---|---|---|---|
-| C1 | chrony locked | After the setup above, wait 10 min. Then `chronyc tracking` on the Pi. | Source is the Jetson; "RMS offset" < 100 µs. | `chronyc tracking` output. |
-| C2 | Independent offset check | B2 with `--duration-s 1800`. The client estimates the Jetson-minus-Pi offset from four timestamps on every reply. | Offset p99 magnitude < 0.5 ms; drift < 5 ppm. | `offset_s` and `drift_ppm` in `summary.json`. |
-| C3 | Optional pulse check | A Jetson GPIO pulse into a Pi GPIO, both edges time-stamped. Needs 3.3 V header pins on both carriers and a shared ground. | Agrees with C2 within 0.2 ms. | Only if C2 is close to its limit. |
-
-## D. Encoder stream
-
-| ID | Check | How | Pass (starting) | Record |
-|---|---|---|---|---|
-| D1 | Fixed-rate sampling | Pi: `python3 scripts/orbis_stream.py --rate-hz 1000 --duration-s 1800`. If 1 kHz fails, repeat at 500 Hz. | Achieved rate within 1 % of target; interval p99 < 1.5 periods; 0 CRC failures; 0 error-bit samples. | `summary.json`. |
-| D2 | Static noise | Arm hanging still, `--duration-s 60`. | Count spread and finite-difference velocity noise recorded for both joints. No pass line yet; this sets the velocity filter. | `noise` block in `summary.json`. |
-| D3 | Zero repeatability | Put both joints at a marked reference pose (a pin, a block, or a scribed line), log 5 s, power-cycle the Pi and encoders, repeat 5 times. | Spread of the mean reading < 4 counts (about 0.09°) on each joint. | The five means per joint. |
-| D4 | Sample age at the Jetson | Pi: `orbis_stream.py --send 192.168.77.1:5600`. Jetson: `python3 scripts/orbis_rx.py --bind 0.0.0.0:5600 --expect-hz 1000`. 30 min. | Age p99 < 2 ms; 0 lost; 0 reordered. | `summary.json` from the receiver. |
-| D5 | Stale-data flag | During D4, pull the cable for a few seconds, then stop the streamer. | The receiver flags stale within 5 ms of the last packet, both times. | `stale` block in the receiver summary. |
-
-The age in D4 is only meaningful after C passes. Before that it mixes latency with clock offset.
-
-## E. Motor CAN on the Jetson
-
-Run `sudo bash scripts/bringup_jetson_can0.sh` first. Use `configs/extended_can0.yaml`, never a `virtual` config, for live runs.
-
-| ID | Check | How | Pass (starting) | Record |
-|---|---|---|---|---|
-| E1 | Query round trip | `acrobat-can-rtt --config configs/extended_can0.yaml --rates-hz 50,100,250,500,1000 --step-s 60 --confirm-live`. Read-only: `0x92` every sample, `0x9A` at the start and end of each step. | At the rate chosen for control: 0 missed replies, 0 bus errors, RTT p99 < 1 ms. | `summary.json`, one block per rate. |
-| E2 | Motor angle against the joints | Send stop first so the shaft coasts: `acrobat-estop --config configs/extended_can0.yaml`. Then run `acrobat-can-rtt --rates-hz 200 --step-s 60 --confirm-live` on the Jetson and `orbis_stream.py` on the Pi together. Move the joints independently by hand: swing link 1 while holding link 2 pointing one way, then turn link 2 while holding link 1, slowly and in both directions. On the Mac: `python3 scripts/align_motor_orbis.py --motor <can_rtt raw.csv> --orbis <orbis_stream samples.csv>`. | Fit `motor = c1·shoulder + c2·elbow + c0`. Remote drive passes with \|c1\| and \|c2\| within 0.02 of 1. Direct drive would show c1 near 0. The residual is the belt hysteresis. | The fit, the residual RMS and peak-to-peak, and the verdict. |
-| E3 | Torque mode exists | `acrobat-torque-probe`, per [torque-probe.md](torque-probe.md). That doc requires a free rotor, so take the belt off first. | Verdict `iq_feedback_present`. | `summary.json`. Nothing in F runs without this verdict. |
-| E4 | Zero-torque backdrive, mounted | `acrobat-backdrive-probe`, per [backdrive-probe.md](backdrive-probe.md), belt back on, while `orbis_stream.py` logs. | `backdrive_observed`. Record how much slower a released swing decays than with the motor unpowered. | Both logs. |
-| E5 | Stop behaviour | Observe `0x81` coast, then a relay cut, with `0x9A` polled. | No motion after `0x81` except coasting; the relay cut ends replies. | Notes. |
-
-## F. Command to joint (needs B–E)
-
-This gate needs a torque-step tool that is not written yet. It waits for the E3 verdict. All steps are small, start from the hanging rest, and use the synced clock from C.
-
-| ID | Check | How | Pass (starting) |
-|---|---|---|---|
-| F1 | Delay | Small current steps. Delay is the time from CAN transmit on the Jetson to the first joint acceleration seen by the Orbis encoders. | Distribution reported. Compare with the 20 ms period. |
-| F2 | Lumped torque scale | Initial angular acceleration at rest against the command, using the remote-drive input `B = [1, 1]`. Several amplitudes, both signs. | Scale and sign asymmetry reported, with linearity across amplitudes. |
-| F3 | Lag | Small multisine. Fit a first-order lag on top of the delay. | Lag time constant reported, or shown negligible. |
-| F4 | Reversals | Direction changes at small amplitude. | Backlash signature in q1+q2 compared with A2 and E2. |
-| F5 | Repeatability | Repeat F1–F3 on another day. | Parameters within their own confidence intervals. |
-
-## G. Model, offline
-
-| ID | Check | How | Pass (starting) |
-|---|---|---|---|
-| G1 | Remote-drive model | After A1 passes, set `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4` (datasheet rotor; pulleys not included) in [params/acrobat_plant.yaml](../params/acrobat_plant.yaml), then regenerate the MJCF with `python params/scale_inertia.py --mjcf`. The model then uses `B = [1, 1]`; rotor inertia and motor drag act on q1+q2; MuJoCo drives a fixed tendon. | `tests/test_remote_drive.py` passes, including the 2D-versus-MuJoCo acceleration match and the energy-equals-input-work check. MPPI and the friction fit pick the drive up from the YAML. |
-| G2 | Passive friction, re-fit | Refit on the 26 September releases plus new 1 kHz releases from D1, with motor drag on q1+q2. | Held-out replay RMS no worse than 2.2–2.4° at the shoulder and 3.4–5.8° at the elbow. |
-| G3 | Model ladder | Fixed delay; delay plus torque scale; plus friction; plus lag; backlash only if residuals ask for it. Held-out multi-step prediction. | Thesis Phase 1. |
-
-## H. Real-time loop on the Jetson
-
-| ID | Check | How | Pass (starting) |
-|---|---|---|---|
-| H1 | Planner time | MPPI 768 × 40 on the Jetson CPU, remote-drive model, 10 000 steps. | Step time p99 < 15 ms; 0 steps over 20 ms. |
-| H2 | End-to-end budget | Sample age (D4) + estimator + planner (H1) + CAN round trip (E1). | p99 sum < 20 ms. |
-| H3 | Fault handling | Inject stream loss, a missed CAN reply, and a planner overrun. Each must lead to a stop. First on virtual CAN, then with the motor not enabled. | Every fault ends in a stop. |
-
-## Recording results
-
-Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/` with `summary.json`. Copy the summary into a dated note under `reports/` (for example `reports/gates_2026-10-10/`) with the gate ID, the pass or fail, and any threshold you changed. A gate is closed only when its artifact exists.
-
-| Gate | Status | Date | Artifact |
-|---|---|---|---|
-| A1–A4 | open | | |
-| B1–B3 | open | | |
-| C1–C3 | open | | |
-| D1–D5 | open | | |
-| E1–E5 | open | | |
-| F1–F5 | open (tool not written) | | |
-| G1–G3 | open | | |
-| H1–H3 | open | | |
+| A1 | open | | |
+| A3 | open | | |
+| B1 | open | | |
+| B2 short | open | | |
+| D1 short | open | | |
+| D4 short (`lost` only) | open | | |
+| C1 | open | | |
+| B2 / C2 10 min | open | | |
+| D1 30 min | open | | |
+| D2 | open | | |
+| D4 / D5 30 min | open | | |
+| A4 | open | | |
+| E1 | open | | |
+| E2 | open | | |
