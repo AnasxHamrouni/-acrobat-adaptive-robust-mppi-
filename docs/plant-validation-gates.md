@@ -133,7 +133,7 @@ sudo python3 scripts/link_bench.py client --server 192.168.77.1 --rate-hz 1000 -
 
 ## Session 4 — ten-second encoders (short D1)
 
-Motor still off. Both encoder LEDs should be green while this runs.
+Motor still off. Both encoder LEDs should be green while this runs. Leave the arm still. This run checks rate and CRC only. Moving the joints is the cable-limit note later in this session, and the motor-angle fit in session 11.
 
 ### Pi
 
@@ -190,7 +190,9 @@ Copy this into the log table before session 6.
 
 ## Session 6 — shared clock (C1)
 
-Do this only after the four lines above are filled in. Both boards stamp samples with `CLOCK_REALTIME`. Those stamps can be compared only after the Pi is following the Jetson.
+Do not skip this session. The short link run on 2026-10-09 already failed C2: the Pi clock was about 43 hours behind the Jetson (offset about 154236 s, drift about −14 ppm). C2 requires the offset under 0.5 ms and the drift under 5 ppm. Until this session passes, sample age on the Jetson and the motor-versus-joint fit are not valid.
+
+Both boards stamp samples with `CLOCK_REALTIME`. Those stamps can be compared only after the Pi is following the Jetson. The Pi log folders from 2026-10-09 are dated 2026-10-08 because of this offset.
 
 ### Jetson
 
@@ -381,12 +383,13 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 
 | Gate | Status | Date | What the terminal showed |
 |---|---|---|---|
-| A1 | open | | |
+| A1 | pass | 2026-10-09 | Link 2 kept its orientation relative to the chassis while link 1 swung with the motor pulley held. |
 | A3 | open | | |
-| B1 | open | | |
-| B2 short | open | | |
+| B1 | pass | 2026-10-09 | Direct cable. Jetson `192.168.77.1/24`, Pi `192.168.77.2/24`. Ping 0% loss both ways, about 0.5 ms. Pi `ethtool`: 1000Mb/s full duplex. |
+| B2 short | 0 lost; p99.9 over the 2 ms starting line | 2026-10-09 | Keep the non-realtime run: lost 0, RTT p50 502 µs, p99 866 µs, p99.9 2400 µs, max 4496 µs. Pi file `data/2026-10-08/link_bench_011229` (Pi clock). The realtime retry was worse (p99.9 6035 µs, max 10160 µs, `link_bench_011548`) and is not the result to keep. |
 | D1 short | open | | |
 | D4 short (`lost` only) | open | | |
+| C2 at the short link run | fail — do not skip session 6 | 2026-10-09 | Found before any encoder stream. Offset about 154236 s (Pi about 43 h behind the Jetson), drift about −14 ppm. Pi log date 2026-10-08 is this clock error. D4 age and the E2 fit stay invalid until session 6 passes. |
 | C1 | open | | |
 | B2 / C2 10 min | open | | |
 | D1 30 min | open | | |
