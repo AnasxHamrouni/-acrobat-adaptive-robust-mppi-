@@ -10,7 +10,7 @@ Two computers share the robot:
 | Jetson Xavier NX 8 GB on an AVerMedia NX215 Ver.C | Elbow motor CAN | Keyboard on the Jetson. User `nvidia`, hostname `tegra-ubuntu`. JetPack 5.1.4 |
 | Mac | This repository | Edit here, then copy a changed script to the Pi with `scp` |
 
-The Pi no longer has a CAN interface. The Jetson does not read the encoders. A log that contains both joint angles and the motor encoder needs one process on each machine until a link between them exists. `scripts/log_orbis_dual.py` still bit-bangs the old pins and will not see the encoders on this wiring.
+The Pi no longer has a CAN interface. The Jetson does not read the encoders. A log that contains both joint angles and the motor encoder needs one process on each machine. Since 2026-10-09 the two boards are joined by Ethernet; see [Robot link (Ethernet)](#robot-link-ethernet) below. `scripts/log_orbis_dual.py` still bit-bangs the old pins and will not see the encoders on this wiring.
 
 ## Encoders (Pi SPI0)
 
@@ -81,6 +81,18 @@ cansend can0 141#9A00000000000000
 
 Do not send `88` or `A8` from a wiring check.
 
+## Robot link (Ethernet)
+
+The Pi and the Jetson are connected by Ethernet. The Pi streams time-stamped encoder samples to the Jetson over UDP, and the Jetson serves time to the Pi with chrony. Address plan, chrony settings, and the checks that the link and clock must pass are in [plant-validation-gates.md](plant-validation-gates.md), gates B and C.
+
+| Tool | Runs on | Purpose |
+|---|---|---|
+| `scripts/link_bench.py server` / `client` | Jetson / Pi | UDP round trip and clock offset at the control rate |
+| `scripts/orbis_stream.py` | Pi | Fixed-rate Orbis log with per-sample timestamps; optional UDP send |
+| `scripts/orbis_rx.py` | Jetson | Receives the stream; reports sample age, loss, and stale gaps |
+
+`hw-stream` remains the quick wiring check. It prints rate and CRC only and writes no samples.
+
 ## Reading rates
 
 These are different clocks. A benchmark has to name which one it measures.
@@ -89,10 +101,10 @@ These are different clocks. A benchmark has to name which one it measures.
 |---|---|---|
 | Orbis SCK | 4 MHz | SPI clock. Do not lower it to hide a bad frame. |
 | Orbis pair ceiling | about 12.8 kHz | Datasheet limit for both encoders back to back: a 5-byte frame at 4 MHz is 10 µs, plus 9 µs and 20 µs of chip-select time, times two. `hw-stream` prints the pair rate the Pi actually achieves. That printed number is the one to cite. 12.8 kHz has not been measured on this bench. |
-| Orbis log to keep | 500 Hz–1 kHz | Sensor rate to aim at for later control. The planner does not need 12.8 kHz. |
+| Orbis log to keep | 500 Hz–1 kHz | Sensor rate to aim at for later control. The planner does not need 12.8 kHz. `scripts/orbis_stream.py --rate-hz` sets it; gate D1 checks it. |
 | Retired bit-bang | about 27 Hz | GPIO18–21 with `--period-s 0.02`. Left behind with the CAN HAT. |
 | Motor CAN bit rate | 1 Mbit/s | One classical 8-byte frame is on the order of 0.1 ms on the wire. This is not the sample rate. |
-| Motor encoder poll | 20 Hz in `configs/default.yaml` | `experiments.encoder_noise.interval_s` is 0.05 s. `0x90` and `0x92` return one sample each time the host asks. The YAML interval is the current script choice, not the bus limit. |
+| Motor encoder poll | 20 Hz in `configs/default.yaml` | `experiments.encoder_noise.interval_s` is 0.05 s. `0x90` and `0x92` return one sample each time the host asks. The YAML interval is the current script choice, not the bus limit. `acrobat-can-rtt` measures the rate the motor actually answers at (gate E1). |
 | Drive-internal loops | 32 kHz / 4 kHz / 2 kHz | Vendor claims for torque, speed, and position inside the MS12025. The host does not sample at those rates. |
 | Planner step | 50 Hz | `mppi_dt` 0.02 s where the simulator config sets it. Not the encoder rate and not the CAN bit rate. |
 
