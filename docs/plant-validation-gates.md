@@ -397,4 +397,4 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | D4 / D5 30 min | cable pull seen; both printed FAIL | 2026-10-09 | Jetson `data/2026-10-09/orbis_rx_232703`: lost 149501 (about 150 s at 1 kHz, the unplug), reordered 0, age p99 2564 µs. Stale notices: 1000 stored, detect p50 3.7 ms, p99 11.3 ms, max 26.3 ms. D5 needs every notice under 5 ms. Pi `data/2026-10-09/orbis_stream_232711`: 999.5 Hz, crc_fail elbow 3 shoulder 1, skipped 861, interval max 135 ms, so this streaming run fails the written D1 rule. |
 | A4 | open | | |
 | E1 | open | | |
-| E2 | open | | |
+| E2 | remote in substance; written verdict unclear | 2026-10-09 | 6690 paired samples. c1 (shoulder) +1.0247, c2 (elbow) +1.0059, c0 −14943.58°. Shift −1.0 ms. Residual RMS 0.636°, peak-to-peak 3.769°, hysteresis 0.142°. `remote_drive` needs both |c| within 0.02 of 1; the shoulder is 0.025 off. Direct drive is ruled out. Motor `data/2026-10-10/can_rtt_000702`, Orbis `data/2026-10-10/orbis_stream_000712`. |
