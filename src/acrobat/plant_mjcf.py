@@ -11,16 +11,69 @@ DEFAULT_XML_PATH = SIM_DIR / "acrobat.xml"
 MESH_DIR = SIM_DIR / "meshes"
 
 
+def _drive_blocks(plant: AcrobatPlant) -> tuple[str, str]:
+    """Tendon and actuator XML for the drive arrangement.
+
+    ``ctrl`` is the drive torque referred to the elbow pulley, as in
+    ``AcrobatDynamics``. A remote drive acts on the fixed tendon q1 + n·q2
+    with gear 1/n, which gives generalized force [1/n, 1]·ctrl. Rotor inertia
+    and motor drag are tendon armature, damping, and frictionloss, emitted only
+    when non-zero so the directly driven model is unchanged.
+    """
+    n = plant.belt_ratio
+    tau = plant.tau_max_nm
+    rotor = plant.rotor_inertia_kgm2
+    bm = plant.effects.damping_motor_nms_rad
+    fcm = plant.effects.coulomb_motor_nm
+    tendons: list[str] = []
+    if plant.drive == "remote":
+        attrs = "".join(
+            f' {name}="{value:.12g}"'
+            for name, value in (("armature", rotor), ("damping", bm), ("frictionloss", fcm))
+            if value > 0.0
+        )
+        tendons.append(
+            f'    <fixed name="drive"{attrs}>\n'
+            f'      <joint joint="shoulder" coef="1"/>\n'
+            f'      <joint joint="elbow" coef="{n:.12g}"/>\n'
+            f"    </fixed>"
+        )
+        actuator = (
+            f'    <motor name="drive_motor" tendon="drive" gear="{1.0 / n:.12g}" '
+            f'ctrlrange="-{tau} {tau}" ctrllimited="true"/>'
+        )
+    else:
+        if rotor > 0.0:
+            tendons.append(
+                f'    <fixed name="rotor" armature="{rotor:.12g}">\n'
+                f'      <joint joint="shoulder" coef="1"/>\n'
+                f'      <joint joint="elbow" coef="{n:.12g}"/>\n'
+                f"    </fixed>"
+            )
+        if bm > 0.0 or fcm > 0.0:
+            tendons.append(
+                f'    <fixed name="motor_shaft" damping="{bm:.12g}" frictionloss="{fcm:.12g}">\n'
+                f'      <joint joint="elbow" coef="{n:.12g}"/>\n'
+                f"    </fixed>"
+            )
+        actuator = (
+            f'    <motor name="elbow_motor" joint="elbow" gear="{plant.belt_ratio}" '
+            f'ctrlrange="-{tau} {tau}" ctrllimited="true"/>'
+        )
+    tendon_xml = "\n  <tendon>\n" + "\n".join(tendons) + "\n  </tendon>\n" if tendons else ""
+    return tendon_xml, actuator
+
+
 def render_mjcf(plant: AcrobatPlant | None = None) -> str:
     if plant is None:
         plant = load_plant(DEFAULT_PLANT_PATH)
+    tendon_xml, actuator_xml = _drive_blocks(plant)
     l1 = plant.link1
     l2 = plant.link2
     i1 = l1.inertia_used
     i2 = l2.inertia_used
     g = plant.mujoco_gravity_m_s2
     mount = plant.mujoco_mount_xyaxes
-    tau = plant.tau_max_nm
     effects = plant.effects
     reach = plant.l1_m + plant.l2_m
     # Far enough that hang (−Z) and upright (+Z), including mesh overhang, fit.
@@ -82,9 +135,9 @@ def render_mjcf(plant: AcrobatPlant | None = None) -> str:
       </body>
     </body>
   </worldbody>
-
+{tendon_xml}
   <actuator>
-    <motor name="elbow_motor" joint="elbow" gear="{plant.belt_ratio}" ctrlrange="-{tau} {tau}" ctrllimited="true"/>
+{actuator_xml}
   </actuator>
 </mujoco>
 """

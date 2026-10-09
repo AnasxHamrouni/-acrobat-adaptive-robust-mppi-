@@ -271,6 +271,8 @@ def match_accelerations(
             coulomb_shoulder_nm=0.0,
             coulomb_elbow_nm=0.0,
             backlash_rad=0.0,
+            damping_motor_nms_rad=0.0,
+            coulomb_motor_nm=0.0,
         ),
     )
     dyn = AcrobatDynamics.from_plant(clean)

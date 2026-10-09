@@ -43,6 +43,12 @@ geometry:
 transmission:
   belt_ratio: 1.0
   description: 1:1 belt pulley
+  # direct: motor at the elbow, carried by link 1; torque on the elbow angle, B = [0, 1].
+  # remote: motor on the chassis, shaft through a bearing in link 1, belt to a pulley
+  #   fixed to link 2; the motor angle is q1 + q2, B = [1, 1].
+  # This rig is built as remote. Switch to remote, and set actuator.rotor_inertia_kgm2,
+  # once gate A1 in docs/plant-validation-gates.md passes.
+  drive: direct
 
 # Nominal sim effects. Friction / damping / gain / backlash are NOT identified;
 # status tags live under uncertainty:. Zero means "omit from the EOM".
@@ -57,6 +63,10 @@ effects:
   coulomb_elbow_nm: 0.0
   coulomb_tanh_eps_rad_s: 0.05
   backlash_rad: 0.0
+  # Drag on the motor shaft, acting on its speed relative to the stator
+  # (q1 + q2 for a remote drive). Unidentified; gate G2.
+  damping_motor_nms_rad: 0.0
+  coulomb_motor_nm: 0.0
   encoder:
     counts_per_rev: 16384
     noise_std_counts: 1.5
@@ -72,6 +82,9 @@ actuator:
   delay_robust_s: 0.11
   delay_source: Pre-mount handbook 27 Aug 2026, 0xA8 to |dangle|>=0.02 deg (n=281)
   delay_in_mjcf: false
+  # Rotor spins at q1 + n·q2 in both drive modes. Datasheet: 5500 g·cm² = 5.5e-4 kg·m²
+  # (docs/ms12025-v3-datasheet.md); pulleys not included. Kept at 0 until gate A1 passes.
+  rotor_inertia_kgm2: 0.0
 
 joints:
   shoulder:

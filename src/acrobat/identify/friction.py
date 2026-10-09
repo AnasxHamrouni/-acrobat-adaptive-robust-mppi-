@@ -19,7 +19,7 @@ import csv
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -409,11 +409,14 @@ def _solve(
     rows_y: list[float] = []
     rows_a: list[list[float]] = []
     n_par = 5 if estimate_k else 4
+    b_in = nominal.input_vector
     for index in range(q.shape[0]):
         if use1[index]:
             row = [0.0] * n_par
             row[0] = -qd[index, 0]
             row[2] = -tanh_qd[index, 0]
+            if estimate_k and b_in[0] != 0.0:
+                row[4] = float(b_in[0] * iq[index])
             rows_a.append(row)
             rows_y.append(float(residual[index, 0]))
         if use2[index]:
@@ -421,7 +424,7 @@ def _solve(
             row[1] = -qd[index, 1]
             row[3] = -tanh_qd[index, 1]
             if estimate_k:
-                row[4] = float(iq[index])
+                row[4] = float(b_in[1] * iq[index])
             rows_a.append(row)
             rows_y.append(float(residual[index, 1]))
     design = np.asarray(rows_a, dtype=float)
@@ -499,24 +502,16 @@ def _dynamics_with_friction(
     fc2: float,
 ) -> AcrobatDynamics:
     nominal = AcrobatDynamics.from_plant(plant)
-    return AcrobatDynamics(
-        m1=nominal.m1,
-        m2=nominal.m2,
-        l1=nominal.l1,
-        lc1=nominal.lc1,
-        lc2=nominal.lc2,
-        izz1=nominal.izz1,
-        izz2=nominal.izz2,
-        g=nominal.g,
+    return replace(
+        nominal,
         b1=b1,
         b2=b2,
         fc1=fc1,
         fc2=fc2,
-        coulomb_eps=nominal.coulomb_eps,
-        tau_max=nominal.tau_max,
         transmission_gain=1.0,
-        belt_ratio=nominal.belt_ratio,
         backlash_rad=0.0,
+        motor_damping=0.0,
+        motor_coulomb=0.0,
     )
 
 

@@ -33,9 +33,23 @@ def _as_batch_u(u: Array, n: int) -> Array:
     raise ValueError(f"expected u shape (), (N,) matching N={n}, got {u.shape}")
 
 
+DRIVES = ("direct", "remote")
+
+
 @dataclass(frozen=True)
 class AcrobatDynamics:
-    """2D acrobot: M qdd + C qd + G + F = B u_applied, B = [0, 1]."""
+    """2D acrobot: M qdd + C qd + G + F = B u_applied.
+
+    ``u_applied`` is the drive torque referred to the elbow pulley.
+
+    * ``drive="direct"``: motor at the elbow, carried by link 1. B = [0, 1].
+    * ``drive="remote"``: motor on the chassis, belt to a pulley fixed to link 2.
+      The motor angle is q1 + n·q2 (n = ``belt_ratio``), so B = [1/n, 1].
+
+    The rotor spins at q1 + n·q2 in both cases, so ``rotor_inertia`` adds
+    J·a·aᵀ to M with a = [1, n]. Motor drag acts on the motor shaft speed
+    relative to its stator: c·q̇ with c = [0, n] (direct) or [1, n] (remote).
+    """
 
     m1: float
     m2: float
@@ -54,6 +68,36 @@ class AcrobatDynamics:
     transmission_gain: float = 1.0
     belt_ratio: float = 1.0
     backlash_rad: float = 0.0
+    drive: str = "direct"
+    rotor_inertia: float = 0.0
+    motor_damping: float = 0.0
+    motor_coulomb: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.drive not in DRIVES:
+            raise ValueError(f"drive must be one of {DRIVES}, got {self.drive!r}")
+        if self.belt_ratio <= 0.0:
+            raise ValueError("belt_ratio must be positive")
+        if self.rotor_inertia < 0.0:
+            raise ValueError("rotor_inertia must be >= 0")
+
+    @property
+    def input_vector(self) -> Array:
+        """B acting on the elbow-referenced drive torque."""
+        if self.drive == "remote":
+            return np.array([1.0 / self.belt_ratio, 1.0])
+        return np.array([0.0, 1.0])
+
+    @property
+    def motor_shaft_vector(self) -> Array:
+        """c such that motor shaft speed relative to its stator is c·q̇."""
+        n = self.belt_ratio
+        return np.array([1.0, n]) if self.drive == "remote" else np.array([0.0, n])
+
+    @property
+    def rotor_vector(self) -> Array:
+        """a such that the rotor's absolute angular speed is a·q̇."""
+        return np.array([1.0, self.belt_ratio])
 
     @classmethod
     def from_plant(cls, plant: AcrobatPlant) -> AcrobatDynamics:
@@ -76,6 +120,10 @@ class AcrobatDynamics:
             transmission_gain=effects.transmission_gain,
             belt_ratio=plant.belt_ratio,
             backlash_rad=effects.backlash_rad,
+            drive=plant.drive,
+            rotor_inertia=plant.rotor_inertia_kgm2,
+            motor_damping=effects.damping_motor_nms_rad,
+            motor_coulomb=effects.coulomb_motor_nm,
         )
 
     def mass_matrix(self, q: Array) -> Array:
@@ -94,6 +142,11 @@ class AcrobatDynamics:
         )
         m12 = self.izz2 + self.m2 * (self.lc2**2 + self.l1 * self.lc2 * c2)
         m22 = np.full_like(m11, self.izz2 + self.m2 * self.lc2**2)
+        if self.rotor_inertia > 0.0:
+            n = self.belt_ratio
+            m11 = m11 + self.rotor_inertia
+            m12 = m12 + self.rotor_inertia * n
+            m22 = m22 + self.rotor_inertia * n * n
         mass = np.stack(
             (
                 np.stack((m11, m12), axis=-1),
@@ -135,7 +188,7 @@ class AcrobatDynamics:
         return tau[0] if squeeze else tau
 
     def friction(self, qd: Array) -> Array:
-        """Viscous + smooth Coulomb, shape (2,) or (N, 2)."""
+        """Joint and motor-shaft viscous + smooth Coulomb, shape (2,) or (N, 2)."""
         qd = np.asarray(qd, dtype=float)
         squeeze = qd.shape == (2,)
         if squeeze:
@@ -144,10 +197,15 @@ class AcrobatDynamics:
         f1 = self.b1 * qd[..., 0] + self.fc1 * np.tanh(qd[..., 0] / eps)
         f2 = self.b2 * qd[..., 1] + self.fc2 * np.tanh(qd[..., 1] / eps)
         tau = np.stack((f1, f2), axis=-1)
+        if self.motor_damping != 0.0 or self.motor_coulomb != 0.0:
+            c = self.motor_shaft_vector
+            speed = qd @ c
+            drag = self.motor_damping * speed + self.motor_coulomb * np.tanh(speed / eps)
+            tau = tau + drag[..., None] * c
         return tau[0] if squeeze else tau
 
     def apply_input(self, u: Array) -> Array:
-        """Commanded elbow torque → joint torque after gain, backlash deadzone, clip."""
+        """Commanded motor torque → elbow-referenced drive torque after gain, backlash deadzone, clip."""
         u = np.asarray(u, dtype=float)
         applied = self.transmission_gain * self.belt_ratio * u
         if self.backlash_rad > 0.0:
@@ -156,7 +214,7 @@ class AcrobatDynamics:
         return np.clip(applied, -self.tau_max, self.tau_max)
 
     def accelerations(self, q: Array, qd: Array, u: Array) -> Array:
-        """qdd, shape (2,) or (N, 2). ``u`` is already the applied elbow torque."""
+        """qdd, shape (2,) or (N, 2). ``u`` is already the applied drive torque."""
         q = np.asarray(q, dtype=float)
         qd = np.asarray(qd, dtype=float)
         squeeze = q.shape == (2,)
@@ -167,8 +225,7 @@ class AcrobatDynamics:
         u_b = _as_batch_u(np.asarray(u, dtype=float), n)
         mass = self.mass_matrix(q)
         rhs = -self.coriolis(q, qd) - self.gravity(q) - self.friction(qd)
-        rhs = rhs.copy()
-        rhs[..., 1] += u_b
+        rhs = rhs + u_b[:, None] * self.input_vector
         qdd = np.linalg.solve(mass, rhs[..., None])[..., 0]
         return qdd[0] if squeeze else qdd
 
@@ -208,7 +265,7 @@ class AcrobatDynamics:
         return e[0] if squeeze else e
 
     def rhs(self, x: Array, u: Array) -> Array:
-        """ẋ for [q, qd]. ``u`` is applied elbow torque."""
+        """ẋ for [q, qd]. ``u`` is the applied drive torque."""
         x_b, squeeze = _as_batch_state(x)
         qdd = self.accelerations(x_b[:, :2], x_b[:, 2:], u)
         dx = np.concatenate((x_b[:, 2:], qdd), axis=-1)
