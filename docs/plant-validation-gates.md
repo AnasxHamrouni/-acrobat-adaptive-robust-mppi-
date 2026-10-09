@@ -162,7 +162,7 @@ This gate needs a torque-step tool that is not written yet. It waits for the E3 
 
 | ID | Check | How | Pass (starting) |
 |---|---|---|---|
-| G1 | Remote-drive model | `transmission.drive: remote` in the plant YAML. `B = [1, 1]`; rotor inertia and motor drag act on q1+q2; MuJoCo uses a fixed tendon. | `tests/test_dynamics.py` and `tests/test_sim_env.py` pass, including the 2D-versus-MuJoCo acceleration match for the remote drive. |
+| G1 | Remote-drive model | After A1 passes, set `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4` (datasheet rotor; pulleys not included) in [params/acrobat_plant.yaml](../params/acrobat_plant.yaml), then regenerate the MJCF with `python params/scale_inertia.py --mjcf`. The model then uses `B = [1, 1]`; rotor inertia and motor drag act on q1+q2; MuJoCo drives a fixed tendon. | `tests/test_remote_drive.py` passes, including the 2D-versus-MuJoCo acceleration match and the energy-equals-input-work check. MPPI and the friction fit pick the drive up from the YAML. |
 | G2 | Passive friction, re-fit | Refit on the 26 September releases plus new 1 kHz releases from D1, with motor drag on q1+q2. | Held-out replay RMS no worse than 2.2–2.4° at the shoulder and 3.4–5.8° at the elbow. |
 | G3 | Model ladder | Fixed delay; delay plus torque scale; plus friction; plus lag; backlash only if residuals ask for it. Held-out multi-step prediction. | Thesis Phase 1. |
 
