@@ -92,6 +92,8 @@ class PlantEffects:
     coulomb_tanh_eps_rad_s: float
     backlash_rad: float
     encoder: EncoderEffects
+    damping_motor_nms_rad: float = 0.0
+    coulomb_motor_nm: float = 0.0
 
     @property
     def delay_steps(self) -> int:
@@ -144,6 +146,8 @@ class AcrobatPlant:
     belt_ratio: float
     effects: PlantEffects
     uncertainty: PlantUncertainty
+    drive: str = "direct"
+    rotor_inertia_kgm2: float = 0.0
 
     @property
     def g(self) -> float:
@@ -189,6 +193,12 @@ def load_plant(path: Path | None = None) -> AcrobatPlant:
     mount = mujoco["mount_xyaxes"]
     if not isinstance(mount, (list, tuple)) or len(mount) != 6:
         raise PlantError("frames.mujoco.mount_xyaxes must have 6 components")
+    drive = str(transmission.get("drive", "direct"))
+    if drive not in ("direct", "remote"):
+        raise PlantError(f"transmission.drive must be 'direct' or 'remote', got {drive!r}")
+    rotor_inertia = float(actuator.get("rotor_inertia_kgm2", 0.0))
+    if rotor_inertia < 0.0:
+        raise PlantError("actuator.rotor_inertia_kgm2 must be >= 0")
     return AcrobatPlant(
         raw=raw,
         l1_m=float(geometry["l1_m"]),
@@ -204,6 +214,8 @@ def load_plant(path: Path | None = None) -> AcrobatPlant:
         belt_ratio=float(transmission["belt_ratio"]),
         effects=_effects(_mapping(raw, "effects")),
         uncertainty=_uncertainty(_mapping(raw, "uncertainty")),
+        drive=drive,
+        rotor_inertia_kgm2=rotor_inertia,
     )
 
 
@@ -283,6 +295,8 @@ def _effects(raw: Mapping[str, Any]) -> PlantEffects:
         coulomb_elbow_nm=float(raw["coulomb_elbow_nm"]),
         coulomb_tanh_eps_rad_s=float(raw["coulomb_tanh_eps_rad_s"]),
         backlash_rad=float(raw["backlash_rad"]),
+        damping_motor_nms_rad=float(raw.get("damping_motor_nms_rad", 0.0)),
+        coulomb_motor_nm=float(raw.get("coulomb_motor_nm", 0.0)),
         encoder=EncoderEffects(
             counts_per_rev=int(encoder["counts_per_rev"]),
             noise_std_counts=float(encoder["noise_std_counts"]),

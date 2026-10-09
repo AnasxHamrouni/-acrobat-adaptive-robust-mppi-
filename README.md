@@ -416,6 +416,7 @@ Console scripts after install:
 - `acrobat-telemetry-probe`
 - `acrobat-torque-probe`
 - `acrobat-backdrive-probe`
+- `acrobat-can-rtt`
 - `acrobat-summarize-run`
 - `acrobat-inspect-run`
 - `acrobat-analyze-benchmarks`
@@ -437,6 +438,8 @@ After any successful `0xA8` in a run, **abnormal** exit (timeout, telemetry-loss
 `acrobat-telemetry-probe` is a **telemetry-only** diagnostic. It transmits verified `0x92` queries and never sends `0xA8`, `0x81`, `0x88`, or other motion/stop/mode opcodes. Default is dry-run. Live requires `--confirm-live`. `--duration-s` is required (5–120 s). Query rate defaults to 10 Hz (bounded 5–20 Hz). Abort on five consecutive missed valid replies does **not** send `0x81`. See [docs/telemetry-probe.md](docs/telemetry-probe.md).
 
 `acrobat-torque-probe` is a **separate, opt-in** check of whether this MS12025 V3 implements LK V2.35 torque closed-loop `0xA1`. It is **not** a campaign test and does **not** claim newton-metres. Live requires `--confirm-live`, `--confirm-torque-probe`, typing `CONFIRM`, a free rotor, and 24 V / 2 A. Default `|iqControl|` is 8 (hard cap 32). Sequence: `0x9A` → baseline `0x9C`/`0x92` → `0x88` → one `0xA1` → short `0x9C`/`0x92` hold → `0x81`. Never `0xA8`/`0xA0`/`0xA2`/`0xA4`/`0x280`. See [docs/torque-probe.md](docs/torque-probe.md).
+
+`acrobat-can-rtt` is a **read-only** round-trip ladder for the motor bus. It sends `0x92` at each rate in `--rates-hz` (each 1–1000 Hz) for `--step-s` seconds, and reads `0x9A` at the start and end of each step. It never sends `0x81`, `0x88`, `0xA8`, or `0xA1`. Default is dry-run; live requires `--confirm-live`. Each sample carries CLOCK_REALTIME request and reply stamps so it can be aligned with the Pi's Orbis log. See gates E1 and E2 in [docs/plant-validation-gates.md](docs/plant-validation-gates.md).
 
 `acrobat-backdrive-probe` tests **manual backdrivability** under the MPPI-intended zero-torque state: `0x88` + periodic `0xA1` with `iqControl=0` (default). Live requires `--confirm-live`, `--confirm-backdrive-probe`, typing `CONFIRM`, and slow manual backdrive during a 10–60 s window. See [docs/backdrive-probe.md](docs/backdrive-probe.md).
 

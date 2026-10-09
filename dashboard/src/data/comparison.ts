@@ -352,7 +352,7 @@ export const citationSources: Record<string, CitationSource[]> = {
 export const citationNotes: Record<string, string> = {
   L01: "Semantic Scholar dates this paper 2017. The journal year in this database stays 2018. IEEE Xplore had no displayed count.",
   L02: "DOI corrected to 10.1109/ROBOT.1994.350934. Google Scholar had no count. OpenAlex dates the same DOI as 2002; the conference year stays 1994.",
-  L03: "DOI corrected to 10.1109/MRA.2023.3341257. Source years disagree between 2023 and 2024.",
+  L03: "DOI corrected to 10.1109/MRA.2023.3341257. Print issue June 2024 per Crossref; Google Scholar and OpenAlex show the 2023 early-access year.",
   L05: "DOI 10.1109/ICRA48891.2023.10161100 confirmed. Semantic Scholar dates it 2022; the conference year stays 2023.",
   L08: "DOI corrected to 10.1109/70.56655. The old DOI 10.1109/70.88114 is a different paper.",
   L10: "DOI 10.1002/rnc.4020 confirmed. Authors now include Vincent Léchappé, Jesús de León, Emmanuel Moulay, Franck Plestan, and Alain Glumineau.",
