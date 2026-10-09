@@ -392,7 +392,7 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | C2 before chrony | fail, superseded by C1 | 2026-10-09 | Short link run, before session 6. Offset about 154236 s (Pi about 43 h behind), drift about −14 ppm. |
 | C1 | pass | 2026-10-09 | Pi `chronyc`: `^* 192.168.77.1`, stratum 9, RMS offset 35 µs, last offset +20 µs, system time 5 ns slow. Ref time 19:12:09 UTC. |
 | B2 / C2 10 min | lost 0; both printed FAIL on the starting tails | 2026-10-09 | 599259 sent and received. RTT p50 500 µs, p99 993 µs, p99.9 3844 µs, max 21633 µs. Tool offset p50 916 µs, abs p99 3418 µs, drift 5.41 ppm. Chrony, not this offset, is the clock result. Pi file `data/2026-10-09/link_bench_221614`. |
-| D1 30 min | open | | |
+| D1 30 min | pass on the written rule; one 138 ms gap | 2026-10-09 | 1799126 samples, 999.5 Hz, interval p99 1003 µs, crc_fail 0 both joints, D1 pass. Also skipped 875 slots and interval max 138179 µs. Pi file `data/2026-10-09/orbis_stream_223041`. |
 | D2 | open | | |
 | D4 / D5 30 min | open | | |
 | A4 | open | | |
