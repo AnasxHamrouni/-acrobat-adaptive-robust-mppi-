@@ -1,0 +1,377 @@
+<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Literature Review and Suggested Thesis Direction</title><style>
+@page { size: A4; margin: 14mm 14mm 14mm 14mm; }
+html { font-family: "Charter", "Georgia", "Times New Roman", serif; font-size: 10pt; color: #1b1b1b; }
+body { max-width: 182mm; margin: 0 auto; line-height: 1.38; }
+h1 { font-size: 18pt; margin: 0 0 4pt; color: #1f3a5f; }
+h2 { font-size: 12.5pt; margin: 13pt 0 5pt; color: #1f3a5f; border-bottom: 1px solid #c9d3df; padding-bottom: 2pt; }
+p { margin: 4pt 0 6pt; }
+h2, p:has(> strong:only-child) { break-after: avoid; }
+ul, ol { margin: 4pt 0 6pt 16pt; padding: 0; }
+li { margin: 2pt 0; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.6pt; line-height: 1.3; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+th { background: #1f3a5f; color: #fff; text-align: left; font-weight: 600; padding: 4pt 5pt; }
+td { border-bottom: 1px solid #dde3ea; padding: 3.5pt 5pt; vertical-align: top; }
+tr:nth-child(even) td { background: #f6f8fb; }
+a { color: #1155cc; text-decoration: none; }
+em { color: #333; }
+h2:last-of-type ~ p { font-size: 8.7pt; margin: 1.5pt 0 3pt; line-height: 1.28; }
+</style></head><body><h1>Literature Review and Suggested Thesis Direction</h1>
+<p><strong>Belt-driven Acrobot: which actuator effects a predictive controller must model</strong></p>
+<p>Anas Khmais Hamrouni · Bachelor thesis, Innopolis University · 8 October 2026</p>
+<p>Companion spreadsheet: <em>literature-references</em> (one row per paper: link, problem, method, finding, what it rules out, what it leaves open, citation snapshots).</p>
+<h2>1. Summary</h2>
+<ul>
+<li>Most building blocks of the initial topic, adaptive robust MPPI, are already published: Acrobot swing-up [1, 2], belt-driven Acrobot hardware [3], open Acrobot benchmarks [4, 5], MPPI [9] and MPPI on the Acrobot [10], robust, risk-aware, and parameter-adaptive MPPI [11–13], and real-time MPC swing-up on physical pendulums [6–8]. The thesis contribution therefore has to come from a narrower question within that topic.</li>
+<li>Our rig is a <em>remotely driven</em> Acrobot: the motor sits on the chassis and drives link 2 through a 1:1 belt, the arrangement studied in [3]. The only work found on this mechanism uses classical energy control. All MPPI, nonlinear MPC, and identification work found [6–8, 10] uses directly driven Acrobots, with the motor at the elbow.</li>
+<li>What remains open is therefore narrower. The two newest hardware papers [7, 8] use capable nonlinear MPC yet still struggle with the Acrobot on friction, model parameters, and safety stops. In the papers I reviewed, nobody measures which actuator-channel effects (delay, torque loss, friction, belt backlash) a predictive controller needs on a belt drive, or tests that choice by closed-loop swing-up.</li>
+<li>Suggestion: identify the command-to-joint channel of our Acrobot, select the smallest model that predicts held-out motion, and test on hardware whether MPPI with that model swings up more reliably than MPPI with the rigid-body model and than the energy-based controller of [3].</li>
+<li>Suggested title: <strong>Control-Oriented Model Selection of the Actuator Channel for Swing-Up of a Belt-Driven Acrobot.</strong></li>
+<li>Section 7 lists the points I would like to discuss.</li>
+</ul>
+<h2>2. What is already published</h2>
+<table>
+<thead>
+<tr>
+<th>Claim one might make</th>
+<th>Status</th>
+<th>Held by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Energy-based or partial-feedback-linearization swing-up</td>
+<td>Published</td>
+<td>[1, 2]</td>
+</tr>
+<tr>
+<td>Belt-driven ("remotely driven") Acrobot hardware with energy-based swing-up</td>
+<td>Published; same mechanism as our rig</td>
+<td>[3]</td>
+</tr>
+<tr>
+<td>Open, low-cost Acrobot/Pendubot platform and hardware benchmark</td>
+<td>Published</td>
+<td>[4, 5]</td>
+</tr>
+<tr>
+<td>MPPI and GPU sampling MPC</td>
+<td>Published</td>
+<td>[9]</td>
+</tr>
+<tr>
+<td>MPPI swing-up of the Acrobot/Pendubot; better integrators inside MPPI rollouts</td>
+<td>Published (preprint)</td>
+<td>[10]</td>
+</tr>
+<tr>
+<td>Robust MPPI; risk-aware (CVaR) MPPI</td>
+<td>Published</td>
+<td>[11, 12]</td>
+</tr>
+<tr>
+<td>Online parameter learning inside MPPI with a safe backup</td>
+<td>Published (preprint, quadrotor)</td>
+<td>[13]</td>
+</tr>
+<tr>
+<td>Real-time nonlinear MPC swing-up on a physical pendulum</td>
+<td>Published (preprints)</td>
+<td>[6, 8]</td>
+</tr>
+<tr>
+<td>Identifying a physical Acrobot before model-based swing-up</td>
+<td>Partly: quasi-direct drive only</td>
+<td>[7, 15, 16]</td>
+</tr>
+<tr>
+<td>Estimating an unknown input delay</td>
+<td>Published (theory)</td>
+<td>[17]</td>
+</tr>
+<tr>
+<td>Predictive (MPC or MPPI) swing-up of a remotely driven Acrobot</td>
+<td>Not found</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Which actuator-channel model a predictive controller needs on a belt-driven Acrobot, judged by swing-up</td>
+<td>Not found</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Which of delay, torque scale, and friction are identifiable from safe data on such a drive</td>
+<td>Not found</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><em>Search scope.</em> An initial paper database, the arXiv API, OpenAlex, and citation lookups in Google Scholar, Semantic Scholar, and IEEE Xplore, 30 September – 8 October 2026. Targeted OpenAlex and arXiv queries for belt- or cable-driven and remotely driven Acrobots, actuator delay, backlash, and identification found [3] and nothing closer. Judged by title, none of the 61 works citing [3] in OpenAlex is a predictive controller for a remotely driven Acrobot. This was not a systematic Scopus or IEEE Xplore sweep, so "not found" means a plausible gap, not a confirmed one.</p>
+<h2>3. Core papers</h2>
+<p><strong>A. Acrobot control and hardware</strong></p>
+<table>
+<thead>
+<tr>
+<th>Ref</th>
+<th>Paper</th>
+<th>Contribution</th>
+<th>What it means here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>[1, 2]</td>
+<td>Spong, ICRA 1994; IEEE Control Systems Magazine 1995</td>
+<td>Energy-based and partial-feedback-linearization swing-up, switching to a balancing controller near upright. [2] reports simulation.</td>
+<td>Classical reference. These laws assume the motor acts at the elbow; for our chassis-mounted motor the matching baseline is [3].</td>
+</tr>
+<tr>
+<td>[3]</td>
+<td>Xin &amp; Yamasaki, IEEE TCST 2012</td>
+<td>Energy-based swing-up of a "remotely driven" Acrobot: link 2 is belt-driven by a motor on the fixed base. Gives gain conditions for success and hardware experiments.</td>
+<td>Same mechanism as our rig, so belt-driven Acrobot hardware is not new, and this is our classical baseline. The paper does not study delay, torque loss, or predictive control.</td>
+</tr>
+<tr>
+<td>[4]</td>
+<td>Wiebe et al., IEEE Robotics &amp; Automation Magazine 2024</td>
+<td>Open-source quasi-direct-drive double pendulum usable as Acrobot or Pendubot, with software, metrics, and a multi-controller hardware benchmark.</td>
+<td>"First open Acrobot platform" is taken. Our rig complements it because its drive is not transparent.</td>
+</tr>
+<tr>
+<td>[5]</td>
+<td>Wiebe et al., arXiv 2025</td>
+<td>2nd AI Olympics (IROS 2024): learned controllers compared on the physical pendulum, including disturbances. Teams received identified model parameters.</td>
+<td>Hardware swing-up on an open benchmark is taken.</td>
+</tr>
+<tr>
+<td>[6]</td>
+<td>Burchard &amp; Stark, arXiv 2025</td>
+<td>3rd AI Olympics (ICRA 2025): real-time acados nonlinear MPC swings up Acrobot and Pendubot. The Acrobot was the less reliable case.</td>
+<td>Real-time MPC swing-up is taken.</td>
+</tr>
+<tr>
+<td>[7]</td>
+<td>Li et al., arXiv Aug 2026</td>
+<td>Base-parameter and friction identification of one CloudPendulum cell, then NMPC at a 400 Hz target. The Acrobot scored zero on two of four cells and seven trials ended on safety limits. Scores are diagnostic because a passive-joint assist was used.</td>
+<td>Closest identification work. Suggests the model, not the solver, is the hard part even on a quasi-direct drive. No belt, no delay study.</td>
+</tr>
+<tr>
+<td>[8]</td>
+<td>Karydakis &amp; Chatzilygeroudis, arXiv Aug 2026</td>
+<td>4th AI Olympics finalist: real-time SQP NMPC with unknown parameters. Friction compensation was still needed for the Acrobot. Online identification is left as future work.</td>
+<td>States the gap this thesis addresses, without filling it.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>B. MPPI and its robust variants</strong></p>
+<table>
+<thead>
+<tr>
+<th>Ref</th>
+<th>Paper</th>
+<th>Contribution</th>
+<th>What it means here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>[9]</td>
+<td>Williams et al., IEEE T-RO 2018</td>
+<td>Information-theoretic MPPI: sampled trajectories weighted by exponentiated cost, real-time on a GPU, shown on aggressive autonomous driving.</td>
+<td>MPPI is the tool, not the contribution.</td>
+</tr>
+<tr>
+<td>[10]</td>
+<td>Alentev et al. (VIMPPI), arXiv 2025</td>
+<td>A variational integrator inside MPPI rollouts allows a 0.02 s step and a longer horizon. Beats other integrators and competition baselines on the Acrobot and Pendubot tasks. GPU results; no belt-drive hardware reported.</td>
+<td>MPPI on the (directly driven) Acrobot is taken. Open: whether integrator error still matters once actuator error dominates.</td>
+</tr>
+<tr>
+<td>[11]</td>
+<td>Gandhi et al., IEEE RA-L 2021</td>
+<td>Robust MPPI: nominal and real state, an ancillary tracking controller, and performance bounds; AutoRally.</td>
+<td>Generic robust MPPI is taken.</td>
+</tr>
+<tr>
+<td>[12]</td>
+<td>Yin, Zhang &amp; Tsiotras, ICRA 2023</td>
+<td>Conditional value-at-risk inside the MPPI cost.</td>
+<td>Risk-aware MPPI is taken.</td>
+</tr>
+<tr>
+<td>[13]</td>
+<td>Vahs et al., arXiv Jan 2026</td>
+<td>Particle belief over unknown parameters (Stein variational gradient descent), conformal safety, and a nominal plus robust backup trajectory; Crazyflie with an unknown payload.</td>
+<td>Adaptive, parameter-robust MPPI is taken as a method. Copying it would enlarge the thesis without adding novelty.</td>
+</tr>
+<tr>
+<td>[14]</td>
+<td>Pinneri et al., CoRL 2020</td>
+<td>Temporally correlated noise and elite reuse cut the sampling cost of cross-entropy planning.</td>
+<td>How a fixed rollout budget is spent matters. Relevant to a later compute study.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note:</em> two VIMPPI [10] co-authors, I. Domrachev and S. Nedelchev, are at the Institute of Robotics and Computer Vision, Innopolis University.</p>
+<p><strong>C. Identification and delay</strong></p>
+<table>
+<thead>
+<tr>
+<th>Ref</th>
+<th>Paper</th>
+<th>Contribution</th>
+<th>What it means here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>[15]</td>
+<td>Gautier &amp; Khalil, IEEE T-RA 1990</td>
+<td>Only base (identifiable) combinations of inertial parameters can be estimated.</td>
+<td>Estimate one lumped torque scale, not motor constant and belt efficiency separately.</td>
+</tr>
+<tr>
+<td>[16]</td>
+<td>Gautier &amp; Khalil, IJRR 1992</td>
+<td>Exciting trajectories designed for well-conditioned identification.</td>
+<td>Safe excitation versus information content is a design constraint here.</td>
+</tr>
+<tr>
+<td>[17]</td>
+<td>Léchappé et al., IJRNC 2018</td>
+<td>Joint observation of the state and an unknown input delay for nonlinear single-input systems.</td>
+<td>Delay estimation is not new. The question is which delay model the controller needs.</td>
+</tr>
+</tbody>
+</table>
+<h2>4. Interpretation</h2>
+<ol>
+<li><strong>The bottleneck has moved from the controller to the model.</strong> Nonlinear MPC [6–8] and MPPI [10] already swing up the benchmark Acrobot. The newest hardware reports still struggle: [7] needed a passive-joint assist and saw safety-limit stops, and [8] still needed friction compensation and leaves online identification as future work. That points to the model, not the optimizer, as the open problem.</li>
+<li><strong>Belt drives are under-represented.</strong> The open benchmarks [4, 5] are quasi-direct drive, and the predictive-control work [6–8, 10] targets directly driven Acrobots. The one belt-driven Acrobot found [3] has our mechanism, but uses classical energy control and does not characterize the actuator channel. Many low-cost arms use belts, gears, or cables, which put delay, torque loss, backlash, and compliance between motor and joint. Which of these a predictive controller has to model is a practical question this rig can answer.</li>
+<li><strong>Reusable outputs get cited.</strong> The benchmark papers [4, 5] are cited because other groups build on the platform, data, and metrics [18]. The AI Olympics series is explicitly motivated by the lack of standardized real-hardware benchmarks [19]. A released, timestamped dataset of a belt-driven channel, with the model ladder and scripts, stays useful even if the controller comparison is negative.</li>
+</ol>
+<h2>5. Suggested thesis direction</h2>
+<p><strong>Claim to test.</strong> For a belt-driven Acrobot, a small identified model of the command-to-joint channel predicts held-out motion better than the rigid-body model, and using it inside MPPI changes hardware swing-up. Either answer is a result. If it does not change swing-up, the thesis shows that the rigid model is sufficient for this drive, and why.</p>
+<p><strong>Research questions</strong></p>
+<ol>
+<li>Which candidate model of the channel gives the best held-out multi-step prediction: fixed delay; delay plus one lumped torque scale; plus viscous and Coulomb friction; plus first-order lag; backlash only if residuals require it?</li>
+<li>Which of these parameters are repeatably identifiable from safe excitation data across days?</li>
+<li>On hardware, does MPPI with the selected model outperform MPPI with the rigid-body model and the energy-based controller of [3], under the same torque, timing, and cable-wrap limits?</li>
+</ol>
+<p><strong>Title options</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Title</th>
+<th>Commits to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Suggestion 1</td>
+<td>Control-Oriented Model Selection of the Actuator Channel for Swing-Up of a Belt-Driven Acrobot</td>
+<td>Model comparison judged by swing-up. True whatever the outcome.</td>
+</tr>
+<tr>
+<td>Suggestion 2</td>
+<td>Identification and Sampling-Based Predictive Control of a Belt-Driven Acrobot</td>
+<td>Broader. Keeps MPPI visible.</td>
+</tr>
+<tr>
+<td>Suggestion 3</td>
+<td>Which Actuator Effects Matter? Model Mismatch and Predictive Swing-Up of a Belt-Driven Acrobot</td>
+<td>Closer to a later paper title. Needs a clear ranking result.</td>
+</tr>
+</tbody>
+</table>
+<p>"Remotely driven Acrobot" is the established name for this mechanism [3] and could replace "belt-driven" in any of these titles. I avoid "adaptive", "robust", and "GPU" in the title: the first two are published [11–13], and none of the three is built yet on this rig.</p>
+<p><strong>Scope</strong></p>
+<table>
+<thead>
+<tr>
+<th>In the thesis</th>
+<th>Paper extension, if results allow</th>
+<th>Out of scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Synchronized measurement; candidate model ladder with held-out validation; identifiability across days; the energy-based controller of [3] with LQR balance, MPPI with the rigid model, and MPPI with the selected model, on hardware</td>
+<td>Prediction-error budget: integrator vs. actuator channel vs. state estimate (relative to [10]); online adaptation of only the identifiable parameters vs. a static robust set (relative to [11, 13]); fixed-budget split between control sequences and plant scenarios on the Jetson (relative to [14]); open dataset as a belt-drive complement to [4]</td>
+<td>Neural residual models, tube MPC, safety-filter theory, a GPU kernel as a contribution</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Current status and plan</h2>
+<p><strong>Status on 8 October 2026</strong></p>
+<ul>
+<li><em>Done.</em> Robot assembled and wired. The motor (LK-TECH MS12025 V3) is mounted on the chassis and drives link 2 through a 1:1 belt. It is on CAN from the Jetson Xavier NX and responds (checked 7 October). Both joint encoders (Orbis BR10) are on the Raspberry Pi SPI bus. The rigid-body model and nominal MPPI (768 sequences, 0.8 s horizon, 20 ms period) run in simulation with a MuJoCo evaluator. Passive friction was fitted from hand releases with the motor unpowered. Two held-out 20 s releases replay with RMS angle error 2.2–2.4° at the shoulder and 3.4–5.8° at the elbow.</li>
+<li><em>Not done.</em> The mounted command-to-joint delay is not measured. The Pi and Jetson clocks are not synchronized. The planner and MuJoCo model still apply the motor torque at the elbow joint, as for a directly driven Acrobot; they must be changed so the torque acts on link 2's angle relative to the chassis. The energy-based baseline is not implemented. No closed-loop hardware run yet.</li>
+<li><em>Caveat.</em> The ~55 ms delay in earlier notes comes from unmounted position-mode tests logged at 20 Hz. It is a bound set by the logger, not a measurement of the channel.</li>
+</ul>
+<p><strong>Plan</strong></p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Work</th>
+<th>Gate to continue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0. Measurement</td>
+<td>Torque-mode probe; timestamped encoder logging at ≥500 Hz; Pi–Jetson time alignment; mounted steps and reversals</td>
+<td>Torque mode returns current feedback; joint and command data on one clock</td>
+</tr>
+<tr>
+<td>1. Model ladder</td>
+<td>Correct the rigid-body model for the remotely driven input; fit candidate models on training runs; validate on held-out runs and other days</td>
+<td>One selected model with repeatable parameters, or a documented reason none is identifiable</td>
+</tr>
+<tr>
+<td>2. Simulation</td>
+<td>Implement the energy-based controller of [3]; run each controller against each candidate plant</td>
+<td>A prediction of which mismatch matters, before hardware</td>
+</tr>
+<tr>
+<td>3. Hardware</td>
+<td>Energy-based [3] + LQR, MPPI-rigid, MPPI-selected; ≥20 trials each, randomized order, every failure kept</td>
+<td>Success rate with confidence intervals, time to upright, torque and timing statistics</td>
+</tr>
+<tr>
+<td>4. Writing and release</td>
+<td>Thesis; dataset, model ladder, and scripts archived with a DOI (Zenodo)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fallback.</strong> If the delay is small and stable, a fixed delay buffer is enough and the result centres on torque scale and friction.</p>
+<h2>7. Points to discuss</h2>
+<ol>
+<li><strong>Framing.</strong> Narrowing the adaptive robust MPPI topic to actuator-channel model selection, with MPPI as the validation controller.</li>
+<li><strong>Scope.</strong> Three controllers on hardware in the thesis; adaptation, the error budget, and compute allocation as the paper extension.</li>
+<li><strong>Publication.</strong> Whether to plan a paper from the start, and at what venue level.</li>
+<li><strong>Mechanism.</strong> Naming the rig a remotely driven Acrobot, and using the controller of [3] as the classical baseline.</li>
+</ol>
+<h2>References</h2>
+<p>[1] M. W. Spong, "Swing up control of the Acrobot," in <em>Proc. IEEE Int. Conf. Robotics and Automation (ICRA)</em>, 1994, pp. 2356–2361. <a href="https://doi.org/10.1109/ROBOT.1994.350934">doi:10.1109/ROBOT.1994.350934</a></p>
+<p>[2] M. W. Spong, "The swing up control problem for the Acrobot," <em>IEEE Control Systems Magazine</em>, vol. 15, no. 1, pp. 49–55, 1995. <a href="https://doi.org/10.1109/37.341864">doi:10.1109/37.341864</a></p>
+<p>[3] X. Xin and T. Yamasaki, "Energy-based swing-up control for a remotely driven Acrobot: Theoretical and experimental results," <em>IEEE Trans. Control Systems Technology</em>, vol. 20, no. 4, pp. 1048–1056, 2012. <a href="https://doi.org/10.1109/TCST.2011.2159220">doi:10.1109/TCST.2011.2159220</a></p>
+<p>[4] F. Wiebe, S. Kumar, L. J. Shala, S. Vyas, M. Javadi, and F. Kirchner, "Open source dual-purpose Acrobot and Pendubot platform: Benchmarking control algorithms for underactuated robotics," <em>IEEE Robotics &amp; Automation Magazine</em>, vol. 31, no. 2, pp. 113–124, 2024. <a href="https://doi.org/10.1109/MRA.2023.3341257">doi:10.1109/MRA.2023.3341257</a></p>
+<p>[5] F. Wiebe <em>et al.</em>, "Reinforcement learning for robust athletic intelligence: Lessons from the 2nd 'AI Olympics with RealAIGym' competition," arXiv:2503.15290, 2025. <a href="https://arxiv.org/abs/2503.15290">arxiv.org/abs/2503.15290</a></p>
+<p>[6] B. Burchard and F. Stark, "Real-time model predictive control for the swing-up problem of an underactuated double pendulum," arXiv:2504.05363, 2025. <a href="https://arxiv.org/abs/2504.05363">arxiv.org/abs/2504.05363</a></p>
+<p>[7] S. Li, V. R. Konkala, X. Ning, and A. A. Udupa, "System identification and acados-based NMPC for swing-up control of an underactuated double pendulum," arXiv:2608.08952, 2026. <a href="https://arxiv.org/abs/2608.08952">arxiv.org/abs/2608.08952</a></p>
+<p>[8] N. Karydakis and K. Chatzilygeroudis, "Real-time nonlinear MPC via sequential quadratic programming with structure-exploiting ADMM and interior-point methods for underactuated double-pendulum swing-up," arXiv:2608.09272, 2026. <a href="https://arxiv.org/abs/2608.09272">arxiv.org/abs/2608.09272</a></p>
+<p>[9] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou, "Information-theoretic model predictive control: Theory and applications to autonomous driving," <em>IEEE Trans. Robotics</em>, vol. 34, no. 6, pp. 1603–1622, 2018. <a href="https://doi.org/10.1109/TRO.2018.2865891">doi:10.1109/TRO.2018.2865891</a></p>
+<p>[10] I. Alentev, L. Kozlov, I. Domrachev, S. Nedelchev, and J.-H. Ryu, "VIMPPI: Enhancing model predictive path integral control with variational integration for underactuated systems," arXiv:2505.05507, 2025. <a href="https://arxiv.org/abs/2505.05507">arxiv.org/abs/2505.05507</a></p>
+<p>[11] M. S. Gandhi, B. Vlahov, J. Gibson, G. Williams, and E. A. Theodorou, "Robust model predictive path integral control: Analysis and performance guarantees," <em>IEEE Robotics and Automation Letters</em>, vol. 6, no. 2, pp. 1423–1430, 2021. <a href="https://doi.org/10.1109/LRA.2021.3057563">doi:10.1109/LRA.2021.3057563</a></p>
+<p>[12] J. Yin, Z. Zhang, and P. Tsiotras, "Risk-aware model predictive path integral control using conditional value-at-risk," in <em>Proc. IEEE ICRA</em>, 2023, pp. 7937–7943. <a href="https://doi.org/10.1109/ICRA48891.2023.10161100">doi:10.1109/ICRA48891.2023.10161100</a></p>
+<p>[13] M. Vahs, J. Choi, N. Schmid, J. Tumova, and C. Fan, "Parameter-robust MPPI for safe online learning of unknown parameters," arXiv:2601.02948, 2026. <a href="https://arxiv.org/abs/2601.02948">arxiv.org/abs/2601.02948</a></p>
+<p>[14] C. Pinneri, S. Sawant, S. Blaes, J. Achterhold, J. Stueckler, M. Rolinek, and G. Martius, "Sample-efficient cross-entropy method for real-time planning," in <em>Proc. Conf. Robot Learning (CoRL 2020)</em>, PMLR vol. 155, 2021, pp. 1049–1065. <a href="https://proceedings.mlr.press/v155/pinneri21a.html">proceedings.mlr.press/v155/pinneri21a</a></p>
+<p>[15] M. Gautier and W. Khalil, "Direct calculation of minimum set of inertial parameters of serial robots," <em>IEEE Trans. Robotics and Automation</em>, vol. 6, no. 3, pp. 368–373, 1990. <a href="https://doi.org/10.1109/70.56655">doi:10.1109/70.56655</a></p>
+<p>[16] M. Gautier and W. Khalil, "Exciting trajectories for the identification of base inertial parameters of robots," <em>Int. J. Robotics Research</em>, vol. 11, no. 4, pp. 362–375, 1992. <a href="https://doi.org/10.1177/027836499201100408">doi:10.1177/027836499201100408</a></p>
+<p>[17] V. Léchappé, J. De Léon, E. Moulay, F. Plestan, and A. Glumineau, "Delay and state observation for SISO nonlinear systems with input delay," <em>Int. J. Robust and Nonlinear Control</em>, vol. 28, no. 6, pp. 2356–2368, 2018. <a href="https://doi.org/10.1002/rnc.4020">doi:10.1002/rnc.4020</a></p>
+<p>[18] M. Calì, A. Sinigaglia, N. Turcato, R. Carli, and G. A. Susto, "Finetuning deep reinforcement learning policies with evolutionary strategies for control of underactuated robots," arXiv:2507.10030, 2025. <a href="https://arxiv.org/abs/2507.10030">arxiv.org/abs/2507.10030</a></p>
+<p>[19] "AI Olympics with RealAIGym: Towards global policies for swing up in the real world," IEEE ICRA 2025 Competitions, accessed 8 October 2026. <a href="https://ewh.ieee.org/soc/ras/conf/fullysponsored/icra/ICRA2025/2025.ieee-icra.org/competitions/index.html">ICRA 2025 competitions page</a></p></body></html>
