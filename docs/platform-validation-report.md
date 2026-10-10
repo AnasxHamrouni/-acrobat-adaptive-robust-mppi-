@@ -1,5 +1,7 @@
 # Platform validation report
 
+The same text as a PDF is [platform-validation-report.pdf](platform-validation-report.pdf).
+
 Dates on the bench: 2026-10-09 and 2026-10-10. Figures below are the ones written into [plant-validation-gates.md](plant-validation-gates.md). The control period used for the pass lines is 20 ms. The encoder target is 1 kHz.
 
 ## Platform
