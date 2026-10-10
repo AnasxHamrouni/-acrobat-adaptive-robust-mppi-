@@ -177,6 +177,13 @@ def main(argv: list[str] | None = None) -> int:
     _record(result, 0.0)
     u_c = 0.0
     k = 0
+    # The first command pays one-time allocation. On the mode 6 run
+    # mppi_regulate_233138 that call was step 0 at 25.4 ms, and it was the
+    # only step over 20 ms. Time the periodic calls after this discarded one.
+    rng_state = controller.rng.bit_generator.state
+    controller.command(np.concatenate((result.q, result.qd)), env.delay.committed())
+    controller.reset()
+    controller.rng.bit_generator.state = rng_state
     planner_s: list[float] = []
     while k < steps:
         x = np.concatenate((result.q, result.qd))
@@ -217,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             "energy_gain": float(e[-1] - e[0]),
             "inverted_time_s": float(np.mean(inverted_band) * (t[-1] - t[0]) if len(t) else 0.0),
             "device": device_label,
+            "planner_warmup_discarded": 1,
         }
     )
     write_json(run.summary_path, summary)
