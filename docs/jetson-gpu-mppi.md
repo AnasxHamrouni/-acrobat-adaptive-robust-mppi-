@@ -12,7 +12,7 @@ The step is the same semi-implicit Euler as `AcrobatDynamics`, including the rem
 
 ## Clocks
 
-On JetPack 5 the GPU cap is 1100 MHz in the 15 W and 20 W modes, and 800 MHz or 510 MHz in the 10 W modes. Mode 0 is 15 W, 2 CPUs at up to 1900 MHz, GPU at up to 1100 MHz. `sudo jetson_clocks` locks those maxima for the run and does not survive a reboot.
+On JetPack 5 every 15 W and 20 W mode caps the GPU at 1100 MHz. The 10 W modes cap it at 800 MHz, and 10 W desktop at 510 MHz. Adding cores inside a watt row lowers the CPU clock: the 2-core rows (mode 0 at 15 W, mode 6 at 20 W) allow 1900 MHz, and the 6-core rows (mode 2, mode 8) cap each CPU at 1400 MHz. The rollout is one GPU kernel, so those extra cores do not run it. Mode 6 is mode 0 with a 20 W budget and a memory cap of 1866 MHz instead of 1600 MHz. The 2026-10-10 power menu had mode 0 selected. `sudo jetson_clocks` locks the current mode for this boot.
 
 ```bash
 cd -- ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-

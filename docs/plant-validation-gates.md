@@ -355,7 +355,7 @@ These stay closed until the sessions above have artifacts.
 
 Motor supply stays off. This command does not open CAN. The kernel, the Xavier NX clocks, and the full command are in [jetson-gpu-mppi.md](jetson-gpu-mppi.md).
 
-The NumPy rollout is one Python loop over the horizon. The GPU path is one kernel: one thread per sample, the whole horizon inside that thread, FP32, compiled with JetPack's `nvcc` for `sm_72`. Mode 0 keeps the GPU at up to 1100 MHz. The 10 W modes drop it to 800 MHz or 510 MHz. `jetson_clocks` locks the current mode and does not survive a reboot.
+The NumPy rollout is one Python loop over the horizon. The GPU path is one kernel: one thread per sample, the whole horizon inside that thread, FP32, compiled with JetPack's `nvcc` for `sm_72`. Mode 0 (15 W, 2 CPUs at up to 1900 MHz) and mode 6 (20 W, same CPU clocks, memory cap 1866 MHz) both keep the GPU at up to 1100 MHz. The 6-core rows cap each CPU at 1400 MHz and leave the GPU cap at 1100 MHz. The 10 W modes cap the GPU at 800 MHz or 510 MHz. `jetson_clocks` locks the current mode and does not survive a reboot.
 
 ```bash
 cd -- ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-
