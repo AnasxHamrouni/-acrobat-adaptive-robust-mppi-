@@ -349,7 +349,7 @@ These stay closed until the sessions above have artifacts.
 | E3 torque mode | Belt off, free rotor | `acrobat-torque-probe`, following [torque-probe.md](torque-probe.md). Nothing in F runs without verdict `iq_feedback_present`. |
 | E4 backdrive | Belt back on | `acrobat-backdrive-probe`, following [backdrive-probe.md](backdrive-probe.md), while `orbis_stream.py` logs. |
 | F command to joint | After E3 | Small current steps from the hanging rest. The torque-step tool is not written yet. |
-| H planner time | After G1 | MPPI 768 × 40 on the Jetson CPU. Step time p99 under 15 ms, and 0 steps over 20 ms. |
+| H planner time | After G1 | On the Jetson, `acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --no-plot`. The new line is planner-step p99 and `over_20ms`. Pass: p99 under 15 ms and `over_20ms 0`. |
 
 ## Pass lines
 
@@ -404,3 +404,20 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | E3 | pass | 2026-10-10 | `iq_feedback_present`. One `0xA1` at `iqControl=8`, hold 1 s at 10 Hz, then `0x81`. `current_raw` moved. Jetson `data/2026-10-10/torque_probe_120348`. |
 | E4 | `backdrive_observed`; unpowered motion easier | 2026-10-10 | Zero-current `0xA1` for 20 s. Motor angle range 272.17°, peak \|speed_raw\| 731, peak \|current_raw\| 32. Jetson `data/2026-10-10/backdrive_probe_202009`. Pi powered `data/2026-10-10/orbis_stream_201947`: 8001 samples, 200.0 Hz, crc_fail elbow 0 shoulder 1. Pi unpowered, e-stop held, `data/2026-10-10/orbis_stream_202337`: 8001 samples, 200.0 Hz, crc_fail elbow 1 shoulder 0. With the e-stop held the arm felt easier and smoother. |
 | G1 | pass | 2026-10-10 | Accepted E2 fit. `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4`. `python params/scale_inertia.py --mjcf` rewrote `sim/acrobat.xml` with the drive tendon. `tests/test_remote_drive.py` passed. |
+| H1 | tool checked; Jetson number not run | 2026-10-10 | `acrobat-sim-mppi` prints planner-step p50, p99, max, and `over_20ms`. A 20-step check on the development machine, 768 × 40, was p50 121 ms, p99 152 ms, max 158 ms, over_20ms 20, H1 FAIL. That machine is not the Jetson. The pass line is the Jetson CPU. |
+
+## Thesis experiments after these gates
+
+The literature review's claim is that a small command-to-joint model predicts held-out motion better than the rigid-body model, and that using it inside MPPI changes hardware swing-up compared with the rigid model and with the energy-based controller of Xin and Yamasaki.
+
+Ready for that work: remote-drive plant, synchronized clocks, encoder and CAN logs, torque mode confirmed, cable stops, and the nominal MPPI simulator.
+
+Still required before a controller comparison:
+
+| Experiment | Why it is still open |
+|---|---|
+| H1 on the Jetson | The step-time line is printed now. The number has to come from the Jetson CPU at 768 × 40. |
+| Mounted current steps (F) | The first mounted command-to-joint delay is not measured. `scripts/log_orbis_dual.py --play-iq` can play a current file only with a torque-probe summary, and the motor bus is on the Jetson, not the Pi. |
+| Model ladder | Fit fixed delay, delay plus one torque scale, then friction, then a lag, on one day, and repeat on another day. Backlash only if the residual needs it. |
+| Energy-based baseline | The Xin and Yamasaki swing-up law, plus LQR near upright, is not implemented. |
+| Hardware trials | MPPI with the rigid model, MPPI with the selected model, and the energy baseline, at least 20 trials each, same torque and cable limits, every failure kept. |

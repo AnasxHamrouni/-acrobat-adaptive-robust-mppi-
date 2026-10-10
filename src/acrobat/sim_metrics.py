@@ -105,3 +105,33 @@ def summarize_timeseries(
 
 def write_summary_extras(summary: Mapping[str, Any]) -> dict[str, Any]:
     return dict(summary)
+
+
+def planner_step_report(
+    step_s: Array,
+    *,
+    p99_limit_s: float = 0.015,
+    over_limit_s: float = 0.020,
+) -> dict[str, Any]:
+    """H1: planner-step p99 under 15 ms, and no step over 20 ms."""
+
+    steps = np.asarray(step_s, dtype=float).reshape(-1)
+    if steps.size == 0 or not np.all(np.isfinite(steps)):
+        return {
+            "n": int(steps.size),
+            "p50_ms": None,
+            "p99_ms": None,
+            "max_ms": None,
+            "n_over_20ms": 0,
+            "h1_pass": False,
+        }
+    over = int(np.sum(steps > over_limit_s))
+    p99_s = float(np.percentile(steps, 99))
+    return {
+        "n": int(steps.size),
+        "p50_ms": float(np.percentile(steps, 50) * 1e3),
+        "p99_ms": p99_s * 1e3,
+        "max_ms": float(np.max(steps) * 1e3),
+        "n_over_20ms": over,
+        "h1_pass": bool(p99_s < p99_limit_s and over == 0),
+    }
