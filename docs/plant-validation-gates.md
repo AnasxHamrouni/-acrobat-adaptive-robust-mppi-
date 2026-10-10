@@ -405,6 +405,8 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 
 ## Log
 
+A reading of this log is in [platform-validation-report.md](platform-validation-report.md).
+
 | Gate | Status | Date | What the terminal showed |
 |---|---|---|---|
 | A1 | pass | 2026-10-09 | Link 2 kept its orientation relative to the chassis while link 1 swung with the motor pulley held. |
