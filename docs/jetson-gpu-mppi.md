@@ -36,7 +36,7 @@ Motor supply stays off. This command does not open CAN. The first line of the pl
 
 Pass is still p99 under 15 ms and `over_20ms` 0.
 
-The first CUDA run, mode 0 with the desktop up and `jetson_clocks`, was p50 5.36 ms, p99 14.6 ms, max 26.2 ms, `over_20ms` 2 (`data/sim/2026-10-10/mppi_regulate_230517`). The p99 line passed. Two steps of 200 were over 20 ms.
+The first CUDA run, mode 0 with the desktop up and `jetson_clocks`, was p50 5.36 ms, p99 14.6 ms, max 26.2 ms, `over_20ms` 2 (`data/sim/2026-10-10/mppi_regulate_230517`). A second CUDA run, power mode not pasted, was p50 4.88 ms, p99 15.8 ms, max 20.9 ms, `over_20ms` 1 (`mppi_regulate_232155`). Both fail the written rule. The planner line now also prints the index of each step over 20 ms.
 
 ## Headless timing
 

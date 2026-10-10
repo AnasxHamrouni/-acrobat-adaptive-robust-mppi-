@@ -123,15 +123,17 @@ def planner_step_report(
             "p99_ms": None,
             "max_ms": None,
             "n_over_20ms": 0,
+            "late_steps": [],
             "h1_pass": False,
         }
-    over = int(np.sum(steps > over_limit_s))
+    late = np.flatnonzero(steps > over_limit_s)
     p99_s = float(np.percentile(steps, 99))
     return {
         "n": int(steps.size),
         "p50_ms": float(np.percentile(steps, 50) * 1e3),
         "p99_ms": p99_s * 1e3,
         "max_ms": float(np.max(steps) * 1e3),
-        "n_over_20ms": over,
-        "h1_pass": bool(p99_s < p99_limit_s and over == 0),
+        "n_over_20ms": int(late.size),
+        "late_steps": [int(i) for i in late],
+        "h1_pass": bool(p99_s < p99_limit_s and late.size == 0),
     }

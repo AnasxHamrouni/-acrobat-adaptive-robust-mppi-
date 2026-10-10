@@ -255,7 +255,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"  planner device {device_label}  steps {planner['n']}  p50 {planner['p50_ms']:.3g} ms  "
             f"p99 {planner['p99_ms']:.3g} ms  max {planner['max_ms']:.3g} ms  "
-            f"over_20ms {planner['n_over_20ms']}  H1 {'PASS' if planner['h1_pass'] else 'FAIL'}"
+            f"over_20ms {planner['n_over_20ms']} late {' '.join(str(i) for i in planner['late_steps']) or 'none'}  "
+            f"H1 {'PASS' if planner['h1_pass'] else 'FAIL'}"
         )
     if q2_des is not None:
         print(f"  pd_q2_rms={summary.get('pd_q2_rms'):.4g}")
