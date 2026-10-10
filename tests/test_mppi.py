@@ -28,7 +28,9 @@ def test_planner_step_report_h1_lines() -> None:
     one_late = np.concatenate((np.full(99, 0.010), np.array([0.021])))
     report = planner_step_report(one_late)
     assert report["n_over_20ms"] == 1
+    assert report["late_steps"] == [99]
     assert report["h1_pass"] is False
+    assert planner_step_report(fast)["late_steps"] == []
     assert planner_step_report(np.array([]))["h1_pass"] is False
 
 
