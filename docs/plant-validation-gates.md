@@ -405,6 +405,8 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 
 ## Log
 
+A reading of this log is in [platform-validation-report.md](platform-validation-report.md).
+
 | Gate | Status | Date | What the terminal showed |
 |---|---|---|---|
 | A1 | pass | 2026-10-09 | Link 2 kept its orientation relative to the chassis while link 1 swung with the motor pulley held. |
@@ -428,7 +430,7 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | E3 | pass | 2026-10-10 | `iq_feedback_present`. One `0xA1` at `iqControl=8`, hold 1 s at 10 Hz, then `0x81`. `current_raw` moved. Jetson `data/2026-10-10/torque_probe_120348`. |
 | E4 | `backdrive_observed`; unpowered motion easier | 2026-10-10 | Zero-current `0xA1` for 20 s. Motor angle range 272.17°, peak \|speed_raw\| 731, peak \|current_raw\| 32. Jetson `data/2026-10-10/backdrive_probe_202009`. Pi powered `data/2026-10-10/orbis_stream_201947`: 8001 samples, 200.0 Hz, crc_fail elbow 0 shoulder 1. Pi unpowered, e-stop held, `data/2026-10-10/orbis_stream_202337`: 8001 samples, 200.0 Hz, crc_fail elbow 1 shoulder 0. With the e-stop held the arm felt easier and smoother. |
 | G1 | pass | 2026-10-10 | Accepted E2 fit. `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4`. `python params/scale_inertia.py --mjcf` rewrote `sim/acrobat.xml` with the drive tendon. `tests/test_remote_drive.py` passed. |
-| H1 | mode 6; the only step over 20 ms is step 0 | 2026-10-10 | `sudo nvpmodel -q`: `MODE_20W_2CORE`, id 6. `data/sim/2026-10-10/mppi_regulate_233138`: device Xavier, steps 200, p50 4.87 ms, p99 16 ms, max 25.4 ms, over_20ms 1, late 0, H1 FAIL. Earlier mode 6 run `mppi_regulate_232818`: p50 4.81, p99 15.8, max 25.3, over_20ms 1. Mode 0 desktop `mppi_regulate_230517`: p50 5.36, p99 14.6, max 26.2, over_20ms 2. NumPy p50 580 ms, `mppi_regulate_220937`. |
+| H1 | pass | 2026-10-10 | Mode 6, `MODE_20W_2CORE`, from the `sudo nvpmodel -q` immediately before this run. Device Xavier. One startup call is discarded before the timer. `data/sim/2026-10-10/mppi_regulate_233440`: steps 200, p50 4.84 ms, p99 11.7 ms, max 15.2 ms, over_20ms 0, late none, H1 PASS. The run that included the startup call, `mppi_regulate_233138`, was p50 4.87, p99 16, max 25.4, late 0. NumPy on the same task was p50 580 ms, `mppi_regulate_220937`. |
 
 ## Thesis experiments after these gates
 
@@ -440,7 +442,7 @@ Still required before a controller comparison:
 
 | Experiment | Why it is still open |
 |---|---|
-| H1 on the Jetson | Mode 6, `mppi_regulate_233138`: p50 4.87 ms, p99 16 ms, max 25.4 ms, `late 0`. The 25.4 ms sample is the first call. The next paste discards that call before the timer. See [jetson-gpu-mppi.md](jetson-gpu-mppi.md). |
+| H1 on the Jetson | Pass. Mode 6, startup call discarded. `mppi_regulate_233440`: p50 4.84 ms, p99 11.7 ms, max 15.2 ms, `over_20ms` 0. |
 | Mounted current steps (F) | The first mounted command-to-joint delay is not measured. `scripts/log_orbis_dual.py --play-iq` can play a current file only with a torque-probe summary, and the motor bus is on the Jetson, not the Pi. |
 | Model ladder | Fit fixed delay, delay plus one torque scale, then friction, then a lag, on one day, and repeat on another day. Backlash only if the residual needs it. |
 | Energy-based baseline | The Xin and Yamasaki swing-up law, plus LQR near upright, is not implemented. |
