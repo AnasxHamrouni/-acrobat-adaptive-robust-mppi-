@@ -49,7 +49,7 @@ hostname -I
 systemctl is-active ssh
 ```
 
-From the Mac, `ssh nvidia@<that-address>`. The name `tegra-ubuntu` does not resolve from the Mac. In that SSH session:
+From the Mac, `ssh nvidia@10.100.20.40`. That is the Wi-Fi address seen on 2026-10-10. `192.168.77.1` is the cable to the Pi, and `172.22.0.24` is a local virtual address. The name `tegra-ubuntu` does not resolve from the Mac. DHCP can change the Wi-Fi address; read it again with `hostname -I` if the Mac cannot connect. In that SSH session:
 
 ```bash
 cd -- ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-
