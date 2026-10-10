@@ -440,7 +440,7 @@ Still required before a controller comparison:
 
 | Experiment | Why it is still open |
 |---|---|
-| H1 on the Jetson | CUDA on mode 0: p50 5.36 ms, p99 14.6 ms, max 26.2 ms, `over_20ms` 2. The p99 line passed. The written rule still needs those 2 steps under 20 ms. Same command once more; if they remain, mode 8 and `jetson_clocks`. |
+| H1 on the Jetson | CUDA on mode 0 with the desktop up: p50 5.36 ms, p99 14.6 ms, max 26.2 ms, `over_20ms` 2. The next paste is headless mode 6 over SSH. See [jetson-gpu-mppi.md](jetson-gpu-mppi.md). |
 | Mounted current steps (F) | The first mounted command-to-joint delay is not measured. `scripts/log_orbis_dual.py --play-iq` can play a current file only with a torque-probe summary, and the motor bus is on the Jetson, not the Pi. |
 | Model ladder | Fit fixed delay, delay plus one torque scale, then friction, then a lag, on one day, and repeat on another day. Backlash only if the residual needs it. |
 | Energy-based baseline | The Xin and Yamasaki swing-up law, plus LQR near upright, is not implemented. |
