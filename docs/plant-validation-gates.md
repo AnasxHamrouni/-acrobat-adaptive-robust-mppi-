@@ -54,7 +54,7 @@ E-stop pressed. Motor supply off.
 
 Hold the motor pulley so the shaft cannot turn, and swing link 1.
 
-Link 2 should keep pointing the same way relative to the chassis while the elbow angle changes. That is the remotely driven layout: the motor turns `q1 + q2`. Write **A1 pass** or **A1 fail**. Leave `transmission.drive: direct` in `params/acrobat_plant.yaml` until this passes. The switch is session G, after the angle fit.
+Link 2 should keep pointing the same way relative to the chassis while the elbow angle changes. That is the remotely driven layout: the motor turns `q1 + q2`. Write **A1 pass** or **A1 fail**. The plant file was switched to `remote` after this check and the accepted E2 fit.
 
 Then turn each joint slowly, both ways, until its encoder cable is taut. Write the stop as a short note (which joint, which direction). The count values are filled in during session 4, while the streamer is printing.
 
@@ -403,3 +403,4 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | E2 | remote in substance; written verdict unclear | 2026-10-09 | 6690 paired samples. c1 (shoulder) +1.0247, c2 (elbow) +1.0059, c0 −14943.58°. Shift −1.0 ms. Residual RMS 0.636°, peak-to-peak 3.769°, hysteresis 0.142°. `remote_drive` needs both |c| within 0.02 of 1; the shoulder is 0.025 off. Direct drive is ruled out. Motor `data/2026-10-10/can_rtt_000702`, Orbis `data/2026-10-10/orbis_stream_000712`. |
 | E3 | pass | 2026-10-10 | `iq_feedback_present`. One `0xA1` at `iqControl=8`, hold 1 s at 10 Hz, then `0x81`. `current_raw` moved. Jetson `data/2026-10-10/torque_probe_120348`. |
 | E4 | `backdrive_observed`; unpowered motion easier | 2026-10-10 | Zero-current `0xA1` for 20 s. Motor angle range 272.17°, peak \|speed_raw\| 731, peak \|current_raw\| 32. Jetson `data/2026-10-10/backdrive_probe_202009`. Pi powered `data/2026-10-10/orbis_stream_201947`: 8001 samples, 200.0 Hz, crc_fail elbow 0 shoulder 1. Pi unpowered, e-stop held, `data/2026-10-10/orbis_stream_202337`: 8001 samples, 200.0 Hz, crc_fail elbow 1 shoulder 0. With the e-stop held the arm felt easier and smoother. |
+| G1 | pass | 2026-10-10 | Accepted E2 fit. `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4`. `python params/scale_inertia.py --mjcf` rewrote `sim/acrobat.xml` with the drive tendon. `tests/test_remote_drive.py` passed. |

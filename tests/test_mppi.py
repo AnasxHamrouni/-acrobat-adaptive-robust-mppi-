@@ -119,7 +119,8 @@ def test_regulate_planar_smoke() -> None:
     env = PlanarAcrobatEnv(plant, delay=True, encoder_noise=False, seed=1)
     result = env.reset()
     q2_des = 0.25
-    duration = 1.6
+    # The remote drive shares torque across both joints, so the elbow settles later.
+    duration = 3.2
     steps = int(round(duration / plant.effects.timestep_s))
     sub = cfg.substeps
     k = 0

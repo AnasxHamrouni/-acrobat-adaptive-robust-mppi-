@@ -34,17 +34,17 @@ def _states(n: int = 16, seed: int = 3):
     return rng.uniform(-1.0, 1.0, size=(n, 2)), rng.uniform(-2.0, 2.0, size=(n, 2)), rng.uniform(-3.0, 3.0, size=n)
 
 
-def test_yaml_defaults_keep_direct_drive(plant) -> None:
-    assert plant.drive == "direct"
-    assert plant.rotor_inertia_kgm2 == 0.0
+def test_yaml_is_remote_drive(plant) -> None:
+    assert plant.drive == "remote"
+    assert plant.rotor_inertia_kgm2 == pytest.approx(ROTOR)
     assert plant.effects.damping_motor_nms_rad == 0.0
     dyn = AcrobatDynamics.from_plant(plant)
-    assert dyn.input_vector == pytest.approx([0.0, 1.0])
-    assert "<tendon>" not in render_mjcf(plant)
+    assert dyn.input_vector == pytest.approx([1.0, 1.0])
+    assert '<motor name="drive_motor" tendon="drive"' in render_mjcf(plant)
 
 
 def test_direct_drive_matches_original_equation(plant) -> None:
-    dyn = AcrobatDynamics.from_plant(plant)
+    dyn = AcrobatDynamics.from_plant(replace(plant, drive="direct", rotor_inertia_kgm2=0.0))
     q, qd, u = _states()
     rhs = -dyn.coriolis(q, qd) - dyn.gravity(q) - dyn.friction(qd)
     rhs[:, 1] += u
@@ -65,7 +65,9 @@ def test_remote_input_power_is_motor_torque_times_motor_speed(plant, ratio: floa
 
 @pytest.mark.parametrize("drive", ["direct", "remote"])
 def test_rotor_inertia_adds_along_rotor_speed(plant, drive: str) -> None:
-    base = replace(AcrobatDynamics.from_plant(plant), drive=drive, belt_ratio=2.0)
+    base = replace(
+        AcrobatDynamics.from_plant(plant), drive=drive, belt_ratio=2.0, rotor_inertia=0.0
+    )
     with_rotor = replace(base, rotor_inertia=ROTOR)
     q, _, _ = _states()
     delta = with_rotor.mass_matrix(q) - base.mass_matrix(q)
@@ -111,7 +113,7 @@ def test_remote_energy_change_equals_input_work(remote) -> None:
 
 
 def test_remote_and_direct_differ_on_link1(plant, remote) -> None:
-    direct = AcrobatDynamics.from_plant(plant)
+    direct = AcrobatDynamics.from_plant(replace(plant, drive="direct", rotor_inertia_kgm2=0.0))
     rem = AcrobatDynamics.from_plant(replace(remote, rotor_inertia_kgm2=0.0))
     zero = np.zeros(2)
     # At rest, a direct drive pushes link 1 back; a remote drive's reaction goes into the chassis.
@@ -122,7 +124,7 @@ def test_remote_and_direct_differ_on_link1(plant, remote) -> None:
 def test_invalid_drive_rejected(plant, tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         replace(AcrobatDynamics.from_plant(plant), drive="sideways")
-    text = PLANT.read_text(encoding="utf-8").replace("drive: direct", "drive: sideways")
+    text = PLANT.read_text(encoding="utf-8").replace("drive: remote", "drive: sideways", 1)
     bad = tmp_path / "plant.yaml"
     bad.write_text(text, encoding="utf-8")
     with pytest.raises(PlantError):
@@ -132,8 +134,6 @@ def test_invalid_drive_rejected(plant, tmp_path: Path) -> None:
 def test_yaml_switch_to_remote(tmp_path: Path) -> None:
     text = (
         PLANT.read_text(encoding="utf-8")
-        .replace("drive: direct", "drive: remote")
-        .replace("rotor_inertia_kgm2: 0.0", f"rotor_inertia_kgm2: {ROTOR}")
         .replace("damping_motor_nms_rad: 0.0", "damping_motor_nms_rad: 0.002")
     )
     path = tmp_path / "plant.yaml"
@@ -158,7 +158,7 @@ def test_remote_mjcf_matches_2d_accelerations(remote, tmp_path: Path) -> None:
 
 def test_direct_rotor_tendon_matches_2d_accelerations(plant, tmp_path: Path) -> None:
     pytest.importorskip("mujoco")
-    direct_rotor = replace(plant, rotor_inertia_kgm2=ROTOR)
+    direct_rotor = replace(plant, drive="direct", rotor_inertia_kgm2=ROTOR)
     assert 'name="rotor"' in render_mjcf(direct_rotor)
     result = match_accelerations(direct_rotor, n=20, seed=4, xml_path=tmp_path / "direct.xml")
     assert result["rms"] < 1e-6
