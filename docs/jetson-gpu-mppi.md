@@ -61,7 +61,7 @@ sudo nvpmodel -q
 acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --device cuda --no-plot
 ```
 
-`isolate multi-user.target` stops the desktop until the next boot or until you start it again. It does not disable the display at boot. The screen comes back with:
+`isolate multi-user.target` stops the desktop, and Cursor on the Jetson with it, until the next boot or until you start the desktop again. SSH from the Mac before that command. It does not disable the display at boot. The screen comes back with:
 
 ```bash
 sudo systemctl isolate graphical.target
