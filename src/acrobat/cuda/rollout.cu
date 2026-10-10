@@ -34,8 +34,8 @@ enum {
     P_ROTOR,
     P_MOTOR_B,
     P_MOTOR_FC,
-    P_B0,
-    P_B1,
+    P_IN0,
+    P_IN1,
     P_C0,
     P_C1,
     P_TASK,
@@ -227,8 +227,8 @@ __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, floa
         float drag = c_p[P_MOTOR_B] * speed + c_p[P_MOTOR_FC] * tanhf(speed / eps);
         f1 += drag * c_p[P_C0];
         f2 += drag * c_p[P_C1];
-        float rhs1 = -cor1 - g1 - f1 + applied * c_p[P_B0];
-        float rhs2 = -cor2 - g2 - f2 + applied * c_p[P_B1];
+        float rhs1 = -cor1 - g1 - f1 + applied * c_p[P_IN0];
+        float rhs2 = -cor2 - g2 - f2 + applied * c_p[P_IN1];
         float det = m11 * m22 - m12 * m12;
         if (!isfinite(det) || fabsf(det) < 1e-12f) {
             costs[i] = HUGE_VALF;
