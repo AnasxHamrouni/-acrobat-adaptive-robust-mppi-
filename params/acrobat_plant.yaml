@@ -46,9 +46,8 @@ transmission:
   # direct: motor at the elbow, carried by link 1; torque on the elbow angle, B = [0, 1].
   # remote: motor on the chassis, shaft through a bearing in link 1, belt to a pulley
   #   fixed to link 2; the motor angle is q1 + q2, B = [1, 1].
-  # This rig is built as remote. Switch to remote, and set actuator.rotor_inertia_kgm2,
-  # once gate A1 in docs/plant-validation-gates.md passes.
-  drive: direct
+  # Switched to remote after A1 and the accepted E2 fit (2026-10-10).
+  drive: remote
 
 # Nominal sim effects. Friction / damping / gain / backlash are NOT identified;
 # status tags live under uncertainty:. Zero means "omit from the EOM".
@@ -83,8 +82,8 @@ actuator:
   delay_source: Pre-mount handbook 27 Aug 2026, 0xA8 to |dangle|>=0.02 deg (n=281)
   delay_in_mjcf: false
   # Rotor spins at q1 + n·q2 in both drive modes. Datasheet: 5500 g·cm² = 5.5e-4 kg·m²
-  # (docs/ms12025-v3-datasheet.md); pulleys not included. Kept at 0 until gate A1 passes.
-  rotor_inertia_kgm2: 0.0
+  # (docs/ms12025-v3-datasheet.md); pulleys not included. Set with the remote-drive switch.
+  rotor_inertia_kgm2: 5.5e-4
 
 joints:
   shoulder:

@@ -11,10 +11,25 @@ from acrobat.dynamics import AcrobatDynamics
 from acrobat.mppi import MPPI, MPPIConfig, build_sim_controls, softmax_weights
 from acrobat.mppi_cost import make_cost, wrap_pi
 from acrobat.plant import load_plant
+from acrobat.sim_metrics import planner_step_report
 from acrobat.sim_env import DelayFIFO, PlanarAcrobatEnv
 
 ROOT = Path(__file__).resolve().parents[1]
 PLANT = ROOT / "params" / "acrobat_plant.yaml"
+
+
+def test_planner_step_report_h1_lines() -> None:
+    fast = np.full(100, 0.010)
+    assert planner_step_report(fast)["h1_pass"] is True
+    slow = np.full(100, 0.016)
+    slow_report = planner_step_report(slow)
+    assert slow_report["n_over_20ms"] == 0
+    assert slow_report["h1_pass"] is False
+    one_late = np.concatenate((np.full(99, 0.010), np.array([0.021])))
+    report = planner_step_report(one_late)
+    assert report["n_over_20ms"] == 1
+    assert report["h1_pass"] is False
+    assert planner_step_report(np.array([]))["h1_pass"] is False
 
 
 def test_softmax_weights_sum_to_one() -> None:
@@ -119,7 +134,8 @@ def test_regulate_planar_smoke() -> None:
     env = PlanarAcrobatEnv(plant, delay=True, encoder_noise=False, seed=1)
     result = env.reset()
     q2_des = 0.25
-    duration = 1.6
+    # The remote drive shares torque across both joints, so the elbow settles later.
+    duration = 3.2
     steps = int(round(duration / plant.effects.timestep_s))
     sub = cfg.substeps
     k = 0

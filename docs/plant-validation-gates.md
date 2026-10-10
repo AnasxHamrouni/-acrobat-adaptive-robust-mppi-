@@ -54,7 +54,7 @@ E-stop pressed. Motor supply off.
 
 Hold the motor pulley so the shaft cannot turn, and swing link 1.
 
-Link 2 should keep pointing the same way relative to the chassis while the elbow angle changes. That is the remotely driven layout: the motor turns `q1 + q2`. Write **A1 pass** or **A1 fail**. Leave `transmission.drive: direct` in `params/acrobat_plant.yaml` until this passes. The switch is session G, after the angle fit.
+Link 2 should keep pointing the same way relative to the chassis while the elbow angle changes. That is the remotely driven layout: the motor turns `q1 + q2`. Write **A1 pass** or **A1 fail**. The plant file was switched to `remote` after this check and the accepted E2 fit.
 
 Then turn each joint slowly, both ways, until its encoder cable is taut. Write the stop as a short note (which joint, which direction). The count values are filled in during session 4, while the streamer is printing.
 
@@ -133,7 +133,7 @@ sudo python3 scripts/link_bench.py client --server 192.168.77.1 --rate-hz 1000 -
 
 ## Session 4 — ten-second encoders (short D1)
 
-Motor still off. Both encoder LEDs should be green while this runs.
+Motor still off. Both encoder LEDs should be green while this runs. Leave the arm still. This run checks rate and CRC only. Moving the joints is the cable-limit note later in this session, and the motor-angle fit in session 11.
 
 ### Pi
 
@@ -190,7 +190,9 @@ Copy this into the log table before session 6.
 
 ## Session 6 — shared clock (C1)
 
-Do this only after the four lines above are filled in. Both boards stamp samples with `CLOCK_REALTIME`. Those stamps can be compared only after the Pi is following the Jetson.
+Do not skip this session. The short link run on 2026-10-09 found the Pi clock about 43 hours behind the Jetson. C1 passed later that day: `chronyc sources` showed `^* 192.168.77.1` and the RMS offset was 35 µs. Sample age and the motor-versus-joint fit are valid only for logs taken after that.
+
+The 10-minute `link_bench` run still printed `C2 FAIL`. Its offset is a userspace packet stamp, about 0.9 ms typical and 3.4 ms at the 99th percentile, not the chrony error. Pi log folders from before C1 are dated 2026-10-08 because of the old offset.
 
 ### Jetson
 
@@ -347,7 +349,7 @@ These stay closed until the sessions above have artifacts.
 | E3 torque mode | Belt off, free rotor | `acrobat-torque-probe`, following [torque-probe.md](torque-probe.md). Nothing in F runs without verdict `iq_feedback_present`. |
 | E4 backdrive | Belt back on | `acrobat-backdrive-probe`, following [backdrive-probe.md](backdrive-probe.md), while `orbis_stream.py` logs. |
 | F command to joint | After E3 | Small current steps from the hanging rest. The torque-step tool is not written yet. |
-| H planner time | After G1 | MPPI 768 × 40 on the Jetson CPU. Step time p99 under 15 ms, and 0 steps over 20 ms. |
+| H planner time | After G1 | On the Jetson, `acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --no-plot`. The new line is planner-step p99 and `over_20ms`. Pass: p99 under 15 ms and `over_20ms 0`. |
 
 ## Pass lines
 
@@ -381,17 +383,41 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 
 | Gate | Status | Date | What the terminal showed |
 |---|---|---|---|
-| A1 | open | | |
-| A3 | open | | |
-| B1 | open | | |
-| B2 short | open | | |
-| D1 short | open | | |
-| D4 short (`lost` only) | open | | |
-| C1 | open | | |
-| B2 / C2 10 min | open | | |
-| D1 30 min | open | | |
-| D2 | open | | |
-| D4 / D5 30 min | open | | |
-| A4 | open | | |
+| A1 | pass | 2026-10-09 | Link 2 kept its orientation relative to the chassis while link 1 swung with the motor pulley held. |
+| A2 | no free play felt | 2026-10-10 | Motor shaft held, belt on. Link 2 could not be turned without turning the shaft. Pi `data/2026-10-10/orbis_stream_195610`: 6001 samples, 200.0 Hz, interval p99 5016 µs, max 5081 µs, skipped 0, crc_fail elbow 2 shoulder 0. The 0.5° flag is not raised from the hand check. |
+| A3 | elbow has no cable stop; shoulder stops recorded | 2026-10-10 | Elbow wire stayed slack through full turns both ways. Shoulder stops in `data/2026-10-10/orbis_stream_203955`, 1782 valid samples: 2.9 s at mt 20 pos 6117 (7334.41°), 493° above the rest pose; 4.0 s at mt 17 pos 12972 (6405.03°), 436° below it. A 1.2 s hold at mt 19 pos 49 (6841.08°) is the rest pose. A 0.00° sample is not a stop. crc_fail elbow 15 shoulder 14. |
+| B1 | pass | 2026-10-09 | Direct cable. Jetson `192.168.77.1/24`, Pi `192.168.77.2/24`. Ping 0% loss both ways, about 0.5 ms. Pi `ethtool`: 1000Mb/s full duplex. |
+| B2 short | 0 lost; p99.9 over the 2 ms starting line | 2026-10-09 | Keep the non-realtime run: lost 0, RTT p50 502 µs, p99 866 µs, p99.9 2400 µs, max 4496 µs. Pi file `data/2026-10-08/link_bench_011229` (Pi clock). The realtime retry was worse (p99.9 6035 µs, max 10160 µs, `link_bench_011548`) and is not the result to keep. |
+| D1 short | pass | 2026-10-09 | 1000.0 Hz, interval p99 1003 µs, max 1063 µs, skipped 0, crc_fail 0 on both joints. Pi file `data/2026-10-08/orbis_stream_012607` (Pi clock still behind). |
+| D4 short | lost 0; age not valid yet | 2026-10-09 | Jetson received 10001, lost 0, reordered 0. `D4 FAIL` because age was still the 43 h clock (about 154236 s). `D5 FAIL` is 13 quiet gaps over 3 ms while the Pi interval max was 1.05 ms, not the cable-pull test. Jetson file `data/2026-10-09/orbis_rx_201918`. Pi file `data/2026-10-08/orbis_stream_012849`. |
+| C2 before chrony | fail, superseded by C1 | 2026-10-09 | Short link run, before session 6. Offset about 154236 s (Pi about 43 h behind), drift about −14 ppm. |
+| C1 | pass | 2026-10-09 | Pi `chronyc`: `^* 192.168.77.1`, stratum 9, RMS offset 35 µs, last offset +20 µs, system time 5 ns slow. Ref time 19:12:09 UTC. |
+| B2 / C2 10 min | lost 0; both printed FAIL on the starting tails | 2026-10-09 | 599259 sent and received. RTT p50 500 µs, p99 993 µs, p99.9 3844 µs, max 21633 µs. Tool offset p50 916 µs, abs p99 3418 µs, drift 5.41 ppm. Chrony, not this offset, is the clock result. Pi file `data/2026-10-09/link_bench_221614`. |
+| B3 | lost 0; B2 and C2 printed FAIL on the tails | 2026-10-10 | Link while encoders streamed and `acrobat-sim-mppi` was started. Pi `data/2026-10-10/link_bench_212146`: 599313 sent and received, RTT p50 460 µs, p99 4909 µs, p99.9 11849 µs, max 297659 µs. Offset p50 −159 µs, abs p99 2024 µs, drift 0.18 ppm. Pi `data/2026-10-10/orbis_stream_212057`: 999.0 Hz, crc 0, D1 pass, skipped 731, interval max 142939 µs. Jetson `data/2026-10-10/orbis_rx_212045`: received 686835, lost 0, reordered 0, age p50 192 µs, p99 4863 µs, max 142839 µs, stale events capped at 1000. D4 FAIL, D5 FAIL. |
+| D1 30 min | pass on the written rule; one 138 ms gap | 2026-10-09 | 1799126 samples, 999.5 Hz, interval p99 1003 µs, crc_fail 0 both joints, D1 pass. Also skipped 875 slots and interval max 138179 µs. Pi file `data/2026-10-09/orbis_stream_223041`. |
+| D2 | below 1 count, arm still | 2026-10-09 | 60001 samples, both joints p2p 0 counts. Elbow multiturn 21 pos 15493 (7900.422°). Shoulder multiturn 19 pos 46 (6841.011°). First and last samples match. Pi file `data/2026-10-09/orbis_stream_232017`. |
+| D3 | pass | 2026-10-10 | Five logs after Pi reboots, arm unmoved. Elbow mean 360352 counts (7917.891°) on every repeat. Shoulder mean 311342 counts (6841.011°) on every repeat. Spread 0 counts on both joints. Pi files `orbis_stream_200145`, `orbis_stream_200302`, `orbis_stream_200354`, `orbis_stream_200452`, `orbis_stream_200547`. |
+| D4 / D5 30 min | cable pull seen; both printed FAIL | 2026-10-09 | Jetson `data/2026-10-09/orbis_rx_232703`: lost 149501 (about 150 s at 1 kHz, the unplug), reordered 0, age p99 2564 µs. Stale notices: 1000 stored, detect p50 3.7 ms, p99 11.3 ms, max 26.3 ms. D5 needs every notice under 5 ms. Pi `data/2026-10-09/orbis_stream_232711`: 999.5 Hz, crc_fail elbow 3 shoulder 1, skipped 861, interval max 135 ms, so this streaming run fails the written D1 rule. |
+| A4 | pass | 2026-10-10 | E-stop released: `0x9A` answered, 24.30 V, error byte 0. Jetson `data/2026-10-10/health_check_201443`. E-stop held: `0x9A` timed out, so the drive stopped answering. Jetson `data/2026-10-10/health_check_201538`. |
 | E1 | open | | |
-| E2 | open | | |
+| E2 | remote in substance; written verdict unclear | 2026-10-09 | 6690 paired samples. c1 (shoulder) +1.0247, c2 (elbow) +1.0059, c0 −14943.58°. Shift −1.0 ms. Residual RMS 0.636°, peak-to-peak 3.769°, hysteresis 0.142°. `remote_drive` needs both |c| within 0.02 of 1; the shoulder is 0.025 off. Direct drive is ruled out. Motor `data/2026-10-10/can_rtt_000702`, Orbis `data/2026-10-10/orbis_stream_000712`. |
+| E3 | pass | 2026-10-10 | `iq_feedback_present`. One `0xA1` at `iqControl=8`, hold 1 s at 10 Hz, then `0x81`. `current_raw` moved. Jetson `data/2026-10-10/torque_probe_120348`. |
+| E4 | `backdrive_observed`; unpowered motion easier | 2026-10-10 | Zero-current `0xA1` for 20 s. Motor angle range 272.17°, peak \|speed_raw\| 731, peak \|current_raw\| 32. Jetson `data/2026-10-10/backdrive_probe_202009`. Pi powered `data/2026-10-10/orbis_stream_201947`: 8001 samples, 200.0 Hz, crc_fail elbow 0 shoulder 1. Pi unpowered, e-stop held, `data/2026-10-10/orbis_stream_202337`: 8001 samples, 200.0 Hz, crc_fail elbow 1 shoulder 0. With the e-stop held the arm felt easier and smoother. |
+| G1 | pass | 2026-10-10 | Accepted E2 fit. `transmission.drive: remote` and `actuator.rotor_inertia_kgm2: 5.5e-4`. `python params/scale_inertia.py --mjcf` rewrote `sim/acrobat.xml` with the drive tendon. `tests/test_remote_drive.py` passed. |
+| H1 | tool checked; Jetson number not run | 2026-10-10 | `acrobat-sim-mppi` prints planner-step p50, p99, max, and `over_20ms`. A 20-step check on the development machine, 768 × 40, was p50 121 ms, p99 152 ms, max 158 ms, over_20ms 20, H1 FAIL. That machine is not the Jetson. The pass line is the Jetson CPU. |
+
+## Thesis experiments after these gates
+
+The literature review's claim is that a small command-to-joint model predicts held-out motion better than the rigid-body model, and that using it inside MPPI changes hardware swing-up compared with the rigid model and with the energy-based controller of Xin and Yamasaki.
+
+Ready for that work: remote-drive plant, synchronized clocks, encoder and CAN logs, torque mode confirmed, cable stops, and the nominal MPPI simulator.
+
+Still required before a controller comparison:
+
+| Experiment | Why it is still open |
+|---|---|
+| H1 on the Jetson | The step-time line is printed now. The number has to come from the Jetson CPU at 768 × 40. |
+| Mounted current steps (F) | The first mounted command-to-joint delay is not measured. `scripts/log_orbis_dual.py --play-iq` can play a current file only with a torque-probe summary, and the motor bus is on the Jetson, not the Pi. |
+| Model ladder | Fit fixed delay, delay plus one torque scale, then friction, then a lag, on one day, and repeat on another day. Backlash only if the residual needs it. |
+| Energy-based baseline | The Xin and Yamasaki swing-up law, plus LQR near upright, is not implemented. |
+| Hardware trials | MPPI with the rigid model, MPPI with the selected model, and the energy baseline, at least 20 trials each, same torque and cable limits, every failure kept. |

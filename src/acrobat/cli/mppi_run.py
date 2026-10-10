@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ from acrobat.sim_log import (
     write_json,
     write_sim_config_snapshot,
 )
-from acrobat.sim_metrics import summarize_timeseries
+from acrobat.sim_metrics import planner_step_report, summarize_timeseries
 
 CSV_FIELDS = (
     "t",
@@ -158,11 +159,14 @@ def main(argv: list[str] | None = None) -> int:
     _record(result, 0.0)
     u_c = 0.0
     k = 0
+    planner_s: list[float] = []
     while k < steps:
         x = np.concatenate((result.q, result.qd))
         if encoder_noise:
             x = np.concatenate((result.q_meas, result.qd))
+        t0 = time.perf_counter()
         u_c = controller.command(x, env.delay.committed())
+        planner_s.append(time.perf_counter() - t0)
         for _ in range(sub):
             if k >= steps:
                 break
@@ -184,10 +188,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     e1 = wrap_pi(q[:, 0] - np.pi)
     inverted_band = np.abs(e1) < 0.4
+    planner = planner_step_report(np.asarray(planner_s))
     summary.update(
         {
             "task": task,
             "backend": backend,
+            "planner_steps": planner,
             "u_cmd_max_abs": float(np.max(np.abs(u_cmd))),
             "inverted_cos": float(np.min(np.cos(q[:, 0]))),
             "energy_gain": float(e[-1] - e[0]),
@@ -224,6 +230,14 @@ def main(argv: list[str] | None = None) -> int:
         f"|u|_max={summary['u_cmd_max_abs']:.3g} energy_gain={summary['energy_gain']:.4g} "
         f"min_cos_q1={summary['inverted_cos']:.4g} inverted_time_s={summary['inverted_time_s']:.3g}"
     )
+    if planner["p99_ms"] is None:
+        print(f"  planner steps {planner['n']}  H1 FAIL")
+    else:
+        print(
+            f"  planner steps {planner['n']}  p50 {planner['p50_ms']:.3g} ms  "
+            f"p99 {planner['p99_ms']:.3g} ms  max {planner['max_ms']:.3g} ms  "
+            f"over_20ms {planner['n_over_20ms']}  H1 {'PASS' if planner['h1_pass'] else 'FAIL'}"
+        )
     if q2_des is not None:
         print(f"  pd_q2_rms={summary.get('pd_q2_rms'):.4g}")
     print(f"wrote {run.path}")
