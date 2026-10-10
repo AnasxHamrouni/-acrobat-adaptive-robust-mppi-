@@ -35,3 +35,36 @@ acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768
 Motor supply stays off. This command does not open CAN. The first line of the planner print names the CUDA device. Paste that line with `nvpmodel -q`. If `nvpmodel -m 0` asks for a reboot, reboot, SSH back, run `sudo jetson_clocks` again, then the planner line.
 
 Pass is still p99 under 15 ms and `over_20ms` 0.
+
+The first CUDA run, mode 0 with the desktop up and `jetson_clocks`, was p50 5.36 ms, p99 14.6 ms, max 26.2 ms, `over_20ms` 2 (`data/sim/2026-10-10/mppi_regulate_230517`). The p99 line passed. Two steps of 200 were over 20 ms.
+
+## Headless timing
+
+The display uses the same GPU as the rollout. For the timing run, stop the graphical session and drive the board over SSH. With the desktop stopped, mode 6 is the high clock row: 20 W, 2 CPUs at up to 1900 MHz, GPU at up to 1100 MHz, memory at up to 1866 MHz. The 6-core 20 W row still caps each CPU at 1400 MHz.
+
+On the Jetson, while the screen is still up, print the address the Mac will use:
+
+```bash
+hostname -I
+systemctl is-active ssh
+```
+
+From the Mac, `ssh nvidia@10.100.20.40`. That is the Wi-Fi address seen on 2026-10-10. `192.168.77.1` is the cable to the Pi, and `172.22.0.24` is a local virtual address. The name `tegra-ubuntu` does not resolve from the Mac. DHCP can change the Wi-Fi address; read it again with `hostname -I` if the Mac cannot connect. In that SSH session:
+
+```bash
+cd -- ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-
+source .venv/bin/activate
+sudo nvpmodel -m 6
+sudo systemctl isolate multi-user.target
+sudo jetson_clocks
+sudo nvpmodel -q
+acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --device cuda --no-plot
+```
+
+`isolate multi-user.target` stops the desktop, and Cursor on the Jetson with it, until the next boot or until you start the desktop again. SSH from the Mac before that command. It does not disable the display at boot. The screen comes back with:
+
+```bash
+sudo systemctl isolate graphical.target
+```
+
+If the SSH session is gone, use the keyboard on the Jetson: Ctrl+Alt+F2, log in as `nvidia`, and run that same command. Paste `nvpmodel -q` and the planner line.
