@@ -2,7 +2,7 @@
 
 The nominal planner is 768 samples, horizon 40, control period 20 ms. The NumPy rollout on the Xavier NX measured p50 580 ms (`data/sim/2026-10-10/mppi_regulate_220937`). That loop is one process: a Python pass over about 430 steps of a 2×2 model. Extra CPU cores do not run it, and a higher CPU clock cannot close a gap of that size.
 
-The board in [bench-wiring.md](bench-wiring.md) is a Jetson Xavier NX 8 GB on an AVerMedia NX215 Ver.C, JetPack 5.1.4. The GPU is Volta, compute capability 7.2 (`sm_72`), 384 CUDA cores, 6 SMs. CPU and GPU share the module memory. JetPack installs the CUDA toolkit at `/usr/local/cuda` (CUDA 11.4). The planner compiles `src/acrobat/cuda/rollout.cu` with that `nvcc`. There is no extra Python GPU package.
+The board in [bench-wiring.md](bench-wiring.md) is a Jetson Xavier NX 8 GB on an AVerMedia NX215 Ver.C, JetPack 5.1.4. The GPU is Volta, compute capability 7.2 (`sm_72`), 384 CUDA cores, 6 SMs. CPU and GPU share the module memory. The running image has the L4T driver and does not have the CUDA compiler: `/usr/local/cuda/bin/nvcc` was absent on 2026-10-10. The compiler package is `cuda-nvcc-11-4` from the JetPack apt repo (CUDA 11.4). It installs `nvcc` at `/usr/local/cuda-11.4/bin/nvcc`. There is no extra Python GPU package.
 
 ## How the kernel is mapped
 
@@ -21,7 +21,9 @@ git checkout cursor/note-c2-short-link-701d
 git pull --ff-only
 source .venv/bin/activate
 python -m pip install -e .
-/usr/local/cuda/bin/nvcc --version
+sudo apt update
+sudo apt install -y cuda-nvcc-11-4 cuda-cudart-dev-11-4
+/usr/local/cuda-11.4/bin/nvcc --version
 sudo nvpmodel -q
 sudo nvpmodel -m 0
 sudo jetson_clocks

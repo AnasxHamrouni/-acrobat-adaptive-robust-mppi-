@@ -67,10 +67,19 @@ DEFAULT_ARCH = "sm_72"
 
 
 def nvcc_path() -> Path | None:
-    env = os.environ.get("CUDA_HOME") or os.environ.get("CUDA_PATH") or "/usr/local/cuda"
-    candidate = Path(env) / "bin" / "nvcc"
-    if candidate.is_file():
-        return candidate
+    """JetPack puts nvcc in /usr/local/cuda-11.4 when the compiler package is installed."""
+    homes = [
+        os.environ.get("CUDA_HOME"),
+        os.environ.get("CUDA_PATH"),
+        "/usr/local/cuda",
+        "/usr/local/cuda-11.4",
+    ]
+    for home in homes:
+        if not home:
+            continue
+        candidate = Path(home) / "bin" / "nvcc"
+        if candidate.is_file():
+            return candidate
     found = shutil.which("nvcc")
     return Path(found) if found else None
 
@@ -189,8 +198,9 @@ def _load_library() -> ctypes.CDLL:
     nvcc = nvcc_path()
     if nvcc is None:
         raise RuntimeError(
-            "nvcc was not found. On the Jetson it is /usr/local/cuda/bin/nvcc from JetPack 5.1.4. "
-            "Set CUDA_HOME if the toolkit lives somewhere else."
+            "nvcc was not found. On the Jetson install the JetPack compiler: "
+            "sudo apt install cuda-nvcc-11-4 cuda-cudart-dev-11-4. "
+            "It lands in /usr/local/cuda-11.4/bin/nvcc."
         )
     so_path, source, arch = _library_path(nvcc)
     if not so_path.is_file():

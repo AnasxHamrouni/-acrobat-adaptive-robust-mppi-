@@ -364,6 +364,9 @@ git checkout cursor/note-c2-short-link-701d
 git pull --ff-only
 source .venv/bin/activate
 python -m pip install -e .
+sudo apt update
+sudo apt install -y cuda-nvcc-11-4 cuda-cudart-dev-11-4
+/usr/local/cuda-11.4/bin/nvcc --version
 sudo nvpmodel -m 0
 sudo jetson_clocks
 sudo nvpmodel -q
