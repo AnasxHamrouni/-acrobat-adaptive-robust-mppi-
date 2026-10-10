@@ -267,3 +267,95 @@ def test_cli_regulate_short(tmp_path: Path) -> None:
     assert rc == 0
     summaries = list(tmp_path.rglob("summary.json"))
     assert summaries
+
+
+def test_cuda_param_block_matches_remote_plant() -> None:
+    from acrobat.gpu_rollout import PARAM_COUNT, PARAM_NAMES, pack_cuda_params
+
+    plant = load_plant(PLANT)
+    dyn = AcrobatDynamics.from_plant(plant)
+    packed = pack_cuda_params(
+        dyn,
+        "regulate",
+        {"regulate": {"q2_des": 0.25, "w_q2": 10.0}},
+    )
+    assert packed.shape == (PARAM_COUNT,)
+    assert packed.dtype == np.float32
+    assert packed[PARAM_NAMES.index("b0")] == pytest.approx(1.0)
+    assert packed[PARAM_NAMES.index("b1_in")] == pytest.approx(1.0)
+    assert packed[PARAM_NAMES.index("c0")] == pytest.approx(1.0)
+    assert packed[PARAM_NAMES.index("rotor_inertia")] == pytest.approx(5.5e-4)
+    assert packed[PARAM_NAMES.index("task")] == pytest.approx(0.0)
+    assert packed[PARAM_NAMES.index("w_q2")] == pytest.approx(10.0)
+    assert packed[PARAM_NAMES.index("e_hang")] == pytest.approx(float(dyn.potential(np.zeros(2))))
+
+
+def test_command_uses_device_costs(monkeypatch: pytest.MonkeyPatch) -> None:
+    plant = load_plant(PLANT)
+    dyn = AcrobatDynamics.from_plant(plant)
+    cfg = MPPIConfig(
+        n_samples=4,
+        horizon=3,
+        mppi_dt=0.02,
+        lam=0.5,
+        sigma=0.0,
+        tau_max=plant.tau_max_nm,
+        sim_dt=0.01,
+    )
+    seen: dict[str, object] = {}
+
+    class Eval:
+        def costs(self, x0, controls, dt):
+            seen["x0"] = np.asarray(x0).copy()
+            seen["controls"] = np.asarray(controls).copy()
+            seen["dt"] = float(dt)
+            return np.zeros(controls.shape[0])
+
+    def boom(self, *args, **kwargs):
+        raise AssertionError("cpu rollout")
+
+    monkeypatch.setattr(AcrobatDynamics, "rollout", boom)
+    controller = MPPI(dyn, cfg, make_cost("regulate", dyn, {}), seed=0, device_eval=Eval())
+    u = controller.command(np.zeros(4), np.zeros(0))
+    assert np.isfinite(u)
+    controls = seen["controls"]
+    assert isinstance(controls, np.ndarray)
+    assert controls.shape == (4, 6)
+    assert seen["dt"] == pytest.approx(0.01)
+
+
+def test_cuda_rollout_matches_numpy_cost() -> None:
+    from acrobat.gpu_rollout import CudaRollout, nvcc_path
+
+    if nvcc_path() is None:
+        pytest.skip("nvcc not installed")
+    plant = load_plant(PLANT)
+    dyn = AcrobatDynamics.from_plant(plant)
+    costs = {
+        "regulate": {
+            "q2_des": 0.25,
+            "w_q1": 0.5,
+            "w_q2": 10.0,
+            "w_qd": 0.04,
+            "w_u": 0.003,
+            "w_term": 6.0,
+        }
+    }
+    cuda = CudaRollout(dyn, "regulate", costs)
+    rng = np.random.default_rng(0)
+    n, steps = 8, 20
+    x0 = np.array([0.2, -0.1, 0.05, -0.02])
+    controls = rng.normal(scale=0.4, size=(n, steps))
+    got = cuda.costs(x0, controls, 0.002)
+    traj = dyn.rollout(
+        np.broadcast_to(x0, (n, 4)).copy(),
+        controls,
+        0.002,
+        method="semi_implicit",
+        command=True,
+    )
+    expect = make_cost("regulate", dyn, costs)(traj, controls)
+    assert np.all(np.isfinite(got))
+    np.testing.assert_allclose(got, expect, rtol=1e-2, atol=1e-2)
+    exploded = cuda.costs(np.array([0.0, 0.0, 100.0, 0.0]), np.zeros((2, 4)), 0.002)
+    assert np.all(~np.isfinite(exploded))

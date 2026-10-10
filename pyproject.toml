@@ -60,6 +60,9 @@ acrobat-make-excitation = "acrobat.cli.make_excitation:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"acrobat.cuda" = ["*.cu"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]

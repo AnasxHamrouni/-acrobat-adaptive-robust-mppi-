@@ -1,0 +1,35 @@
+# Jetson GPU rollout
+
+The nominal planner is 768 samples, horizon 40, control period 20 ms. The NumPy rollout on the Xavier NX measured p50 580 ms (`data/sim/2026-10-10/mppi_regulate_220937`). That loop is one process: a Python pass over about 430 steps of a 2×2 model. Extra CPU cores do not run it, and a higher CPU clock cannot close a gap of that size.
+
+The board in [bench-wiring.md](bench-wiring.md) is a Jetson Xavier NX 8 GB on an AVerMedia NX215 Ver.C, JetPack 5.1.4. The GPU is Volta, compute capability 7.2 (`sm_72`), 384 CUDA cores, 6 SMs. CPU and GPU share the module memory. JetPack installs the CUDA toolkit at `/usr/local/cuda` (CUDA 11.4). The planner compiles `src/acrobat/cuda/rollout.cu` with that `nvcc`. There is no extra Python GPU package.
+
+## How the kernel is mapped
+
+One thread integrates one sample for the whole horizon, then writes that sample's cost. The next state depends on the current state, so the time axis stays inside the thread. 768 threads is 6 blocks of 128, one block for each SM. The host copies the control sequence in, launches once, and copies 768 costs back. Noise and the weighted mean stay on the CPU; they are not the 580 ms.
+
+The step is the same semi-implicit Euler as `AcrobatDynamics`, including the remote-drive input `B = [1, 1]` and the rotor inertia on the motor shaft. Arithmetic is FP32. That is the fast path on this GPU: FP64 and double `sin` are a small fraction of the FP32 rate. A short-horizon test compares the kernel cost with the NumPy cost when `nvcc` and a GPU are both present.
+
+## Clocks
+
+On JetPack 5 the GPU cap is 1100 MHz in the 15 W and 20 W modes, and 800 MHz or 510 MHz in the 10 W modes. Mode 0 is 15 W, 2 CPUs at up to 1900 MHz, GPU at up to 1100 MHz. `sudo jetson_clocks` locks those maxima for the run and does not survive a reboot.
+
+```bash
+cd -- ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-
+git fetch origin
+git checkout cursor/note-c2-short-link-701d
+git pull --ff-only
+source .venv/bin/activate
+python -m pip install -e .
+/usr/local/cuda/bin/nvcc --version
+sudo nvpmodel -q
+sudo nvpmodel -m 0
+sudo jetson_clocks
+sudo nvpmodel -q
+sudo jetson_clocks --show
+acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --device cuda --no-plot
+```
+
+Motor supply stays off. This command does not open CAN. The first line of the planner print names the CUDA device. Paste that line with `nvpmodel -q`. If `nvpmodel -m 0` asks for a reboot, reboot, SSH back, run `sudo jetson_clocks` again, then the planner line.
+
+Pass is still p99 under 15 ms and `over_20ms` 0.

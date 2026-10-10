@@ -105,10 +105,12 @@ class MPPI:
         rng: np.random.Generator | None = None,
         *,
         seed: int | None = None,
+        device_eval: Any | None = None,
     ) -> None:
         self.dynamics = dynamics
         self.config = config
         self.cost = cost
+        self.device_eval = device_eval
         self.rng = rng if rng is not None else np.random.default_rng(seed)
         self.U = np.zeros(config.horizon, dtype=float)
         self.last_weights = np.ones(config.n_samples) / config.n_samples
@@ -130,27 +132,32 @@ class MPPI:
         sampled = np.clip(self.U[None, :] + noise, -cfg.tau_max, cfg.tau_max)
         u_sim = build_sim_controls(committed, sampled, cfg.substeps)
         self.last_u_sim = u_sim
-        x0 = np.broadcast_to(np.asarray(x, dtype=float), (n, 4)).copy()
-        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-            traj = self.dynamics.rollout(
-                x0,
-                u_sim,
-                cfg.sim_dt,
-                method="semi_implicit",
-                command=True,
-            )
-        speed = np.linalg.norm(traj[..., 2:], axis=-1)
-        exploding = ~np.isfinite(speed) | (speed > 80.0)
-        if np.any(exploding):
-            traj = traj.copy()
-            traj[np.any(exploding, axis=1)] = np.nan
-        finite_traj = np.all(np.isfinite(traj), axis=(1, 2))
-        costs = np.full(n, np.inf)
-        if np.any(finite_traj):
-            costs[finite_traj] = np.asarray(
-                self.cost(traj[finite_traj], u_sim[finite_traj]),
-                dtype=float,
-            )
+        if self.device_eval is not None:
+            costs = np.asarray(self.device_eval.costs(x, u_sim, cfg.sim_dt), dtype=float).reshape(-1)
+            if costs.shape != (n,):
+                raise ValueError(f"device costs shape {costs.shape} != ({n},)")
+        else:
+            x0 = np.broadcast_to(np.asarray(x, dtype=float), (n, 4)).copy()
+            with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                traj = self.dynamics.rollout(
+                    x0,
+                    u_sim,
+                    cfg.sim_dt,
+                    method="semi_implicit",
+                    command=True,
+                )
+            speed = np.linalg.norm(traj[..., 2:], axis=-1)
+            exploding = ~np.isfinite(speed) | (speed > 80.0)
+            if np.any(exploding):
+                traj = traj.copy()
+                traj[np.any(exploding, axis=1)] = np.nan
+            finite_traj = np.all(np.isfinite(traj), axis=(1, 2))
+            costs = np.full(n, np.inf)
+            if np.any(finite_traj):
+                costs[finite_traj] = np.asarray(
+                    self.cost(traj[finite_traj], u_sim[finite_traj]),
+                    dtype=float,
+                )
         weights = softmax_weights(costs, cfg.lam)
         self.last_costs = costs
         self.last_weights = weights

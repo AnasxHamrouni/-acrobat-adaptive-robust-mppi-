@@ -349,28 +349,28 @@ These stay closed until the sessions above have artifacts.
 | E3 torque mode | Belt off, free rotor | `acrobat-torque-probe`, following [torque-probe.md](torque-probe.md). Nothing in F runs without verdict `iq_feedback_present`. |
 | E4 backdrive | Belt back on | `acrobat-backdrive-probe`, following [backdrive-probe.md](backdrive-probe.md), while `orbis_stream.py` logs. |
 | F command to joint | After E3 | Small current steps from the hanging rest. The torque-step tool is not written yet. |
-| H planner time | After G1 | On the Jetson, after the power-mode block below, `acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --no-plot`. Pass: p99 under 15 ms and `over_20ms 0`. The first Jetson run, power mode not recorded, was p50 580 ms, p99 1080 ms, max 1680 ms, over_20ms 200. |
+| H planner time | After G1 | On the Jetson, after the GPU block below, `acrobat-sim-mppi --device cuda` at 768 × 40. Pass: p99 under 15 ms and `over_20ms 0`. The NumPy run was p50 580 ms, p99 1080 ms, max 1680 ms, over_20ms 200. |
 
-### Jetson, H1 re-run with the power mode written down
+### Jetson, H1 on the GPU
 
-Motor supply stays off. This command does not open CAN.
+Motor supply stays off. This command does not open CAN. The kernel, the Xavier NX clocks, and the full command are in [jetson-gpu-mppi.md](jetson-gpu-mppi.md).
 
-On Xavier NX with JetPack 5, mode 0 is 15 W with 2 CPUs at up to 1900 MHz. Mode 2 is 15 W with 6 CPUs at up to 1400 MHz. The planner is one process: 768 samples in one NumPy batch, then a Python loop over the horizon. With `mppi_dt` 0.02 s and `timestep_s` 0.002 s that loop is 400 substeps, plus the 0.055 s delay prefix. Extra BLAS threads on a 2×2 solve add overhead, so the math libraries stay on one thread. `jetson_clocks` locks the clocks of the current mode for this run and does not survive a reboot.
+The NumPy rollout is one Python loop over the horizon. The GPU path is one kernel: one thread per sample, the whole horizon inside that thread, FP32, compiled with JetPack's `nvcc` for `sm_72`. Mode 0 keeps the GPU at up to 1100 MHz. The 10 W modes drop it to 800 MHz or 510 MHz. `jetson_clocks` locks the current mode and does not survive a reboot.
 
 ```bash
 cd -- ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-
-sudo nvpmodel -q
-nproc
+git fetch origin
+git checkout cursor/note-c2-short-link-701d
+git pull --ff-only
+source .venv/bin/activate
+python -m pip install -e .
 sudo nvpmodel -m 0
 sudo jetson_clocks
 sudo nvpmodel -q
-nproc
-source .venv/bin/activate
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --no-plot
+acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768 --horizon 40 --device cuda --no-plot
 ```
 
-If `nvpmodel -m 0` says a reboot is required, reboot, SSH back, run `sudo jetson_clocks` again, then the planner line. Paste `nvpmodel -q`, `nproc`, and the `planner steps` line together.
+If `nvpmodel -m 0` says a reboot is required, reboot, SSH back, run `sudo jetson_clocks` again, then the planner line. Paste `nvpmodel -q` and the `planner device cuda` line together.
 
 ## Pass lines
 
@@ -437,7 +437,7 @@ Still required before a controller comparison:
 
 | Experiment | Why it is still open |
 |---|---|
-| H1 on the Jetson | First Jetson run failed: p50 580 ms, p99 1080 ms, `over_20ms` 200 of 200. One re-run with the power mode printed is the comparable number. The rollout is one NumPy process, so a clock change cannot bring 580 ms under 20 ms. |
+| H1 on the Jetson | NumPy failed: p50 580 ms, p99 1080 ms, `over_20ms` 200 of 200. The next paste is `--device cuda` after `nvpmodel -m 0` and `jetson_clocks`. See [jetson-gpu-mppi.md](jetson-gpu-mppi.md). |
 | Mounted current steps (F) | The first mounted command-to-joint delay is not measured. `scripts/log_orbis_dual.py --play-iq` can play a current file only with a torque-probe summary, and the motor bus is on the Jetson, not the Pi. |
 | Model ladder | Fit fixed delay, delay plus one torque scale, then friction, then a lag, on one day, and repeat on another day. Backlash only if the residual needs it. |
 | Energy-based baseline | The Xin and Yamasaki swing-up law, plus LQR near upright, is not implemented. |

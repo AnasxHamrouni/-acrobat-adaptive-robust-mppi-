@@ -57,6 +57,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--n-samples", type=int, default=None)
     parser.add_argument("--horizon", type=int, default=None)
     parser.add_argument(
+        "--device",
+        choices=("cpu", "cuda"),
+        default="cpu",
+        help="cuda runs the fused rollout on the Jetson GPU (sm_72). cpu is NumPy.",
+    )
+    parser.add_argument(
         "--replay",
         type=Path,
         default=None,
@@ -108,8 +114,19 @@ def main(argv: list[str] | None = None) -> int:
         tau_max=plant.tau_max_nm,
     )
     dyn = AcrobatDynamics.from_plant(plant)
-    cost = make_cost(task, dyn, dict(cfg.get("costs", {})))
-    controller = MPPI(dyn, mppi_cfg, cost, seed=seed)
+    cost_cfg = dict(cfg.get("costs", {}))
+    cost = make_cost(task, dyn, cost_cfg)
+    device_eval = None
+    device_label = "cpu"
+    if args.device == "cuda":
+        from acrobat.gpu_rollout import CudaRollout
+
+        device_eval = CudaRollout(dyn, task, cost_cfg)
+        prefix = plant.effects.delay_steps if delay else 0
+        sim_steps = prefix + mppi_cfg.horizon * mppi_cfg.substeps
+        device_eval.warmup(mppi_cfg.n_samples, sim_steps, mppi_cfg.sim_dt)
+        device_label = f"cuda {device_eval.device_name}"
+    controller = MPPI(dyn, mppi_cfg, cost, seed=seed, device_eval=device_eval)
 
     env = _make_env(backend, plant, delay=delay, encoder_noise=encoder_noise, seed=seed)
     q0 = np.zeros(2)
@@ -127,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         "delay": delay,
         "encoder_noise": encoder_noise,
         "duration_s": duration,
+        "device": device_label,
         "mppi": {
             "n_samples": mppi_cfg.n_samples,
             "horizon": mppi_cfg.horizon,
@@ -198,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
             "inverted_cos": float(np.min(np.cos(q[:, 0]))),
             "energy_gain": float(e[-1] - e[0]),
             "inverted_time_s": float(np.mean(inverted_band) * (t[-1] - t[0]) if len(t) else 0.0),
+            "device": device_label,
         }
     )
     write_json(run.summary_path, summary)
@@ -234,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  planner steps {planner['n']}  H1 FAIL")
     else:
         print(
-            f"  planner steps {planner['n']}  p50 {planner['p50_ms']:.3g} ms  "
+            f"  planner device {device_label}  steps {planner['n']}  p50 {planner['p50_ms']:.3g} ms  "
             f"p99 {planner['p99_ms']:.3g} ms  max {planner['max_ms']:.3g} ms  "
             f"over_20ms {planner['n_over_20ms']}  H1 {'PASS' if planner['h1_pass'] else 'FAIL'}"
         )
