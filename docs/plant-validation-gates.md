@@ -398,3 +398,4 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | A4 | open | | |
 | E1 | open | | |
 | E2 | remote in substance; written verdict unclear | 2026-10-09 | 6690 paired samples. c1 (shoulder) +1.0247, c2 (elbow) +1.0059, c0 −14943.58°. Shift −1.0 ms. Residual RMS 0.636°, peak-to-peak 3.769°, hysteresis 0.142°. `remote_drive` needs both |c| within 0.02 of 1; the shoulder is 0.025 off. Direct drive is ruled out. Motor `data/2026-10-10/can_rtt_000702`, Orbis `data/2026-10-10/orbis_stream_000712`. |
+| E3 | pass | 2026-10-10 | `iq_feedback_present`. One `0xA1` at `iqControl=8`, hold 1 s at 10 Hz, then `0x81`. `current_raw` moved. Jetson `data/2026-10-10/torque_probe_120348`. |
