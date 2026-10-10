@@ -384,7 +384,7 @@ Each tool writes `data/YYYY-MM-DD/<tool>_HHMMSS/summary.json` on the machine tha
 | Gate | Status | Date | What the terminal showed |
 |---|---|---|---|
 | A1 | pass | 2026-10-09 | Link 2 kept its orientation relative to the chassis while link 1 swung with the motor pulley held. |
-| A3 | open | | |
+| A3 | elbow has no cable stop; shoulder stop not held in the log | 2026-10-10 | Elbow turned through full revolutions both ways and the encoder wire stayed slack. Shoulder wire goes tight after about 1.5 turns. Pi `data/2026-10-10/orbis_stream_115005`: 50.0 Hz, 3173 samples, crc_fail elbow 3 shoulder 5. The only still hold is 3.8 s at the rest pose, elbow mt 21 pos 16344 (7919.12°), shoulder mt 19 pos 32 (6840.70°). Farthest shoulder sample is 7228.34°, about 388° from that pose. A 0.00° sample on both joints is not a held stop. |
 | B1 | pass | 2026-10-09 | Direct cable. Jetson `192.168.77.1/24`, Pi `192.168.77.2/24`. Ping 0% loss both ways, about 0.5 ms. Pi `ethtool`: 1000Mb/s full duplex. |
 | B2 short | 0 lost; p99.9 over the 2 ms starting line | 2026-10-09 | Keep the non-realtime run: lost 0, RTT p50 502 µs, p99 866 µs, p99.9 2400 µs, max 4496 µs. Pi file `data/2026-10-08/link_bench_011229` (Pi clock). The realtime retry was worse (p99.9 6035 µs, max 10160 µs, `link_bench_011548`) and is not the result to keep. |
 | D1 short | pass | 2026-10-09 | 1000.0 Hz, interval p99 1003 µs, max 1063 µs, skipped 0, crc_fail 0 on both joints. Pi file `data/2026-10-08/orbis_stream_012607` (Pi clock still behind). |
