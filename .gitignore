@@ -27,6 +27,7 @@ reports/*
 plots/
 *.png
 *.pdf
+!docs/platform-validation-report.pdf
 *.svg
 *.csv
 !notebooks/figures/
