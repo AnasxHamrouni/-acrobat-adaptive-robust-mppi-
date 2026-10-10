@@ -35,3 +35,5 @@ acrobat-sim-mppi --task regulate --backend planar --duration-s 4 --n-samples 768
 Motor supply stays off. This command does not open CAN. The first line of the planner print names the CUDA device. Paste that line with `nvpmodel -q`. If `nvpmodel -m 0` asks for a reboot, reboot, SSH back, run `sudo jetson_clocks` again, then the planner line.
 
 Pass is still p99 under 15 ms and `over_20ms` 0.
+
+The first CUDA run, mode 0 with `jetson_clocks`, was p50 5.36 ms, p99 14.6 ms, max 26.2 ms, `over_20ms` 2 (`data/sim/2026-10-10/mppi_regulate_230517`). The p99 line passed. Two steps of 200 were over 20 ms. Repeat the same command. If those two steps are still there, set mode 8 so the desktop is not sharing the only two cores, run `sudo jetson_clocks`, and run the planner line again. Mode 8 keeps the GPU cap at 1100 MHz.
