@@ -67,9 +67,9 @@ The starting topic was adaptive robust MPPI. Those methods, and MPPI on the dire
 \section{Why this plant}
 Humanoid legs are the wrong customer for this result. Public actuator designs for that class, including the recent electric humanoids, put a custom motor and a low-ratio gear at the locomotion joint so that current, torque, and a rigid-body model stay close. Cost on the cheaper platforms has been cut by integrating that module, not by adding a belt. This thesis does not recommend belts there, and a swing-up result on one Acrobot does not transfer to walking.
 
-Belts and cables stay in use where the motor cannot ride on the moving mass. Long-stroke machines (SCARA axes, gantries, pick-and-place, packaging) keep the motor fixed and carry the motion with a belt. Tendon-driven hands, surgical instruments, and some exoskeletons do the same with a cable, to keep distal inertia down. In that habit the transmission is a packaging choice. What is not settled is which of its delay, torque loss, friction, and backlash a predictive controller must model. The open Acrobot benchmark cannot say, because its drive is transparent~\cite{wiebe2024}.
+A timing belt and a tendon share only the packaging reason: the motor stays off the moving mass. They do not share a model. Belt axes in SCARA machines, gantries, and packaging lines are usually commissioned as servos; those firms are not waiting on an Acrobot swing-up result. Cable-driven hands, surgical tools, and exoskeletons do need a transmission model, and that literature is already about tendon stretch and friction along the sheath. A 1:1 belt on this arm does not supply it.
 
-This arm is a minimal case of that habit: one belt, one actuator, motor mass off link~2, input along \(q_1+q_2\). One actuator is what makes a change in prediction or swing-up attributable to one model rung. If the rigid remote-drive model is already enough, the result is that this belt does not justify a richer channel model for this task.
+The result that this rig can defend is local. One belt, one actuator, input along \(q_1+q_2\), scored by held-out prediction and by swing-up against the energy law of~\cite{xin2012} and against the rigid remote-drive model. The open benchmark cannot host that comparison, because its drive is transparent~\cite{wiebe2024}. If the rigid model is already enough, the finding is about this belt and this task.
 
 \section{Problem statement}
 Published nonlinear MPC still misses Acrobot swings for reasons that look like the model: safety-limit stops after identification, and friction compensation left as hand tuning~\cite{li2026,karydakis2026}. That evidence is from direct-drive arms. No predictive controller found for the remotely driven mechanism characterizes delay, torque scale, friction, lag, or backlash, and the search was not a full database sweep~\cite{xin2012}.
@@ -163,7 +163,7 @@ Submission. \\
 \end{center}
 
 \section{Expected contribution}
-An empirical ranking of channel models for swing-up of a remotely driven Acrobot, judged by held-out prediction and by three controllers on one robot. The dataset and the model ladder are the reusable part, as a non-transparent complement to the direct-drive benchmark~\cite{wiebe2024}. The contribution is not a new MPPI algorithm, and it is not a claim about humanoid hardware. If the selected model does not change swing-up, that negative comparison, with the measurements that explain it, is the result.
+An empirical ranking of channel models for swing-up of a remotely driven Acrobot, judged by held-out prediction and by three controllers on one robot. The dataset and the model ladder are the reusable part, as a non-transparent complement to the direct-drive benchmark~\cite{wiebe2024}. The contribution is not a new MPPI algorithm, not a humanoid actuator recommendation, and not a tendon model for hands or surgical tools. If the selected model does not change swing-up, that negative comparison, with the measurements that explain it, is the result.
 
 \begin{thebibliography}{99}
 \bibitem{spong1994} M.~W. Spong, ``Swing up control of the Acrobot,'' \emph{Proc.\ IEEE ICRA}, pp.~2356--2361, 1994.
