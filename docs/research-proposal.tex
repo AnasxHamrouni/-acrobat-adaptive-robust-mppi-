@@ -64,6 +64,13 @@ This rig is built the other way. The motor is fixed to the chassis and drives li
 
 The starting topic was adaptive robust MPPI. Those methods, and MPPI on the directly driven Acrobot, are already published~\cite{williams2018,gandhi2021,vahs2026,alentev2025}. The thesis does not propose a new solver. It asks which small model of this belt channel a predictive controller must carry.
 
+\section{Why this plant}
+Direct drive, or a low-ratio quasi-direct drive, is the better choice when the joint must be transparent: humanoid locomotion wants a short path from current to torque, a simple rigid-body model, and bandwidth at contact. This thesis does not argue for belts on that robot, and a swing-up result on one Acrobot does not transfer to walking.
+
+The measurement is still worth making, for a narrower reason. ``Belts are inefficient'' does not say which of delay, torque loss, friction, and backlash a predictive controller has to model, or whether any of them change swing-up. The open Acrobot benchmark cannot answer that, because its drive is transparent~\cite{wiebe2024}. Putting the motor on the chassis is also a deliberate choice, not a failed direct drive: the motor mass stays off link~2, at the cost of an input along \(q_1+q_2\). The same pattern appears wherever a belt or a cable moves the actuator off the moving link.
+
+One actuator is what makes the comparison interpretable. A humanoid mixes transmission error with contact, state estimation, and many motors. Here a change in held-out error or in swing-up can be attributed to one rung of the channel model. If the rigid remote-drive model is already enough, that is the useful negative result: this belt does not force a richer model for this task.
+
 \section{Problem statement}
 Published nonlinear MPC still misses Acrobot swings for reasons that look like the model: safety-limit stops after identification, and friction compensation left as hand tuning~\cite{li2026,karydakis2026}. That evidence is from direct-drive arms. No predictive controller found for the remotely driven mechanism characterizes delay, torque scale, friction, lag, or backlash, and the search was not a full database sweep~\cite{xin2012}.
 
@@ -156,7 +163,7 @@ Submission. \\
 \end{center}
 
 \section{Expected contribution}
-An empirical ranking of channel models for swing-up of a remotely driven Acrobot, judged by held-out prediction and by three controllers on one robot. The dataset and the model ladder are the reusable part. The contribution is not a new MPPI algorithm. If the selected model does not change swing-up, that negative comparison, with the measurements that explain it, is the result.
+An empirical ranking of channel models for swing-up of a remotely driven Acrobot, judged by held-out prediction and by three controllers on one robot. The dataset and the model ladder are the reusable part, as a non-transparent complement to the direct-drive benchmark~\cite{wiebe2024}. The contribution is not a new MPPI algorithm, and it is not a claim about humanoid hardware. If the selected model does not change swing-up, that negative comparison, with the measurements that explain it, is the result.
 
 \begin{thebibliography}{99}
 \bibitem{spong1994} M.~W. Spong, ``Swing up control of the Acrobot,'' \emph{Proc.\ IEEE ICRA}, pp.~2356--2361, 1994.
