@@ -28,6 +28,7 @@ plots/
 *.png
 *.pdf
 !docs/platform-validation-report.pdf
+!docs/research-proposal.pdf
 *.svg
 *.csv
 !notebooks/figures/

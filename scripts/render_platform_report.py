@@ -63,7 +63,8 @@ class Report(FPDF):
         self.set_font("Helvetica", "B", size)
         self.set_text_color(*HEAD)
         self.multi_cell(
-            0, 6.5 if level > 1 else 8, plain(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT
+            0, 6.5 if level > 1 else 8, plain(text), align="L",
+            new_x=XPos.LMARGIN, new_y=YPos.NEXT,
         )
         if level <= 2:
             self.set_draw_color(*HEAD)
@@ -76,7 +77,7 @@ class Report(FPDF):
         self.set_font("Helvetica", "", 9.5)
         self.set_text_color(*INK)
         self.set_x(self.l_margin)
-        self.multi_cell(0, 4.5, plain(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.multi_cell(0, 4.5, plain(text), align="L", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(1.2)
 
     def bullet(self, text: str) -> None:
@@ -84,13 +85,13 @@ class Report(FPDF):
         self.set_font("Helvetica", "", 9.5)
         self.set_text_color(*INK)
         width = self.epw - 5
-        lines = self.multi_cell(width, 4.4, text, dry_run=True, output="LINES")
+        lines = self.multi_cell(width, 4.4, text, align="L", dry_run=True, output="LINES")
         self.ensure(len(lines) * 4.4 + 0.6)
         y = self.get_y()
         self.set_xy(self.l_margin, y)
         self.cell(5, 4.4, "\u2022")
         self.set_xy(self.l_margin + 5, y)
-        self.multi_cell(width, 4.4, text, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.multi_cell(width, 4.4, text, align="L", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(0.3)
 
     def table(self, rows: list[list[str]]) -> None:
@@ -102,6 +103,8 @@ class Report(FPDF):
             widths = [36, usable - 36]
         elif cols == 3:
             widths = [38, 32, usable - 70]
+        elif cols == 4:
+            widths = [usable * w for w in (0.12, 0.40, 0.20, 0.28)]
         elif cols == 5:
             widths = [usable * w for w in (0.34, 0.14, 0.14, 0.14, 0.24)]
         else:
@@ -115,6 +118,7 @@ class Report(FPDF):
                     widths[i] - 1.6,
                     3.6,
                     plain(cell),
+                    align="L",
                     dry_run=True,
                     output="LINES",
                 )
@@ -136,7 +140,7 @@ class Report(FPDF):
                 self.set_xy(x + 0.8, y0 + 0.6)
                 self.set_font("Helvetica", "B" if r == 0 else "", 8)
                 self.set_text_color(*HEAD if r == 0 else INK)
-                self.multi_cell(widths[i] - 1.6, 3.6, plain(cell))
+                self.multi_cell(widths[i] - 1.6, 3.6, plain(cell), align="L")
                 x += widths[i]
             self.set_xy(self.l_margin, y0 + row_h)
         self.ln(2)
@@ -208,9 +212,13 @@ def assert_standard_fonts(path: Path) -> None:
 
 
 def main() -> None:
+    import sys
+
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else SRC
+    out = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT
     pdf = Report()
     pdf.add_page()
-    for block in parse(SRC.read_text(encoding="utf-8")):
+    for block in parse(src.read_text(encoding="utf-8")):
         kind = block[0]
         if kind == "h":
             pdf.heading(block[2], block[1])
@@ -220,9 +228,9 @@ def main() -> None:
             pdf.bullet(block[1])
         elif kind == "t":
             pdf.table(block[1])
-    pdf.output(str(OUT))
-    assert_standard_fonts(OUT)
-    print(f"wrote {OUT} ({pdf.page_no()} pages)")
+    pdf.output(str(out))
+    assert_standard_fonts(out)
+    print(f"wrote {out} ({pdf.page_no()} pages)")
 
 
 if __name__ == "__main__":
