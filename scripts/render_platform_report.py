@@ -1,70 +1,156 @@
 #!/usr/bin/env python3
 """Render docs/platform-validation-report.md to the matching PDF.
 
-Chrome prints the HTML, the same route as the literature-review PDF.
-The previous fpdf2 file embedded a subset font that Cursor and Preview
-draw as empty pages.
+Uses the standard PDF fonts (Helvetica), not an embedded subset. Finder,
+Preview, and the IDE viewer on macOS leave the subset fonts from fpdf2 and
+from headless Chrome undrawn, so those files look blank there. The agents
+window uses a different viewer and still showed the text.
 """
 
 from __future__ import annotations
 
-import html
 import re
-import subprocess
-import tempfile
-import time
 from pathlib import Path
+
+from fpdf import FPDF
+from fpdf.enums import XPos, YPos
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs" / "platform-validation-report.md"
 OUT = ROOT / "docs" / "platform-validation-report.pdf"
-CHROME = "/usr/bin/google-chrome"
 
-CSS = """
-@page { size: A4; margin: 14mm 14mm 16mm 14mm; }
-html { font-family: "Liberation Sans", "Nimbus Sans", Arial, sans-serif;
-       font-size: 10pt; color: #1c2024; }
-body { margin: 0; line-height: 1.38; }
-h1 { font-size: 18pt; margin: 0 0 6pt; color: #143454; }
-h2 { font-size: 13pt; margin: 14pt 0 4pt; color: #143454;
-     border-bottom: 1px solid #c5d0dc; padding-bottom: 2pt; }
-h3 { font-size: 11pt; margin: 10pt 0 3pt; color: #143454; }
-p { margin: 4pt 0 6pt; }
-ul { margin: 3pt 0 7pt 16pt; padding: 0; }
-li { margin: 1.5pt 0; }
-table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt;
-        font-size: 8.4pt; line-height: 1.28; }
-tr { break-inside: avoid; }
-th { background: #143454; color: #fff; text-align: left; font-weight: 600;
-     padding: 3.5pt 4pt; }
-td { border-bottom: 1px solid #dde3ea; padding: 3pt 4pt; vertical-align: top; }
-tr:nth-child(even) td { background: #f4f7fa; }
-code { font-family: "Liberation Mono", "Nimbus Mono", monospace; font-size: 0.92em; }
-"""
+INK = (28, 32, 36)
+MUTED = (70, 78, 86)
+RULE = (210, 214, 218)
+HEAD = (20, 52, 84)
+BAND = (236, 241, 246)
 
 
-def strip_link(text: str) -> str:
-    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", text)
-
-
-def inline(text: str) -> str:
-    text = html.escape(strip_link(text))
-    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
-    text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+def plain(text: str) -> str:
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text).replace("`", "")
+    text = (
+        text.replace("\u2212", "-")
+        .replace("\u2248", "~")
+        .replace("\u207b\u2074", "^-4")
+        .replace("\u00a0", " ")
+    )
+    text.encode("cp1252")
     return text
 
 
-def to_html(md: str) -> str:
-    parts: list[str] = ["<!doctype html><html lang='en'><head><meta charset='utf-8'>"]
-    parts.append("<title>Platform validation report</title>")
-    parts.append(f"<style>{CSS}</style></head><body>")
-    lines = md.splitlines()
+class Report(FPDF):
+    def __init__(self) -> None:
+        super().__init__(format="A4", unit="mm")
+        self.core_fonts_encoding = "cp1252"
+        self.set_auto_page_break(auto=True, margin=16)
+        self.set_margins(14, 14, 14)
+
+    def footer(self) -> None:
+        self.set_y(-12)
+        self.set_font("Helvetica", "", 8)
+        self.set_text_color(*MUTED)
+        self.cell(0, 5, f"{self.page_no()}", align="C")
+
+    def ensure(self, height: float) -> None:
+        if self.get_y() + height > self.h - 16:
+            self.add_page()
+
+    def heading(self, text: str, level: int) -> None:
+        size = {1: 16, 2: 12}.get(level, 11)
+        self.ln(1 if level == 1 else 2.4)
+        self.ensure(14)
+        self.set_x(self.l_margin)
+        self.set_font("Helvetica", "B", size)
+        self.set_text_color(*HEAD)
+        self.multi_cell(
+            0, 6.5 if level > 1 else 8, plain(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT
+        )
+        if level <= 2:
+            self.set_draw_color(*HEAD)
+            y = self.get_y()
+            self.line(self.l_margin, y, self.w - self.r_margin, y)
+        self.ln(1.8)
+        self.set_text_color(*INK)
+
+    def paragraph(self, text: str) -> None:
+        self.set_font("Helvetica", "", 9.5)
+        self.set_text_color(*INK)
+        self.set_x(self.l_margin)
+        self.multi_cell(0, 4.5, plain(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.ln(1.2)
+
+    def bullet(self, text: str) -> None:
+        text = plain(text)
+        self.set_font("Helvetica", "", 9.5)
+        self.set_text_color(*INK)
+        width = self.epw - 5
+        lines = self.multi_cell(width, 4.4, text, dry_run=True, output="LINES")
+        self.ensure(len(lines) * 4.4 + 0.6)
+        y = self.get_y()
+        self.set_xy(self.l_margin, y)
+        self.cell(5, 4.4, "\u2022")
+        self.set_xy(self.l_margin + 5, y)
+        self.multi_cell(width, 4.4, text, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.ln(0.3)
+
+    def table(self, rows: list[list[str]]) -> None:
+        if not rows:
+            return
+        cols = len(rows[0])
+        usable = self.epw
+        if cols == 2:
+            widths = [36, usable - 36]
+        elif cols == 3:
+            widths = [38, 32, usable - 70]
+        elif cols == 5:
+            widths = [usable * w for w in (0.34, 0.14, 0.14, 0.14, 0.24)]
+        else:
+            widths = [usable / cols] * cols
+        self.ln(1)
+        for r, row in enumerate(rows):
+            heights = []
+            for i, cell in enumerate(row):
+                self.set_font("Helvetica", "B" if r == 0 else "", 8)
+                lines = self.multi_cell(
+                    widths[i] - 1.6,
+                    3.6,
+                    plain(cell),
+                    dry_run=True,
+                    output="LINES",
+                )
+                heights.append(max(1, len(lines)) * 3.6 + 1.4)
+            row_h = max(heights)
+            self.ensure(row_h + 1)
+            y0 = self.get_y()
+            x = self.l_margin
+            if r == 0:
+                self.set_fill_color(*BAND)
+            elif r % 2 == 0:
+                self.set_fill_color(248, 249, 250)
+            else:
+                self.set_fill_color(255, 255, 255)
+            self.rect(x, y0, usable, row_h, style="F")
+            self.set_draw_color(*RULE)
+            self.line(x, y0 + row_h, x + usable, y0 + row_h)
+            for i, cell in enumerate(row):
+                self.set_xy(x + 0.8, y0 + 0.6)
+                self.set_font("Helvetica", "B" if r == 0 else "", 8)
+                self.set_text_color(*HEAD if r == 0 else INK)
+                self.multi_cell(widths[i] - 1.6, 3.6, plain(cell))
+                x += widths[i]
+            self.set_xy(self.l_margin, y0 + row_h)
+        self.ln(2)
+
+
+def parse(text: str) -> list[tuple]:
+    blocks: list[tuple] = []
+    lines = text.splitlines()
     i = 0
     para: list[str] = []
 
     def flush() -> None:
         if para:
-            parts.append(f"<p>{inline(' '.join(para))}</p>")
+            blocks.append(("p", " ".join(para)))
             para.clear()
 
     while i < len(lines):
@@ -76,83 +162,67 @@ def to_html(md: str) -> str:
         if line.startswith("#"):
             flush()
             level = len(line) - len(line.lstrip("#"))
-            parts.append(f"<h{level}>{inline(line[level:].strip())}</h{level}>")
+            blocks.append(("h", level, line[level:].strip()))
             i += 1
             continue
         if line.startswith("|"):
             flush()
-            rows: list[list[str]] = []
+            rows = []
             while i < len(lines) and lines[i].strip().startswith("|"):
                 cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
                 if not all(set(c) <= set("-: ") for c in cells):
                     rows.append(cells)
                 i += 1
-            parts.append("<table>")
-            for r, row in enumerate(rows):
-                tag = "th" if r == 0 else "td"
-                parts.append("<tr>" + "".join(f"<{tag}>{inline(c)}</{tag}>" for c in row) + "</tr>")
-            parts.append("</table>")
+            blocks.append(("t", rows))
             continue
         if line.startswith("- "):
             flush()
-            parts.append("<ul>")
-            while i < len(lines) and lines[i].startswith("- "):
-                parts.append(f"<li>{inline(lines[i][2:].strip())}</li>")
-                i += 1
-            parts.append("</ul>")
+            blocks.append(("b", line[2:].strip()))
+            i += 1
             continue
         para.append(line.strip())
         i += 1
     flush()
-    parts.append("</body></html>")
-    return "\n".join(parts)
+    return blocks
 
 
-def print_pdf(html_path: Path, pdf_path: Path) -> None:
-    profile = Path("/tmp/platform-report-chrome")
-    profile.mkdir(parents=True, exist_ok=True)
-    pdf_path.unlink(missing_ok=True)
-    chrome = subprocess.Popen(
-        [
-            CHROME,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--no-pdf-header-footer",
-            f"--user-data-dir={profile}",
-            f"--print-to-pdf={pdf_path}",
-            html_path.as_uri(),
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
-    last_size, deadline = -1, time.monotonic() + 40
-    try:
-        while time.monotonic() < deadline and chrome.poll() is None:
-            time.sleep(0.4)
-            size = pdf_path.stat().st_size if pdf_path.exists() else -1
-            if size > 0 and size == last_size:
-                break
-            last_size = size
-    finally:
-        if chrome.poll() is None:
-            chrome.terminate()
-            try:
-                chrome.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                chrome.kill()
-    if not pdf_path.exists() or pdf_path.stat().st_size < 1000:
-        err = chrome.stderr.read().decode("utf-8", errors="replace") if chrome.stderr else ""
-        raise RuntimeError(f"Chrome did not write the PDF.\n{err[-2000:]}")
+def assert_standard_fonts(path: Path) -> None:
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(path))
+    allowed = {"/Helvetica", "/Helvetica-Bold", "/Helvetica-Oblique", "/Helvetica-BoldOblique"}
+    seen = set()
+    for page in reader.pages:
+        fonts = page["/Resources"].get("/Font", {})
+        for ref in fonts.values():
+            font = ref.get_object()
+            seen.add(str(font.get("/BaseFont")))
+            if font.get("/Subtype") != "/Type1":
+                raise SystemExit(f"embedded font left in the PDF: {font}")
+            if "/FontFile" in font or "/FontFile2" in font or "/FontFile3" in font:
+                raise SystemExit(f"font file embedded: {font.get('/BaseFont')}")
+            if str(font.get("/BaseFont")) not in allowed:
+                raise SystemExit(f"unexpected font {font.get('/BaseFont')}")
+    if not seen:
+        raise SystemExit("PDF has no fonts")
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        html_path = Path(tmp) / "report.html"
-        html_path.write_text(to_html(SRC.read_text(encoding="utf-8")), encoding="utf-8")
-        print_pdf(html_path, OUT)
-    print(f"wrote {OUT} ({OUT.stat().st_size} bytes)")
+    pdf = Report()
+    pdf.add_page()
+    for block in parse(SRC.read_text(encoding="utf-8")):
+        kind = block[0]
+        if kind == "h":
+            pdf.heading(block[2], block[1])
+        elif kind == "p":
+            pdf.paragraph(block[1])
+        elif kind == "b":
+            pdf.bullet(block[1])
+        elif kind == "t":
+            pdf.table(block[1])
+    pdf.output(str(OUT))
+    assert_standard_fonts(OUT)
+    print(f"wrote {OUT} ({pdf.page_no()} pages)")
 
 
 if __name__ == "__main__":
