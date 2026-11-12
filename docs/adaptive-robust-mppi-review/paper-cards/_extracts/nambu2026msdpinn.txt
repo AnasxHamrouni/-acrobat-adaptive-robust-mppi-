@@ -1,0 +1,646 @@
+=== PAGE 1 ===
+IEEE CONTROL SYSTEMS LETTERS, VOL. 10, 2026 571
+Multi-Step Discrete-Time Physics-Informed
+Neural Networks for Fast Sample-Based
+Model Predictive Control
+Yutaro Nambu and Y ohei Hosoe
+ , Member, IEEE
+Abstract— In this letter, we propose multi-step discrete-
+time physics-informed neural networks (MS-DPINNs) for
+sample-based model predictive control. Our MS-DPINNs
+have a novel architecture designed to enable fast future
+state prediction without sacriﬁcing prediction accuracy.
+To show the applicability of MS-DPINNs to control prob-
+lems, we integrate the proposed MS-DPINN based dynamic
+prediction with model predictive path integral control.
+The effectiveness of the proposed approach, in terms
+of computational efﬁciency and control performance, is
+demonstrated through physical experiments using a rotary
+inverted pendulum.
+Index Terms — Neural networks, predictive control for
+nonlinear systems, machine learning and control.
+I. I NTRODUCTION
+P
+HYSICS-Informed Neural Networks (PINNs) [1] have
+emerged as a promising framework that integrates phys-
+ical laws of dynamical systems into the training process of
+neural networks. By embedding governing diﬀerential equa-
+tions into the loss function, PINNs enable neural networks to
+approximate the solutions of dynamical systems while preserv-
+ing physical consistency. Compared with purely data-driven
+approaches, PINNs can achieve improved generalization and
+physical interpretability even when only limited data are
+available. Since the seminal work [1] of Raissi et al. ﬁrst
+appeared, numerous extensions and applications of PINNs
+have been developed, as surveyed in [2], [3], [4], and [5].
+In association with control engineering, PINNs have been
+studied, e.g., for system identiﬁcation and parameter estima-
+tion [2], [6], where unknown physical parameters or system
+structures are inferred from data. PINNs have also been
+explored in [7] to be used as dynamic prediction models in
+Model Predictive Control (MPC) [8] to improve prediction
+accuracy while maintaining physical consistency, although the
+number of works in this direction is still limited. Most of
+the earlier articles (including [7]) deal with continuous-time
+Received 16 March 2026; revised 16 May 2026; accepted 31 May
+2026. Date of publication 5 June 2026; date of current version
+17 June 2026. This work was supported in part by Japan Science
+and Technology Agency (JST) Precursory Research for Embry-
+onic Science and Technology (PRESTO) under Grant JPMJPR2127
+and in part by JST Fusion Oriented Research for Disrup-
+tive Science and Technology (FOREST) Program under Grant
+JPMJFR2447. This article has not been presented at a confer-
+ence. Recommended by Senior Editor P . Tesi. (Corresponding author:
+Y ohei Hosoe.)
+The authors are with the Graduate School of Engineering, Kyoto
+University, Kyoto 606-8501, Japan (e-mail: hosoe@kuee.kyoto-u.ac.jp).
+Digital Object Identiﬁer 10.1109/LCSYS.2026.3700691
+PINNs, where the neural network takes continuous time as
+input and outputs system states. Moreover, the attention of
+the researchers in the associated ﬁelds has been rather on
+identifying unknown system parameters or structures than
+constructing fast predictors. That is, the issue of improving
+computational eﬃciency for real-time control has not been
+suﬃciently addressed.
+In this letter, we discuss a new discrete-time PINN
+architecture tailored for sample-based nonlinear MPC such as
+Model Predictive Path Integral control (MPPI) [9], [10]. The
+MPPI approach enables us to obtain approximately optimal
+control input online, as long as the trajectory of the system
+state can be predicted for given sequences of future input
+during each sampling interval for control. In addition, the
+prediction in MPPI requires to be performed only in discrete
+time, and the behavior of the system between sampling instants
+is not used directly. Hence, if the prediction becomes more
+accurate and faster by focusing on the inference of the values
+at the sampling instants, it would signiﬁcantly contribute
+to improving the real-time performance of MPPI; in return
+for simplicity in implementation (e.g., gradient-free), a large
+number of candidate input sequences have to be evaluated
+at each control step in MPPI. This motivates us to propose
+a Discrete-time PINN (DPINN) architecture for control (see
+Section III), and to extend it further to a Multi-Step Discrete-
+time PINN (MS-DPINN) architecture (see Section IV) to
+achieve faster prediction in MPC without sacriﬁcing prediction
+accuracy.
+Our MS-DPINNs can infer multi-step future states at a time
+online, for arbitrarily given multi-step control inputs and initial
+conditions. To compare the proposed MS-DPINNs with the
+earlier continuous-time PINNs for control in [7] (abbreviated
+as CPINNs in the present letter), we brieﬂy review them
+and describe how to use them for discrete-time prediction in
+sample-based MPC in Section II. All these PINNs for control 1
+can be used as dynamic prediction models in MPPI at least
+ideally. Since only MS-DPINNs are not trivial to be used in
+MPPI, we also discuss in Section V the integration of MS-
+DPINNs into MPPI as our main result for control. Then,
+we demonstrate the eﬀectiveness of our MS-DPINN based
+MPPI in Section VI, through the comparison with MPPI based
+on CPINN and conventional numerical analysis methods in
+1The standard PINNs not designed for control cannot be used as prediction
+models in MPC since they do not have architectures that can deal with
+arbitrarily varying control inputs (as well as arbitrarily given initial conditions)
+in the inference of future system states.
+© 2026 The Authors. This work is licensed under a Creative Commons Attribution 4.0 License.
+For more information, see https://creativecommons.org/licenses/by/4.0/
+=== PAGE 2 ===
+572 IEEE CONTROL SYSTEMS LETTERS, VOL. 10, 2026
+physical experiments of swing-up control of a rotary inverted
+pendulum [11], [12].
+The contributions of this letter are summarized as follows:
+(a) DPINNs tailored for MPC are proposed, (b) the exten-
+sion to MS-DPINNs is discussed to achieve faster prediction
+in MPC, (c) the integration of MS-DPINNs into MPPI is
+presented, and (d) the practical feasibility of the proposed
+approach is conﬁrmed with physical experiments. Note that
+PINNs were originally proposed for approximating solutions
+of partially diﬀerential equations (PDEs) and thus have scal-
+ability potentially. For ease of the discussions, however, this
+letter only considers ordinary diﬀerential equations (ODEs) as
+the governing physical laws of dynamical systems, as is the
+case with CPINNs in [7].
+Notation: The sets of real numbers, non-negative real num-
+bers, positive integers and non-negative integers are denoted
+by R, R+, N and N0, respectively. The set of m-dimensional
+real vectors is denoted by Rm. The Euclidean norm of a
+real vector is denoted by ‖·‖. When the random variable s
+follows the distribution D, this is denoted by s ∼ D. The
+expectation with respect to the random variable s following the
+distribution D is denoted by Es∼D[·].
+II. C ONTINUOUS -TIME PHYSICS -INFORMED
+NEURAL NETWORKS FOR MPC
+. A. Problem of 1-Step Dynamic Prediction
+Let t∈ R+ be the continuous time, and consider a system
+described by the nonlinear ODE
+dx
+dt − G[x, u] = 0 (1)
+with a given time-invariant nonlinear function G, where
+x(t)∈ Rm and u(t)∈ Rn are the system state and the external
+input, respectively. The initial state x(0) is assumed to be
+deterministic.
+Then, let k ∈ N0 be the discrete time, and consider a
+discretized model of (1) described by
+xk+1 = f (xk, uk) (2)
+with a nonlinear function f , where the sampling interval ∆t is
+time-invariant, k corresponds to t = tk (i.e., tk+1 = tk + ∆t), and
+the input is assumed to be held constant over each sampling
+interval using the zero-order hold. If the function f is obtained,
+for each k∈ N0, the future state xk+1 can be computed using
+xk and uk, which implies the discretized model (2) can be used
+as a 1-step dynamic prediction model.
+Let us here denote the value of xk2 predicted at k1 by xk2|k1,
+for k1, k2∈ N0 (k1≤ k2). Similarly, let uk2|k1 be the predicted
+value of uk2 generated at k1 in the sample-based MPC process.
+By using the 1-step dynamic prediction model (2) recursively,
+for given xk and [u k|k,..., uk+K−1|k] ( K > 1), the predicted
+states from k + 1 to k + K can be computed at k as follows.
+xk+1|k = f (xk, uk|k)
+xk+2|k = f (xk+1|k, uk+1|k)
+...
+xk+K|k = f (xk+K−1|k, uk+K−1|k) (3)
+In Sections II and III, we deal with the problem of
+constructing f available for this prediction by PINNs.
+. B. Review of CPINNs
+In this subsection, let k be ﬁxed, and consider the continuous
+time t′ := t− tk for simplicity. The initial time t′ = 0
+corresponds to t = tk. We ﬁrst brieﬂy review the CPINNs
+approach in [7].
+Let us consider a neural network xNN(xk, uk, t′;ψ) with
+parameters ψ, which takes xk, uk and t′ as inputs and outputs
+the predicted value of x(t′). Since the output of this xNN
+depends on t′, the xNN is expected to work as a function
+approximating the solution of the original system (1), through
+viewing xk as the initial state x(0). To achieve such approxi-
+mation, deﬁne the function
+F(xk, uk, t′;ψ) := dxNNdt′ − G[xNN, uk] (4)
+(which is desired to be 0 everywhere by (1)), and consider the
+mean squared error (MSE) cost function
+L(ψ) = MSEi(ψ) + MSEF(ψ) (5)
+with
+MSEi(ψ) = 1Nci
+NciX
+i=1
+‖xNN(xik, uik, 0;ψ)− xik‖2, (6)
+MSEF(ψ) = 1NcF
+NcFX
+j=1
+‖F(x′ jk, u′ jk, t′ jk ;ψ)‖2, (7)
+where Nci (resp. NcF) is the size of the set {(xik, uik)}Ncii=1
+(resp.{(x′ jk, u′ jk, t′ jk )}NcFj=1 ) of collocation points for training the
+model with respect to the initial condition (resp. the system
+dynamics). By viewing this L(ψ) as the loss function, we can
+train the CPINN model xNN that infers a predicted value of
+x(t′) for given x(0) = xk and u(t′′) = uk (∀t′′∈ [0, t′]).
+Once xNN is trained (i.e.,ψ is optimized), the 1-step dynamic
+prediction model for (1) can be given by (2) with
+f (xk, uk) = xNN(xk, uk, ∆t;ψ). (8)
+The MPC prediction is then performed as in (3).
+Remark 1: Since G in ODE (1) is time-invariant, the training
+of xNN itself does not depend on the value of ﬁxed k. A similar
+comment also applies to the cases of training DPINNs and
+MS-DPINNs discussed later.
+III. D ISCRETE -TIME PHYSICS -INFORMED
+NEURAL NETWORKS FOR MPC
+This section deals with the same prediction problem as
+the preceding section. In [1], not only continuous-time but
+also discrete-time PINNs were proposed for approximating
+solutions of PDEs. Those PINNs, however, can only approx-
+imately solve PDEs without control inputs under ﬁxed initial
+conditions. Since such PINNs cannot be directly employed
+as dynamic prediction models in MPC, the work [7] recently
+resolved this issue for continuous-time PINNs by restricting
+the problem to ODEs, as reviewed in the preceding section.
+As another approach, this section proposes a discrete-time
+=== PAGE 3 ===
+NAMBU AND HOSOE: MS-DPINNs FOR FAST SAMPLE-BASED MODEL PREDICTIVE CONTROL 573
+PINN architecture for control, by exploiting the idea of
+embedding implicit Runge-Kutta (IRK) methods into the loss
+function, originally proposed in [1] for PDEs without control
+inputs.
+Fix k, and consider t = tk as the initial time in the sense of
+continuous time. Then, applying the q-stage IRK method to
+the ODE (1), we obtain
+xk+ci = xk + ∆t
+qX
+j=1
+ai jG[xk+c j, uk] (i = 1,..., q),
+xk+1 = xk + ∆t
+qX
+j=1
+b jG[xk+c j, uk], (9)
+where ai j, b j and c j denote the parameters of the q-stage
+IRK method based on Gauss-Legendre quadrature [13], which
+are uniquely determined for a given q and are represented
+in the form of a Butcher tableau, and xk+ci represent the
+intermediate solutions of the ODE at time t = tk + ci∆t, i.e.,
+xk+ci = x(tk + ci∆t). Solving each of the equations in (9) with
+respect to xk leads to
+x(i)k = xk+ci− ∆t
+qX
+j=1
+ai jG[xk+c j, uk] (i = 1,..., q),
+x(q+1)k = xk+1− ∆t
+qX
+j=1
+b jG[xk+c j, uk], (10)
+where x(i)k indicates the resulting xk for each i = 1,..., q + 1
+(cq+1 corresponds to 1).
+Let us consider approximating [ xk+c1,..., xk+cq, xk+1] by
+a neural network fNN(xk, uk;ψ) with parameters ψ. The
+ith column of the output of this fNN(xk, uk;ψ) corresponds
+to the inferred value of xk+ci. We denote such ith output of
+fNN(xk, uk;ψ) by fNN(xk, uk;ψ)[i], or fNN[i] for short. Then, by
+replacing xk+ci by fNN[i] for i = 1,..., q + 1 in (10), we can
+deﬁne the following functions.
+x(i)k (xk, uk;ψ) := fNN[i]− ∆t
+qX
+j=1
+ai jG[ fNN[ j], uk]
+(i = 1,..., q),
+x(q+1)k (xk, uk;ψ) := fNN[q + 1]− ∆t
+qX
+j=1
+b jG[ fNN[ j], uk], (11)
+Since all these x(i)k (xk, uk;ψ) (i = 1,..., q + 1) are desired to
+coincide with the true xk by the IRK method, it is reasonable
+to consider the MSE cost function
+L(ψ) = 1(q + 1)N
+q+1X
+i=1
+NX
+j=1
+‖x(i)k (x jk, u jk;ψ)− x jk‖2 (12)
+as the loss function for training the neural network fNN, where
+N is the size of the set {(x jk, u jk)}Nj=1 of collocation points
+for training. This fNN is nothing but the DPINN for control
+in this letter. The information of the dynamical system is
+embedded in the loss function, together with the structure of
+the discretization by the IRK method.
+Once fNN is trained, the 1-step dynamic prediction model
+for (1) can be given by (2) with
+f (xk, uk) = fNN(xk, uk)[q + 1]. (13)
+The prediction in MPC can be performed by recursively using
+this 1-step dynamic prediction model as is the case with
+CPINNs for control.
+IV. M ULTI-STEP DISCRETE -TIME PHYSICS -INFORMED
+NEURAL NETWORKS FOR MPC
+In the preceding two sections, we dealt with a problem
+of 1-step dynamic prediction. In MPC, however, we need
+to predict all the discrete-time future states in a control
+horizon at each control step k, and how many times we
+have to recursively use the 1-step dynamic prediction model
+depends on the length of the control horizon. 2 To reduce the
+number of recursive inference steps, which directly aﬀects the
+computational eﬃciency of the prediction in MPC, this section
+extends the proposed DPINN architecture further to a multi-
+step type.
+. A. Problem of Multi-Step Dynamic Prediction
+Consider the same settings for the system given by (1) as
+those in Section II. Let L be the length of the prediction at
+a time. For given U Lk := [uk, uk+1,..., uk+L−1], a multi-step
+dynamic prediction model is described by
+XLk+1 = F(xk, U Lk ) (14)
+with an appropriate function F, where XLk+1 :=
+[xk+1, xk+2,..., xk+L]. In this section, we deal with the
+problem of constructing F available for this prediction by
+extending the DPINN architecture.
+. B. Architecture and T raining of MS-DPINNs
+In (10), consider the index shift k ← k + l for
+l = 0,..., L − 1. Then, we obtain the expressions of
+x(i)k+l in a fashion similar to x(i)k . Let us approximate
+[[xk+c1,..., xk+cq, xk+1],..., [xk+L−1+c1,..., xk+L−1+cq,xk+L]]
+in those expressions by a neural network FNN(xk, U Lk ;ψ) with
+parametersψ. The ((q + 1)l + i)th column of the output of this
+FNN(xk, U Lk ;ψ) corresponds to the inferred value of xk+l+ci,
+and is denoted by FNN(xk, U Lk ;ψ)[l, i], or FNN[l, i] for short.
+Then, the functions corresponding to (11) for the multi-step
+dynamic prediction can be deﬁned as
+x(i)k+l(xk, U Lk ;ψ) := FNN[l, i]
+− ∆t
+qX
+j=1
+ai jG[FNN[l, j], uk+l] (i = 1,..., q),
+x(q+1)k+l (xk, U Lk ;ψ) := FNN[l, q + 1]
+− ∆t
+qX
+j=1
+b jG[FNN[l, j], uk+l]. (15)
+2Although CPINNs and DPINNs for control can output intermediate
+solutions, they cannot be used for simultaneously generating the predicted
+future states over the control horizon since the control input uk has to be
+viewed as a constant vector in the corresponding time evolution.
+=== PAGE 4 ===
+574 IEEE CONTROL SYSTEMS LETTERS, VOL. 10, 2026
+All these x(i)k+l(xk, U Lk ;ψ) (i = 1,..., q + 1) are desired to
+coincide with the true xk+l for each l = 0,..., L− 1 by the
+IRK method.
+Algorithm 1 Training of MS-DPINNs
+Require: System (1), neural network FNN, initial parameters
+ψ, collocation set {(x jk, U L, jk )}Nj=1
+Ensure: Trained parameters ψ
+1: for each epoch do
+2: Compute{FNN(x jk, U L, jk ; ψ)} j
+3: Compute{x(i)k+l(x jk, U L, jk ; ψ)}i, j via (15)
+4: Compute L(ψ) via (16) and (17)
+5: ψ←ψ− Optimizer(ψ, L(ψ))
+6: end for
+Here, as diﬀerent from the 1-step dynamic prediction, the
+true value of xk+l with l≥ 1 is impossible to obtain at k in
+practice. Hence, in the present multi-step dynamic prediction,
+we take the ground truth of xk+l by FNN(xk, U Lk ;ψ)[l−1, q+ 1]
+in training, except in the case of l = 0. Although this idea may
+lead to error growth similar to that of the embedded IRK, this
+part of the error can be reduced by using a larger q, at least
+theoretically [13]. Then, the MSE loss function for training
+FNN can be given by
+L(ψ) =
+L−1X
+l=0
+Ll(ψ) (16)
+with
+L0(ψ) = 1(q + 1)N
+q+1X
+i=1
+NX
+j=1
+‖x(i)k (x jk, U L, jk ;ψ)− x jk‖2,
+Ll(ψ) = 1(q + 1)N
+q+1X
+i=1
+NX
+j=1
+‖x(i)k+l(x jk, U L, jk ;ψ)
+− FNN(x jk, U L, jk ;ψ)[l− 1, q + 1]‖2 (l = 1,..., L− 1), (17)
+where N is the size of the set {(x jk, U L, jk )}Nj=1 of collocation
+points for training. This FNN is the MS-DPINN for control
+in this letter. The training process of FNN is summarized in
+Algorithm 1. In the algorithm, we can use, e.g., AdamW [14],
+[15] as the optimizer.
+Once FNN is trained, the multi-step dynamic prediction
+model for (1) can be given by (14) with
+F(xk, U Lk ) =
+2
+64
+FNN(xk, U Lk )[1, q + 1]T
+...
+FNN(xk, U Lk )[L, q + 1]T
+3
+75
+T
+. (18)
+In the following sections, to indicate the number of steps
+for the inference explicitly, we also use the notation
+DPINN(L) to mean MS-DPINN with number of steps L.
+DPINN(L) reduces to the DPINN in Section III when
+L = 1.
+V. S AMPLE -BASED MPC W ITH MS-DPINN S
+In MPPI, whenever future states can be predicted for a given
+input sequence, an approximate optimal input can be computed
+online based on those predictions. When a 1-step dynamic
+prediction model is constructed with a CPINN or a DPINN,
+such predictions can be performed using the model over the
+prediction horizon as in (3). A similar approach applies to MS-
+DPINNs in principle, although taking a larger L reduces the
+number of recursive inference steps. To make this advantage
+of MS-DPINNs clearer, we brieﬂy discuss MS-DPINN based
+MPPI in this section. For details of MPPI itself, the reader is
+referred, e.g., to [9] and [10].
+Assume that an L-step dynamic prediction model (14)
+(i.e., F) is given. For simplicity, let the length K of the control
+horizon for MPC satisfy K = ML with appropriate M∈ N,
+and let the length of the prediction horizon for MPC be the
+same as the control horizon; problems with diﬀerent settings
+can be easily dealt with although the details are omitted.
+If U Kk = [uk, uk+1,..., uk+K−1] is given at k, a pre-
+dicted value of XKk+1 = [xk+1, xk+2,..., xk+K] can
+be computed by recursively using the model F for
+M times.
+Algorithm 2 MPPI With Multi-Step Prediction Model
+Require: L-step prediction model F, stage cost c, terminal cost
+φ, temperature λ, covariance Σ, number of samples NV,
+horizon K = ML, initial state x0, nominal input sequence
+{ ¯U Kk}k
+Ensure: Optimal control input u∗k
+1: Initialize U K0 ← 0
+2: for each k = 0, 1,... do
+3: Observe current state xk
+4: Sampling{V K,ik }i=1,...,NV via (19) with U Kk
+5: for each j = 0,..., M− 1 do
+6: Compute{XL,ik+L j+1}i = F(xk+L j,{V L,ik+L j}i)
+7: end for
+8: Compute{S (xk, V K,ik )}i via (20) using{XK,ik }i
+9: Compute importance sampling weights using ¯U Kk
+10: Compute U K∗k with weights
+11: Apply uk← u∗k to the system
+12: uk+κ← u∗k+κ for κ = 1,..., K− 1; uk+K← 0
+13: end for
+Intuitively speaking, MPPI ﬁnds an optimal control input
+through evaluating the predicted trajectories of the system
+state obtained under the samples of the random control input
+sequence V Kk = [vk, vk+1,..., vk+K−1] generated using multi-
+variate Gaussian distributions as
+vk+κ∼ N (uk+κ, Σ) (κ = 0,..., K− 1), (19)
+where Σ is a given covariance matrix and uk+κ here plays the
+role of mean to be optimized. The distribution of this V Kk is
+denoted by Q(U Kk, Σ). Deﬁne the trajectory cost of XK+1k with
+given xk and V Kk by
+S (xk, V Kk ) :=φ(xk+K) +
+K−1X
+κ=0
+c(xk+κ) (20)
+with a stage cost function c and a terminal cost function φ.
+Then, the evaluation in MPPI is performed using the
+=== PAGE 5 ===
+NAMBU AND HOSOE: MS-DPINNs FOR FAST SAMPLE-BASED MODEL PREDICTIVE CONTROL 575
+Fig. 1. Rotary inverted pendulum.
+objective function
+J(U Kk ) = EV Kk∼Q(U Kk ,Σ)[S (xk, V Kk )]
++ λ2
+K−1X
+κ=0
+(uk+κ− ¯uk+κ)TΣ−1(uk+κ− ¯uk+κ), (21)
+where λ> 0 is a temperature parameter and ¯U Kk is a nominal
+input sequence. The minimization problem of J(U Kk ) with
+respect to U Kk is known to be approximately solvable using
+the importance sampling, and the corresponding solution is
+denoted by U K∗k = [u∗k, u∗k+1,..., u∗k+K−1]. Then, only u∗k is
+typically used at k for real-time control, and the next optimiza-
+tion starts after the observation of xk+1. We brieﬂy summarize
+an MPPI algorithm using a multi-step prediction model in
+Algorithm 2 (the variables in the algorithm are deﬁned to be
+k-independent in practice).
+All the computations in Algorithm 2 except the loop of
+j = 0, 1,..., M− 1 can be eﬃciently processed with GPU par-
+allelization. The size of this loop depends on M, which implies
+using MS-DPINN models in the prediction may contribute
+to improving the real-time computation eﬃciency through
+taking L larger. This eﬃciency will be experimentally demon-
+strated in the following section.
+VI. P HYSICAL EXPERIMENTS
+. A. Rotary Inverted Pendulum
+We use the Qube-Servo 3 [12], a rotary inverted pendulum,
+shown in Fig. 1 for demonstrating the practical feasibility of
+the MS-DPINN based MPC. The physical mechanism of the
+rotary inverted pendulum is shown in Fig. 1, in which τ,θ and
+φ denote the input torque applied to the rotation axis to drive
+the arm, the angular position of the arm from a reference point,
+and the angular position of the pendulum from the upright
+vertical position, respectively. The physical model of the rotary
+inverted pendulum is described in the chapter entitled “State
+Space Modeling” of the textbook [16], and we prepared the
+nonlinear ODE in the form (1) using that model. We used this
+ODE for training all the PINNs to be dealt with, to compare
+the proposed method not only with the CPINN based MPC but
+also with the MPC using the classical Euler and Runge-Kutta
+(RK4) methods. The system described by the aforementioned
+ODE has the input Eτ, which is the voltage applied to the
+motor generating the torque τ, and has the state [θ,φ, ˙θ, ˙φ]T .
+TABLE I
+SETTINGS USED FOR TRAINING PINN S
+TABLE II
+PARAMETERS USED IN MPPI
+The values of θ and φ are directly measured, and those of ˙θ
+and ˙φ are computed using a numerical diﬀerentiation ﬁlter
+provided by Quanser Inc. For the physical parameters, the
+values shown in [12] are used. The control frequency is set
+to 60 Hz.
+. B. T raining of PINNs for Control
+We trained CPINN, DPINN (1) (i.e., a standard DPINN)
+and DPINN (4) models using the aforementioned ODE.
+We set ∆t = 1/60 for all the PINNs, and q = 2 for the
+DPINNs. AdamW with learning rate 10 −4 was used as the
+optimizer for all the PINNs. Other settings for the training are
+summarized in Table I. Collocation points for the training were
+appropriately generated using Latin hypercube sampling [17].
+Since the size of hidden layers is common, the computation
+time per inference is expected not to be much diﬀerent among
+the PINNs when suﬃcient GPU resources are available.
+. C. Control Objective
+We deal with the swing-up control problem of the rotary
+inverted pendulum. The trajectory cost S (i.e., the stage
+cost c and the terminal cost φ) is set to S (xk, V Kk ) =PK
+κ=0[(Θ(θk+κ))2 + (Θ(ϕk+κ))2 + 0.01(˙θk+κ)2 + 0.01( ˙ϕk+κ)2],
+whereΘ(w) := ((w+π) mod 2π)−π. By deﬁning the trajectory
+cost in this manner, it is expected that the resulting control
+inputs will minimize θk, ϕk, ˙θk and ˙ϕk as much as possible,
+thereby swinging up the pendulum to the upright position
+(Θ(ϕ) = 0) and maintaining the inverted equilibrium. For
+the parameters used in MPPI, see Table II. All the control
+experiments are carried out with these settings.
+. D. Experimental Results
+Since the MPPI algorithm is stochastic, we carried out
+10 trials of real-time control using the same set of random
+seeds for each of the dynamic prediction models. All the
+methods for real-time control were executed on an NVIDIA
+GeForce RTX 5090 under Windows 11. The results are shown
+in Table III and Fig. 2.
+In Table III, the sample mean of the time average and that
+of the 99th percentile of the computation time per control step
+=== PAGE 6 ===
+576 IEEE CONTROL SYSTEMS LETTERS, VOL. 10, 2026
+TABLE III
+EFFICIENCY AND CONTROL PERFORMANCE
+Fig. 2. Experimental results of real-time control.
+(for determining the control input uk), as well as the sample
+mean of the stage cost c(xk), are shown (the values in bold
+type are the best scores). Since the computations with CPINN
+and DPINN (1) took longer than 1/(60 Hz) ≃ 16.7 ms, the
+corresponding control laws did not work in the experiments.
+In contrast, DPINN (4) achieved the computation time close to
+Euler, without deteriorating the control performance compared
+to RK4, as conﬁrmed in the table. This demonstrates the
+eﬀectiveness of our proposed approach, as well as the beneﬁt
+of the reduced loop size (i.e., smaller M) in MPPI.
+In Fig. 2, one representative trial out of 10 is shown for each
+of the cases with Euler, RK4 and DPINN (4), where the same
+seed was used for all the cases. The horizontal axis represents
+the time index k. Since the accuracy of the prediction by Euler
+was insuﬃcient, the associated control result was worse than
+that of RK4 and DPINN (4).
+Remark 2: Although the details are omitted, we evalu-
+ated the prediction accuracy by computing 100-step recursive
+predictions and comparing them with the RK4 prediction as
+the reference. The time-averaged mean absolute error (MAE)
+forθ was 0.242 for Euler, 0.027 for DPINN (1), and 0.018 for
+DPINN (4); for CPINN, meaningful training was diﬃcult with
+the present settings. How large an L we can take for DPINN(L)
+depends on the available GPU resources, since larger L may
+require increasing the size of hidden layers to ensure suﬃcient
+accuracy.
+VII. C ONCLUSION
+This letter has discussed an MS-DPINN architecture
+for fast dynamic prediction and its integration with
+sample-based MPC. MS-DPINNs approximate discrete-time
+dynamics through the IRK method and are trained using
+multi-step prediction errors, enabling eﬃcient prediction for
+control applications. Since original PINNs not designed for
+control were developed for approximating solutions of PDEs,
+we expect similar potentials for scalability also in PINNs for
+control. Another potential future work in a diﬀerent direction
+is ensuring the convergence of the eﬀect of prediction errors on
+the state covariance, e.g., through exploiting or extending the
+stability theory for discrete-time stochastic systems discussed
+in our earlier articles [18], [19].
+REFERENCES
+[1] M. Raissi, P. Perdikaris, and G. E. Karniadakis, “Physics-informed
+neural networks: A deep learning framework for solving forward and
+inverse problems involving nonlinear partial diﬀerential equations,”
+J. Comput. Phys., vol. 378, pp. 686–707, Feb. 2019.
+[2] G. E. Karniadakis, I. G. Kevrekidis, L. Lu, P. Perdikaris, S. Wang,
+and L. Yang, “Physics-informed machine learning,” Nature Rev. Phys.,
+vol. 3, no. 6, pp. 422–440, 2021.
+[3] S. Cuomo, V . S. Di Cola, F. Giampaolo, G. Rozza, M. Raissi, and
+F. Piccialli, “Scientiﬁc machine learning through physics-informed neu-
+ral networks: Where we are and What’s next,” J. Sci. Comput., vol. 92,
+no. 3, p. 88, Sep. 2022.
+[4] A. Seyyedi, M. Bohlouli, and S. N. Oskoee, “Machine learning and
+physics: A survey of integrated models,” ACM Comput. Surv., vol. 56,
+no. 5, pp. 1–33, May 2024.
+[5] C. Meng, S. Griesemer, D. Cao, S. Seo, and Y . Liu, “When physics meets
+machine learning: A survey of physics-informed machine learning,”
+Mach. Learn. for Comput. Sci. Eng., vol. 1, no. 1, p. 20, Jun. 2025.
+[6] C. Donati, M. Mammarella, F. Dabbene, C. Novara, and C. M. Lagoa,
+“Combining oﬀ-white and sparse black models in multi-step physics-
+based systems identiﬁcation,” Automatica, vol. 179, p. 112409, 2025.
+[7] E. A. Antonelo, E. Camponogara, L. O. Seman, J. P. Jordanou, E. R. de
+Souza, and J. F. H ¨ubner, “Physics-informed neural nets for control
+of dynamical systems,” Neurocomputing, vol. 579, Apr. 2024, Art. no.
+127419.
+[8] D. Q. Mayne, J. B. Rawlings, C. V . Rao, and P. O. M. Scokaert,
+“Constrained model predictive control: Stability and optimality,” Auto-
+matica, vol. 36, no. 6, pp. 789–814, Jun. 2000.
+[9] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
+“Information-theoretic model predictive control: Theory and applica-
+tions to autonomous driving,” IEEE Trans. Robot., vol. 34, no. 6,
+pp. 1603–1622, Dec. 2018.
+[10] M. Kazim, J. Hong, M.-G. Kim, and K.-K.-K. Kim, “Recent advances
+in path integral control for trajectory optimization: An overview in
+theoretical and algorithmic perspectives,” Annu. Rev. Control, vol. 57,
+2024, Art. no. 100931. [Online]. Available: https://doi.org/10.1016/
+j.arcontrol.2023.100931
+[11] K. Furuta, M. Yamakita, and S. Kobayashi, “Swing-up control of
+inverted pendulum using pseudo-state feedback,” Proc. Inst. Mech. Eng.,
+I, J. Syst. Control Eng., vol. 206, no. 4, pp. 263–269, 1992.
+[12] Quanser Inc. (2026). Qube-Servo 3 Experiment User Manual. Accessed:
+Mar. 7, 2026. [Online]. Available: https://www.made-for-science.com/
+de/quanser/?df=made-for-science-quanser-qube-servo-3-usermanual.pdf
+[13] E. Hairer, S. P. Nørsett, and G. Wanner, Solving Ordinary Diﬀerential
+Equations I: Nonstiﬀ Problems. Cham, Switzerland: Springer, 1993.
+[14] D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,”
+in Proc. Int. Conf. Learn. Represent., 2015. [Online]. Available: https://
+arxiv.org/abs/1412.6980
+[15] I. Loshchilov and F. Hutter, “Decoupled weight decay regularization,”
+in Proc. Int. Conf. Learn. Represent., 2019. [Online]. Available: https://
+openreview.net/forum?id=Bkg6RiCqY7
+[16] Quanser.Student Workbook Qube-Servo Experiment for
+MATLAB/Simulink Users. Accessed: Mar. 7, 2026. [Online]. Available:
+https://www.made-for-science.com/de/quanser/?df=made-for-science-
+quanser-qube-servo-2-coursewarestud-MATLAB.pdf
+[17] M. Stein, “Large sample properties of simulations using Latin hypercube
+sampling,” Technometrics, vol. 29, no. 2, pp. 143–151, 1987.
+[18] Y . Hosoe and T. Hagiwara, “On second-moment stability of discrete-time
+linear systems with general stochastic dynamics,” IEEE Trans. Autom.
+Control, vol. 67, no. 2, pp. 795–809, Feb. 2022.
+[19] Y . Kawano and Y . Hosoe, “Contraction analysis of discrete-time stochas-
+tic systems,” IEEE Trans. Autom. Control, vol. 69, no. 2, pp. 982–997,
+Feb. 2024.

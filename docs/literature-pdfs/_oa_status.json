@@ -1,0 +1,212 @@
+[
+  {
+    "key": "CAYQCAKX",
+    "cite": "williams2018tro",
+    "doi": "10.1109/TRO.2018.2865891",
+    "item_status": "published",
+    "venue": "IEEE TRO",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "3LBNQ9UE",
+    "cite": "williams2017icra",
+    "doi": "10.1109/ICRA.2017.7989202",
+    "item_status": "published",
+    "venue": "IEEE ICRA",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "62W8IIKQ",
+    "cite": "williams2017jgcd",
+    "doi": "10.2514/1.G001921",
+    "item_status": "published",
+    "venue": "JGCD",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "ULRJ7HB2",
+    "cite": "gandhi2021rmppi",
+    "doi": "10.1109/LRA.2021.3057563",
+    "item_status": "published",
+    "venue": "IEEE RA-L",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "CZI6P3VK",
+    "cite": "yin2023cvar",
+    "doi": "10.1109/ICRA48891.2023.10161100",
+    "item_status": "published",
+    "venue": "IEEE ICRA",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "7MN3YK9H",
+    "cite": "yin2023shield",
+    "doi": "10.1109/LRA.2023.3315211",
+    "item_status": "published",
+    "venue": "IEEE RA-L",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "9P8L2YBW",
+    "cite": "balci2022tube",
+    "doi": "10.23919/ACC53348.2022.9867864",
+    "item_status": "published",
+    "venue": "ACC",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "EACZ3ZX6",
+    "cite": "pravitra2020l1",
+    "doi": "10.1109/IROS45743.2020.9341154",
+    "item_status": "published",
+    "venue": "IROS",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "NCUM7HI8",
+    "cite": "vahs2026prmippi",
+    "doi": "10.1109/LRA.2026.3662531",
+    "item_status": "published",
+    "venue": "IEEE RA-L",
+    "arxiv": "2601.02948",
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "Z3PCM5BZ",
+    "cite": "jung2026lla",
+    "doi": "10.48550/arXiv.2610.10465",
+    "item_status": "preprint",
+    "venue": "arXiv",
+    "arxiv": "2610.10465",
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "BALC6YZ6",
+    "cite": "du2026ekf",
+    "doi": "10.1142/S2424905X26500078",
+    "item_status": "published",
+    "venue": "JMRR",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "GZGT28P6",
+    "cite": "zhang2025da",
+    "doi": "10.1109/IROS60139.2025.11246842",
+    "item_status": "published",
+    "venue": "IROS",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "YPEPNU3W",
+    "cite": "alentev2025vimppi",
+    "doi": "10.48550/arXiv.2505.05507",
+    "item_status": "preprint",
+    "venue": "arXiv",
+    "arxiv": "2505.05507",
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "86793L2S",
+    "cite": "li2026nmpc",
+    "doi": "10.48550/arXiv.2608.08952",
+    "item_status": "preprint",
+    "venue": "arXiv",
+    "arxiv": "2608.08952",
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "YTFYSRHJ",
+    "cite": "burchard2025nmpc",
+    "doi": "10.48550/arXiv.2504.05363",
+    "item_status": "preprint",
+    "venue": "arXiv",
+    "arxiv": "2504.05363",
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "2C5APE25",
+    "cite": "karydakis2026nmpc",
+    "doi": "10.48550/arXiv.2608.09272",
+    "item_status": "preprint",
+    "venue": "arXiv",
+    "arxiv": "2608.09272",
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "EKCBLI7B",
+    "cite": "xin2012rda",
+    "doi": "10.1109/TCST.2011.2159220",
+    "item_status": "published",
+    "venue": "IEEE TCST",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "EHXKJXU6",
+    "cite": "wiebe2024ram",
+    "doi": "10.1109/MRA.2023.3341257",
+    "item_status": "published",
+    "venue": "IEEE RAM",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "ELPAE3QN",
+    "cite": "trevisan2024biased",
+    "doi": "10.1109/LRA.2024.3397083",
+    "item_status": "published",
+    "venue": "IEEE RA-L",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "MVAR5A67",
+    "cite": "hou2022olmppi",
+    "doi": "10.3390/s22031292",
+    "item_status": "published",
+    "venue": "Sensors MDPI",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  },
+  {
+    "key": "4IXQAX9D",
+    "cite": "yoon2023risk",
+    "doi": "10.1109/MED59994.2023.10185876",
+    "item_status": "published",
+    "venue": "MED",
+    "arxiv": null,
+    "unpaywall_error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)>",
+    "is_oa": null
+  }
+]

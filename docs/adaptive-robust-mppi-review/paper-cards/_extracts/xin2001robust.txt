@@ -1,0 +1,444 @@
+=== PAGE 1 ===
+Ihwdkgs of the 2001 IEEEWJ 
+International Conference on Intelligent Robots and Systems 
+Md, Hawaii, USA, OCC 29 -NOV. 03,2001 
+A Robust Control Approach to the Swing up Control 
+Problem for the Acrobot 
+Xin XIN and Masahiro KANEDA 
+Department of Communication Engineering 
+Faculty of Computer Science and System Engineering 
+Okayama Prefectural University 
+111 Kuboki, Soja, Okayama 719-1197, JAPAN 
+Email: xxin@c .oh-pu. ac .j p, kaneda@c.oka-pu.ac. j p 
+Abstract 
+This paper studies the swing up control for the 
+Acrobot, i.e., to move the Acrobot from its stable 
+downward position to its unstable inverted position 
+and balance it about the vertical. The combination 
+of the partial linearization control for the swing up 
+phase proposed by Spong (1995) [9] and the ro- 
+bust control for the capture and balance phase is 
+utilized in this paper. The key idea is first to treat 
+the speed of the second link when it rotates across 
+the vertical as an uncertainty, and then to design a 
+robust controller based on the quadratic stabiliza- 
+tion method to cope with such uncertainty. It is 
+shown that that the robust controller is generally 
+superior to the LQR controller in capturing and 
+balancing the Acrobot, and the difficulty of tuning 
+the gains in the swing up phase can be amelio- 
+rated. 
+I Introduction 
+In recent years a great deal of research activity has 
+been received in studying underactuated mechan- 
+ical systems, which possess fewer actuators than 
+degrees of freedom. The design of mechanisms that 
+can perform complex tasks with fewer actuators al- 
+lows to reduce cost and weight. However, complex 
+nonlinear dynamics, nonholonomic behavior, and 
+lack of linearizability are often exhibited by the un- 
+deractuated mechanical systems. These make the 
+control of such systems attractive and challenging, 
+The Acrobot as shown in Figure 1, is a two- 
+degree-of-freedom planar robot with single actua- 
+tor at the joint of two links. The first link attached 
+to a passive joint can rotate freely. Note that a 
+similar mechanism was constructed to investigate 
+so-called brachiation motions in [5]. The Acrobot 
+has been studied as a typical examples of under- 
+actuated mechanical systems, see e.g., [9], [l], [7], 
+In this paper we study the swing up control for 
+the Acrobot, i.e. to move the Acrobot from its 
+stable downward position to its unstable inverted 
+position and balance it about the vertical. Owing 
+to the large range of motion, the swing up control 
+problem is highly nonlinear and challenging. 
+For solving such problem, an interesting approach 
+of the combination of the partial linearization con- 
+trol and LQR control has been proposed in [9]. Un- 
+der the condition of strong inertial coupling, Spong 
+[9] shows that the first link of the Acrobot can be 
+moved to the vertical by the nonlinear controller 
+which achieves the linearization of the dynamics 
+of the link. The typical steady state behavior is 
+for the first link to converge exponentially to the 
+vertical and for the second link either to swing up 
+around the downward position or to rotate. In [9], 
+under the circumstance that the second link ro- 
+tates, an LQR controller is switched when the Ac- 
+robot moves close to the vertical. Since the LQR 
+see e.g., [31, [91, PI, [71, [51. 
+PI, [lo]. 
+67803-6612-3/0V$10.00@2001 IEEE 
+1650 
+=== PAGE 2 ===
+controller is designed based on the linearized model 
+of the Acrobot around the unstable equilibrium, 
+the speed of the second link when it crosses the 
+vertical should be made small to guarantee the suc- 
+cess of the capture and balance phase. However, as 
+indicated in [9], the basin of attraction of the LQR 
+controller is very small, and it is difficult to tune 
+the control parameters to accomplish the capture 
+and balance phase successfully. 
+t 
+Figure 1: The Acrobot 
+Motivated by such feature of the LQR controller, 
+first we treat the non-zero speed of the second 
+link when it crosses the vertical as an uncertainty. 
+Next, we design a robust controller based on the 
+quadratic stabilization method to cope with such 
+uncertainty. Some theoretical analysis and simu- 
+lation results show that the capture and balance 
+phase can be accomplished easier by the robust 
+controller than by the LQR controller. In this way, 
+the basin of attraction of the balancing controller 
+is increased, and the difficulty of tuning the gains 
+in the swing up phase can be ameliorated. 
+2 Preliminaries 
+We recall the control method in [9] for describing 
+our proposed control scheme in the next section. 
+With the notation and conventions shown in Fig- 
+ure 1, from [8] and [9], the equations of motion of 
+the Acrobot are: 
+dllQi + d12q2 + hi + 41 = 0 
+d2iqi + d22q2 + h2 + 42 = T 
+(1) 
+(2) 
+where 
+dll = 
+dl2 = 
+d21 = 
+d22 = 
+hi = 
+h2 = 
+41 = 
+42 = 
+with 
+Denote 
+x= [ q1-r/2 Q2 41 42IT, u=7- 
+The state space equations of the Acrobot can be 
+obtained from (1) and (2) as 
+51 = x3 
+x, = x4 
+(3) 
+(4) 
+where Z = dlld22 - d32 # 0 for all q2. 
+The objective of the swing up control is to drive 
+the Acrobot from x(0) = [ -7r 0 0 0 3 to 
+xd = [ 0 0 0 0 IT. Here, q = 0 and x2 = 0 
+hold in the meaning of modulo 27r. 
+T 
+1651 
+=== PAGE 3 ===
+Spong [9] proposes the following method to lin- 
+earize the dynamics of the first link. Let v1 be the 
+term of the right side of (5), i.e., 
+This paper assumes that d12 # 0 holds for all q2, 
+i.e., the strong inertial coupling condition holds. 
+Under such assumption, T = U can be determined 
+if VI is provided. [9] uses 
+which yields 
+Hence, the typical steady state behavior is for the 
+first link to converge exponentially to 
+and for the second link either to swing up around 
+the downward position or to rotate. 
+To accomplish the objective of the swing up con- 
+trol, one has to tune kp and kd carefully such that 
+not only the second link rotates, but also x4 (the 
+angular velocity of the second link) should be small 
+when the Acrobot rotates across the vertical. Only 
+in such situation, the LQR controller for linearized 
+model of (3)-(6) around x = [ 0 0 0 0 ] can 
+capture and balance the Acrobot about the vertical 
+successfully. 
+Suppose that the Acrobot can enter the vicin- 
+ity of x = [ 0 0 0 0 IT. Then linearizing the 
+equations (3)-(6) around this equilibrium, we ob- 
+tain 
+T 
+X=Ax+Bu (11) 
+where 
+where 
+1 -l 
+[ all a; ] = [ c1 + c2 + 2c3 c2 + c3 
+a12 c2 + c3 c2 
+(14) 
+For (ll), we can find a state feedback stabilizing 
+controller by solving the following LQR problem 
+with performance index 
+J = Im(xTQx + Ru2)dt 
+being minimized, where Q 2 0 and R > 0. Then 
+U = -Kx, K = R-'BTP (16) 
+stabilizes (ll), where P 2 0 is the solution of the 
+following Riccati equation 
+(17) 
+As shown in [9], tuning of gains kp and kd in 
+(8) such that the Acrobot can enter the vicinity of 
+x = [ 0 0 0 0 ] is critical and is not easy. 
+PA + ATP - PBR-'BTP + Q = 0 
+T 
+3 Quadratic Stabilization Based 
+Balancing Controller 
+We want to switch the swing up phase to the cap- 
+ture and balance phase under the situation that 
+the first link has moved to the vertical and the 
+second link has entered the vicinity to the verti- 
+cal. It follows that XI, 22 and 23 are very small. 
+However, in such situation, 24 is usually not small 
+which often makes the capturing and balancing the 
+Acrobot about the vertical difficult. 
+To achieve a successful capture and balance phase, 
+we will design a robust controller. First, linearizing 
+the equations (3)-(6) around z = [ 0 0 0 24 ] 
+rather than x = [ 0 0 0 0 ] , we have 
+T 
+T 
+j. = (A + Dx~E)x + BU (18) 
+where A and B are described as in (12) and (13), 
+respectively, and 
+7 E= [ 0 e3 0 01 (19) 
+D= I ay1 I 
+L a12 1 
+1652 
+=== PAGE 4 ===
+In obtaining (18), we have used the approximation 
+sin(x2)x; M 22x4 2 
+and 
+sin(x2)x3x4 = ~2x3~4 = 0 
+where the latter has been obtained owing to the 
+fact that both 22 and x3 are very small. 
+Next, we treat 24 as an uncertainty and apply 
+the quadratic stabilization method to construct a 
+state feedback stabilizing controller for (18). To 
+this end, we recall the notion of quadratic stability 
+and the result of the quadratic stabilization from 
+Consider an autonomous uncertain continuous- 
+141. 
+time system of the form 
+5(t) = (A + DA(t)E)x(t), ~(0) = xo (20) 
+where z is the state, and A(t) is uncertainty, and 
+A, D, E are constant matrices. If there exist ap- 
+propriate positive matrix P > 0 and scalar Q > 0 
+such the time derivative of 
+V(z) = xTPz (21) 
+along the trajectory of (20) satisfies 
+v(x) = zT[(A + DA(t)E)*P + P(A + DA(t)E)]z 
+L -~llX1I2 (22) 
+then system (20) is called quadratically stable. 
+Lemma 1 141 Suppose that Q > 0 and R > 0 are 
+two given matrices. Then there exists a state feed- 
+back controller which quadratically stabilizes the fol- 
+lowing system 
+li: = (A + DA(t)E)x + Bu, IlA(t)(( 5 1 (23) 
+if and only if there exists an appropriate E > 0 such 
+that Riccati equation 
+ATP + PA - E-'PBR-'B~P + PDDTP 
++E~E + €Q = o (24) 
+has a solution P > 0. In this case, one of quadrat- 
+ically stabilizing controllers is given as 
+U = -KX, K = ~R-~BTP (25) 2€ 
+where y 2 1. 
+In what follows, we apply Lemma 1 to system 
+(18). When the Acrobot rotates across the vertical, 
+we assume that the corresponding angular velocity 
+24 of the second link satisfies 
+where 6 > 0 is a given constant. Then taking 
+D=SD, E=bE 
+A(t) = (27) 
+we can rewrite (18) as 
+2 = (A + DA(t)B)x + Bu, 0 5 A(t)I 5 1 (28) 
+Since the range of A(t) in (28) is smaller than 
+that in (23), we obtain the following result: there 
+exists a state feedback controller which quadrati- 
+cally stabilizes the system (28) if Riccati equation 
+A~P + PA - €-IPBR-~B~P 
++J2PDDTP + b2ETE + EQ = 0 (29) 
+has a solution P > 0, where A and B are defined in 
+(12) and (13), respectively, and D, E are defined in 
+(19). Note that the solvability of Riccati equation 
+(29) is only a sufficient condition for the existence 
+of the quadratically stabilizing controller. 
+If b is sufficiently small, and E = 1, then Riccati 
+equation (29) coincides with Riccati equation (17). 
+Therefore, the LQR controller is a special case of 
+the robust controller designed via the quadratic 
+stabilization method. Hence, the quadratic sta- 
+bilization based balancing controller is generally 
+superior to than the LQR controller in capturing 
+and balancing of the Acrobot around the vertical. 
+4 Simulation Results 
+We simulated the Acrobot using the same param- 
+eters as those in [9], i.e., 
+ml = l[kg], m2 = l[kg], 11 = l[m], 12 = 2[m] 
+l,1 = 0.5[m], lc2 = l[m], 11 = 0.083[kg.m2] 
+1653 
+=== PAGE 5 ===
+I2 = 0.33[kg.m2], g = 9.8[m/s2] 
+5 I I , I , I I I I 
+;o ; 2 ; 4 : d I6 10 
+N 
+x 0- 
+I 
+12 3 4 5 6 7 8 9 10 
+-20 
+I ! I I , I I 
+E 
+NO 
+5 5o0 12 3 4 5 6 7 8 9 10 
+I 
+-50 
+5o0 12 3 4 5 6 7 8 9 10 
+I I ! 4 I I I 
+1 2 3 4 5 6 7 8 9 , I I I 
+30 
+-1WO 
+A 
+4 I I 
+0 12 3 4 5 6 7 8 9 
+First, choose 
+10 
+10 
+Q = diag(l,6,1,6), R = 1 (31) 
+With the above control parameters, the first link 
+converges exponentially to z1 = 0 and the second 
+link can rotate more than 27r. From (16), the state 
+feedback gain of the LQR controller is 
+5 oO 12 3 4 5 6 7 8 9 10 
+," -10 b-- 
+7 -f- 
+-20 - ' 1 
+50~ 12 3 4 5 6 7 8 9 
+I , I I I 
+K = [ -297.1291 -119.3540 -128.5601 -60.25111 
+(32) 
+Since the second link may have rotated several 
+times when the LQR controller is switched, the an- 
+gle 22 = q2 may take value out of [ -7r,7r). There- 
+fore, for the LQR control law U = -Ks, 22 in z 
+should be replaced by ~2~ defined 11s 
+10 
+22, = mod(22 + 7r, 27r) - 7r (33) 
+Note that ~2~ takes value in [-T, T). 
+However, the above LQR controller fails to cap 
+ture and balance the Acrobot about the vertical, 
+see Figure 2. 
+5, I I I I I I I I 1 
+I I I I 
+mO 12 3 4 5 6 7 8 9 10 
+I I I I 
+30 h 
+-5m )1 , "v: -4- 
+0 12 3 4 5 6 7 8 9 10 
+Time t 
+Figure 2: LQR based capturing and balancing. 
+Next, under the same kp and kd in (30), by ad- 
+justing Q and R in (31), we attempt to achieve 
+a successful capture and balance of the Acrobot 
+about the vertical. To begin, with the same Q, we 
+have varied R from 0.1 to 2, however, we still fail 
+to obtain a successful capture and balance phase. 
+Then with R = 1, the similar failure occurs when 
+we change Q around the value given in (31). 
+Now we investigate the control effect of quadrat- 
+ically stabilizing controller. With the same kp and 
+kd as in (30), and y = 1 in (25), we investigate the 
+role of E in the following cases. 
+Case 1 E = 0.01. 
+Through simulations, we have found that the 
+capturing and balancing the Acrobot is successful 
+for 6 E [0.35 0.751. For S = 0.7, the state feedback 
+matrix of the quadratically stabilizing controller is 
+K = [ -253.3632 106.7316 - 110.0362 - 52.75131 
+(34) 
+See Figure 3 for a successful capture and balance 
+phase. 
+Figure 3: Robust controller based capturing and 
+balancing. 
+Case 2 E = 0.001. 
+Through simulations, we have found that the 
+capturing and balancing the Acrobot is successful 
+for S E [0.2 0.701. 
+1654 
+=== PAGE 6 ===
+fiom the above two cases, the following observa- 
+tions can be made. First, the choosing E to achieve 
+a successful capture and balance phase is not crit- 
+ical. Next, when 6 is in a certain range, it has 
+been shown that the designed robust controller is 
+superior to the LQR controller for the capture and 
+balance phase, and the basin of attraction of the 
+robust controller is bigger than that of the LQR 
+controller. 
+However, for bigger 6, it has been shown through 
+simulations that either the Riccati equation (29) 
+does not have a positive solution, or the magnitude 
+of elements in the state feedback gain matrix is 
+too large. In this aspect, though the difficulty of 
+tuning gains has been ameliorated, it has not been 
+overcome completely yet. 
+From Lemma 1, we have to search a suitable E > 
+0 such that the Riccati equation (24) has a positive 
+solution. To avoid such searching, we can use the 
+LMI (Linear Matrix Inequality) based solution of 
+the quadratic stabilization problem. 
+5 Conclusions 
+This paper has studied the swing up control for the 
+Acrobot. The combination of the partial lineariza- 
+tion control for the swing up phase proposed in [9] 
+and the robust control for the capture and balance 
+phase has been utilized in this paper. The key idea 
+is first to treat the speed of the second link when 
+it rotates across the vertical as an uncertainty, and 
+then to design a robust controller based on the 
+quadratic stabilization method to cope with such 
+uncertainty. The simulation results have shown 
+that the capture and balance phase can be accom- 
+plished easier by the robust controller than by the 
+LQR controller, which implies that the basin of 
+attraction of the balancing controller can be in- 
+creased. In this way, we have ameliorated the dif- 
+ficulties of tuning the gains in the swing up phase. 
+This work is supported by Electric Technology 
+Research Foundation of Chugoku and the Mazda 
+Foundation’s Research Grant. 
+References 
+[l] M. D. Berkemeier and R. S. Fearing: Tracking 
+fast inverted trajectories of the underactuated 
+Acrobot, IEEE Transactions on Robotics and 
+Automation, vol. 15, no. 4, pp. 740-750 (1999). 
+[2] S. C. Brown and K. M. Passino: Intelligent 
+control for an acrobot, Journal of Intelligent 
+& Robotic Systems, vol. 18, no. 3, pp 209-248 
+(1997). 
+[3] I. Kolmanovsky and N. H. McClamroch: De- 
+velopments in nonholonomic control prob- 
+lems, IEEE Control Systems Magazine, vol. 
+15, no. 6, pp. 20-36 (1995). 
+[4] I. R. Petersen and C. V. Hollot: A Riccati 
+equation approach to the stabilization of un- 
+certain linear system. Automatica, vol. 22, no. 
+4, pp. 397-411 (1986). 
+[5] J. Nakanishi, T. Fukuda and D. E. 
+Koditschek: A brachiating robot con- 
+troller, IEEE Transactions on Robotics and 
+Automation, vol. 16, no. 2, pp. 109-123 
+(1999). 
+[6] H. K. Khalil, Nonlinear Systems, second edi- 
+tion, Prentice-Hall, New Jersey (1996). 
+[7] R. Olfati-Saber and A. Megretski: Controller 
+design for a class of underactuated nonlinear 
+systems, Proceedings of 37th IEEE Confer- 
+ence of Decision and Control, pp. 4182-4187 
+(1998). 
+[8] M. W. Spong and M. Vidyasagar: Robot Dy- 
+namics and Control, New York, Wiley (1989). 
+[9] M. W. Spong: The swing up control problem 
+for the Acrobot, IEEE Control Systems Mag- 
+azine, vol. 15, no. 1, pp. 49-55 (1995). 
+[lo] E. Zergeroglu, W. E. Dixon, D. M. Dawson 
+and A. Behal: Lyapunov-based set point con- 
+trol of the acrobot, International Journal of 
+Robotics & Automation, vol. 14, no. 4, pp. 
+161-170 (1999). 
+1655 

@@ -1,0 +1,1340 @@
+=== PAGE 1 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY 1
+Nonlinear Optimal Control for Swing Up and
+Stabilization of the Acrobot via Stable Manifold
+Approach: Theory and Experiment
+Takamasa Horibe and Noboru Sakamoto , Member, IEEE
+Abstract— This paper presents a solution for the swing-up and
+stabilization problem for the Acrobot. The method employed is
+the stable manifold method for optimal control, which numeri-
+cally solves Hamilton–Jacobi equations (HJEs). It is shown that
+the feedback controller derived from the HJE for the optimal
+control problem exploits an inherent motion in the Acrobot using
+reactions of arms effectively and, therefore, the control input
+is kept low. Both the simulation and the experiment conﬁrm
+the effectiveness and robustness of the controller. This is the
+ﬁrst experimental result of a swing-up control for the Acrobot
+with a single continuous controller. This paper also discusses the
+comparison with existing approaches for the same problem. It is
+also shown that nonunique solutions exist for the HJE and the
+experiment is conducted with one of those.
+Index Terms— Acrobot, Hamilton–Jacobi equation (HJE), non-
+linear optimal control, stabilization, stable manifold method.
+I. I NTRODUCTION
+U
+NDERACTUATED systems are mechanical systems that
+have fewer control inputs than degrees of freedom. Con-
+trol of underactuated systems is currently an active research
+area due to its wide application range in robotics and
+aerospace ﬁelds [1]–[8]. For example, underactuated robot
+manipulators, vertical takeoff and landing aircraft, underac-
+tuated marine vehicles, inverted pendulum, and pendubot are
+inherently underactuated, and an actuator failure also makes
+a system underactuated for th e manipulators [9] or space-
+craft [10], [11]. With the so-called nonholonomic constraint,
+the nonlinearity of these systems is signiﬁcantly strong. The
+Acrobot is a 2-D underactuated mechanical system and not
+feedback linearizable [12], and thus, it is often used as a
+benchmark problem for the nonlinear control theory. It has
+two links and the actuator is installed only at the second joint.
+A common control objective of the Acrobot is to swing it up
+from the downward position to the unstable inverted position
+and stabilize it vertically. This is a challenging task because
+of the motion in a large range of nonlinearity.
+Manuscript received April 23, 2017; revised March 25, 2018; accepted
+July 17, 2018. Manuscript received in ﬁnal form August 13, 2018. This work
+was supported in part by JSPS KAKENHI under Grant JP26289128 and in
+part by the Nanzan University Pach e Research Subsidy I-A-2 for the 2018
+academic year. Recommended by Associate Editor A. Serrani. (Corresponding
+author: Noboru Sakamoto.)
+T. Horibe is with the Department o f Aerospace Engineering, Nagoya
+University, Nagoya 464-8603, Japan (e-mail: horibe.takamasa@gmail.com).
+N. Sakamoto is with the Faculty of Science and Engineering, Nanzan Uni-
+versity, Nagoya 466-8673, Japan (e-mail: noboru.sakamoto@nanzan-u.ac.jp).
+This paper has supplementary downloadable material available at
+http://ieeexplore.ieee.org, provided by the author.
+Color versions of one or more of the ﬁgures in this paper are available
+online at http://ieeexplore.ieee.org.
+Digital Object Identiﬁer 10.1109/TCST.2018.2865762
+Generally, the motion of swing up is divided into two
+phases in the controller design, the swing-up phase, which
+is in a nonlinear domain, and the stabilizing phase, which is
+in a neighborhood of the origin. Spong [13] demonstrated the
+swing-up and stabilizing problem by using a partial feedback
+linearization and linear quadratic regulator (LQR) method.
+Other effective ways to design swing-up controllers are energy
+feedback [14]–[18], trajectory tracking [19], [20], and intelli-
+gent control [21], [22]. However, switching controllers do not
+guarantee the stability at th e vicinity of the boundary.
+For the stabilization problem at the upright posi-
+tion, several approaches are proposed, such as pseudo-
+linearization [23]–[25], quadratic stabilization [26], partial
+feedback linearization [27], [ 28], Lagrange transformation
+method [29], [30], and quotient method [31]. Furthermore,
+the method based on time-scale transformation [32] suc-
+ceeds in converting the Acrobot system to a linear system.
+An interconnection and damping assignment passivity-based
+method [33] achieves the swing up and stabilization by a single
+controller. Although these methods are effective in enlarging
+the region of attraction (ROA), swing up from the downward
+position is still difﬁcult. The reasons for this difﬁculty are
+that some methods encounter singularities and that the size
+of the ROA is not large enough. The size and the shape of
+the ROA and controller singularity signiﬁcantly depend on
+Acrobot parameters, and no general method is proposed to
+solve the swing-up and stabilization problem for the Acrobot.
+See Section III for the survey on the stabilization methods of
+the Acrobot.
+While there are a number of simulation results for the
+Acrobot swing-up control, experimental results are relatively
+few except for [14], [25], and [34]. Especially, there is no
+experimental report on the swing-up and stabilization problem
+with a single continuous controller.
+In this paper, we propose a new design method for the
+swing-up and stabilization problem of the Acrobot based on a
+nonlinear optimal control theory. The method directly enlarges
+the ROA for stabilization so that it includes the downward
+position, and thus, the proposed controller achieves the swing
+up and stabilization with a single control law. It is well
+known that one has to solve Hamilton–Jacobi equations (HJEs)
+for a nonlinear optimal control problem, which is a serious
+impediment for application.
+We employ a newly developed method for numerically
+solving the HJEs [35] to design a swing-up and stabiliza-
+tion control for the Acrobot. This method is based on the
+1063-6536 © 2018 IEEE. Personal u se is perm itted, but republication/redistribution requires IEEE permission.
+See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+=== PAGE 2 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+2 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+Fig. 1. Acrobot and its schematic.
+fact that the derivative of the solution of an HJE is a
+stable manifold of an associated Hamiltonian system and
+the controller construction employs iterative computations for
+solutions on the stable manifold. A detailed account for the
+stable manifold method using several examples is in [36], and
+other applications, including experimental veriﬁcations, can be
+found in [37]–[43]. For other methods, for (approximately)
+solving the HJEs, such as Taylor expansion, Galerkin method,
+and more, we refer to [44]–[56]. In [38], several swing-up
+controllers for an inverted pendulum are designed from a
+single HJE deﬁning an optimal control problem and validated
+in experiments. In this paper, on the other hand, an optimal
+swing-up controller is designed and validated for the Acrobot,
+the difﬁculty of which in comparison to the inverted pendulum
+is that a variety of singularities arises in existing nonlinear
+controller design methods (see Section III).
+The organization of this paper is as follows. The Acrobot
+model is introduced in Section II. Section III reviews existing
+methods for the stabilization o f the Acrobot and apply them
+with the parameters of our Acrobot. This section also gives
+the comparison of the proposed method with the existing
+stabilization methods. Section IV summarizes the theory of the
+stable manifold method for the HJEs. The controller design,
+including the issue of nonuniqueness for an HJE, is precisely
+explained in Section V, and simulation results are shown
+in Section VI. Finally, experimental results are described in
+Section VII. This paper enhances the results in [57] in which
+comparisons with existing methods and experimental results
+are included.
+II. M ODELING OF THE ACROBOT
+The Acrobot is an underactuated two-link planar robot that
+mimics a human gymnast swinging on a high bar and is
+a typical example of a nonlinear underactuated system. The
+Acrobot has two degrees of freedom, while a single actuator
+is attached and the control torque is applied only to the second
+joint through a pulley and a timing belt. Fig. 1 shows the
+Acrobot and its schematic. The most common control task
+for the Acrobot is the swing-up and stabilization problem,
+in which the system uses only a single torque and swings
+itself up into vertical conﬁguration then balance.
+For the ith link ( i = 1 and 2), qi is the angle, mi is the
+mass, li is the length, lci is the distance from ith joint to the
+center of mass (COM), and Ji is the inertia around the COM.
+g is the gravitational acceleration (9.801 m/s2). The equations
+of motion of the Acrobot are derived as follows by the method
+of Lagrange:
+M(q2)¨q + C(q, ˙q)˙q + G(q) = τ (1)
+where
+M(q2) =
+[M11(q2) M12(q2)
+M21(q2) M22
+]
+=
+[a1 + a2 + 2a3 cos q2 a2 + a3 cos q2
+a2 + a3 cos q2 a2
+]
+C(q, ˙q) =
+[−a3 ˙q2 sin q2 −a3(˙q1 +˙q2) sin q2
+a3 ˙q1 sin q2 0
+]
+G(q) =
+[−b1 sin q1 − b2 sin(q1 + q2)
+−b2 sin(q1 + q2)
+]
+a1 = m1l2c1 + m2l21 + J1, a2 = m2l2c2 + J2
+a3 = m2l1lc2, b1 = (m1lc1 + m2l1)g, b2 = m2lc2g
+and τ =[ τ1,τ 2]T are the torque on the joints. Here, M(q2) is
+an uniformly positive deﬁnite inertia matrix, C(q, ˙q) contains
+centripetal, Coriolis forces, and G(q) contains gravity terms.
+We assume that there exists resistance force proportional with
+an angular velocity such as viscous friction. Then, τ is given,
+including the counter electromotive force of an actuator, as
+τ1 =− μ1 ˙q1,τ 2 = nK dcu − μ2 ˙q2 (2)
+where u is the voltage applied to an actuator, n is gear ratio
+of the pulley, Kdc is the electromotive torque constant, and
+μ1 and μ2 are the viscous resistance coefﬁcients of the joints.
+Deﬁning x =[ x1, x2, x3, x4]T =[ q1, q2, ˙q1, ˙q2]T as system
+variables and letting H(q, ˙q) =[ H1(q, ˙q), H2(q, ˙q)]T =
+C(q, ˙q)˙q + G(q) +[ μ1 ˙q1,μ 2 ˙q2]T , (1) is rewritten in the
+state-space form as
+˙x = f (x) + g(x)u (3)
+where
+f (x) =
+⎡
+⎢⎢⎣
+x3
+x4
+−M−1(q2)
+[H1(q, ˙q)
+H2(q, ˙q)
+]
+⎤
+⎥⎥⎦
+g(x) =
+⎡
+⎢⎢⎣
+0
+0
+M−1(q2)
+[ 0
+nK dc
+]
+⎤
+⎥⎥⎦.
+The purpose of this paper is to design a single continuous
+nonlinear optimal feedback controller for swinging up and
+stabilizing the Acrobot from the stable equilibrium point x =
+[π, 0, 0, 0] (downward position) to the unstable equilibrium
+point x =[ 0, 0, 0, 0] (upward position). The system para-
+meters are shown in Table I, and this gives a1 = 0.0165,
+a2 = 0.0068, a3 = 0.0048, b1 = 0.4758, and b2 = 0.3057
+=== PAGE 3 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+HORIBE AND SAKAMOTO: NONLINEAR OPTIMAL CONTROL FOR SWING UP AND STABILIZATION OF THE ACROBOT 3
+TABLE I
+SYSTEM PARAMETER
+in (1). Note that the length from joint to COM for the arm 1
+is negative because the actuator is installed at the negative
+direction from the joint. Those parameters are estimated by
+system identiﬁcation (Appendix A).
+III. A N A L Y S I SO FT H EACROBOT SYSTEM AND SURVEY
+ON EXISTING CONTROL METHODS
+Generally, swinging up and stabilization of the Acrobot
+have been carried out separately in the swing-up phase and
+the stabilization phase, respectively. Before showing the main
+results by the stable manifold m ethod, existing stabilization
+methods are surveyed and simulated using the same para-
+meters as our experimental machine and show the difﬁculty
+to solve the swing-up and stabilization problem by a single
+controller. The stabilization control methods covered here
+are LQR, robust quadratic control [26], pseudolinearization
+method [23], partial feedback linearization method [28], and
+exact linearization based on the time-scale transformation [32].
+Note that since some of these methods cannot deal with the
+viscous friction, we assume τ2 as a control input in this section,
+i.e., μ1 = μ2 = 0, n = 1, and Kdc = 1f o r( 3 ) .
+To analyze the ROA by various stabilization methods,
+the equilibrium line deﬁned by
+E ={ xe ∈ R4 |∃ ue ∈ R s.t. f (xe) + g(xe)ue = 0}
+plays an important role. E is the set in the state space for
+which there exists a steady control input such that the links
+are at rest and, in the Acrobot system, it is speciﬁcally written,
+using the parameters in (1), as
+b1 sin(q1e) + b2 sin(q1e + q2e) = 0.
+In order to quantitatively compare the size of the ROA,
+the following value will be used :
+χ = max
+x0∈ROA
+χ, x0 =[ χ, 0, 0, 0]
+where
+ χ is the maximal value of initial q1 to be recovered
+by a controller when two links are in straight line at t = 0
+[q2(0) = 0].
+Fig. 2. ROA of the LQR with a weight matrix Q = I4×4 and R = 1
+on an zero angular-velocity slice and the equilibrium line of the Acrobot,
+χ = 0.0171.
+Fig. 3. ROA of the LQR with a weight matrix Q = I4×4 and R = 10−3
+for comparison with the parameters in [13],
+ χ = 0.7766.
+A. Linear Quadratic Regulator
+The ROA of an LQR controller is shown in Fig. 2. The red
+line is the equilibrium line E which is deﬁned earlier. It can be
+seen that the ROA exists along the equilibrium line, but it is
+very narrow in the q1-direction. Then,
+ χ = 0.013 is obtained
+for this controller.
+It should be noted that the size and the shape of the ROA
+essentially depend on system parameters. As a comparison,
+the ROA using the parameters in [13] is computed in Fig. 3 and
+χ = 0.7766 is obtained. For the ROAs in Figs. 2 and 3, Q is
+ﬁxed as I4×4 and R is determined from 10 −3, 10−2,..., 103
+to maximize
+ χ. This comparison indicates the difﬁculty of
+controlling our Acrobot.
+B. Robust Quadratic Stabilization [26]
+Linearizing the system (3) around x =[ 0, 0, 0, x4]T rather
+than [0, 0, 0, 0]T , the approximated system is derived as
+˙x =
+(
+A + Dx 24 E)x + Bu
+=== PAGE 4 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+4 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+Fig. 4. Robust quadratic controller,
+ χ = 0.035.
+Fig. 5. Pseudolinearization (the linearized part is stabilized by the LQR with
+weight matrix Q = I4×4 and R = 10−5),
+ χ = 0.00436.
+where A = ∂ f/∂x(0), B = g(0), D ∈ R4×1,a n d E ∈
+R1×4 are appropriate constant matrices. The robust quadratic
+stabilizing controller, which guarantees the stability for the
+linearized system under the condition of |x4|≤ δ, is obtained
+from the corresponding Riccati e quation. Following the man-
+ner in [26], we set the designing parameters as :
+δ = 2, Q = I4×4, R = 1,ϵ = 10−7,γ = 2
+and the resulting ROA is shown in Fig. 4. It is seen that the
+ROA is enlarged for all directions compared with the ROA by
+the LQR. In addition,
+ χ = 0.035 is obtained, which is two
+times larger than that of the LQR.
+C. Pseudofeedback Linearization [24]
+The concept of the pseudolinearization is employing a state
+and input transformation so that the linearized system is
+invariant on the equilibrium line E. This approach can enlarge
+the ROA along the equilibrium line; however, the performance
+is limited by the singularity in the input transformation around
+q2 =± 1.6 rad for our Acrobot. The result is in Fig. 5 and
+χ = 0.00436.
+Fig. 6. Partial feedback lineari zation with stable zero dynamics ( C1 = 0.5,
+C2 = 1, and the linearized part is stabilized by the LQR with weight matrix
+Q = I3×3 and R = 10−5),
+ χ = 0.0465.
+D. Partial Feedback Linearization With the Stable
+Zero Dynamics [27]
+The output functions with relative degree 3 for the Acrobot
+are given as follows [27] :
+σ = (a1 + a2 + 2a3 cos q2)˙q1 + (a2 + a3 cos q2)˙q2
+p = q1 + q2
+2 + a2 − a1
+√
+(a1 + a2)2 − 4a23
+× arctan
+(√
+a1 + a2 − 2a3
+a1 + a2 + 2a3
+tan q2
+2
+)
+. (4)
+Furthermore, the output function y = C1 p + C2σ yields the
+stable zero dynamics whenever C1 > 0a n d C2 > 0. Thus,
+the partial feedback linearization using this output function
+y converts the original system into a 3-D linear system and
+1-D stable nonlinear system, and a linear stabilizing controller
+for the linear part stabilizes the whole system. In [28], this
+approach is further extended using the Lyapunov method to
+design global stabilization controllers. However, this feedback
+linearization encounters a singularity, and the enlargement of
+the ROA is restricted as shown in Fig. 6. This method gives
+χ = 0.0465 which is the highest value in the four controllers
+compared here, but swing up is not possible. This singularity
+issue is also reported in [28].
+E. Exact Linearization With Time-Scale Transformation [32]
+Taking a partial feedback linearization for q2
+u =− g4(x)−1( f4(x) + v)
+where v is a new input, the system is converted into
+˙x = h(x) + l(x)v
+where
+h(x) =
+⎡
+⎢⎢⎢⎣
+x3
+x4
+f3(x) − f4(x)g3(x)
+g4(x)
+0
+⎤
+⎥⎥⎥⎦, l(x) =
+⎡
+⎢⎢⎢⎣
+0
+0
+g3(x)
+g4(x)
+1
+⎤
+⎥⎥⎥⎦.
+=== PAGE 5 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+HORIBE AND SAKAMOTO: NONLINEAR OPTIMAL CONTROL FOR SWING UP AND STABILIZATION OF THE ACROBOT 5
+Fig. 7. Exact linearization with time transformation (the linearized part
+is stabilized by the LQR with weight matrix Q = I4×4 and R = 106),
+χ = 0.0157.
+Deﬁne a new time-scale τ as
+dt
+dτ = a1 + a2 + 2a3 cos q2 =: s(x).
+Then, for the system in the new time-scale τ, one obtains
+dx
+dτ = h(x)s(x)x + l(x)s(x)v
+in which the function p in (4) has relative degree 4. Thus,
+the feedback linearization can transform the whole system into
+a linear one. However, singular points exist near the origin, and
+the ROA is not enlarged as shown in Fig. 7 and
+ χ = 0.0157.
+F. R e m a r k s
+From Figs. 2–7, we have seen the difﬁculty to enlarge
+the ROA by analytical approaches. This difﬁculty is mainly
+from singularities in the feedback linearizations. We have
+conﬁrmed, however, that for the Acrobot in [13], the above-
+mentioned approaches indeed enlarge the ROA and the
+interconnection and damping assignment passivity-based
+method [33] even successfully swings up and stabilizes the
+Acrobot.
+IV . STABLE MANIFOLD METHOD FOR THE
+HAMILTON –JACOBI EQUATION
+In this section, we brieﬂy review the stable manifold method
+proposed in [35] and [36] for numerically solving the HJEs.
+It is shown that the stabilizing solution of an HJE is equivalent
+to a stable manifold of the Hamiltonian system associated
+with the HJE [35]. The stable manifold method consists of an
+iterative calculation algorithm to compute ﬂows on the stable
+manifold of the Hamiltonian system. The details of this section
+and the background mathematics, such as stable manifold
+theory and other methods for computing stable manifold, can
+be found in [36] and [58]–[67].
+A. Hamilton–Jacobi Equation and Stable Manifold
+Let us consider the optimal control problem for the
+following nonlinear afﬁne system with a quadratic cost
+function J :
+⎧
+⎨
+⎩
+˙x = f (x) + g(x)u, x(0) = x0
+J = 1
+2
+∫ ∞
+0
+(xT Qx + uT Ru)dt (5)
+where x ∈ Rn, u ∈ Rm , R ∈ Rn×m ,a n d Q ∈ Rn×n are
+positive-deﬁnite matrices. We also assume that f (·) : Rn →
+Rn with f (0) = 0a n d g(·) : Rn → R are all C∞.I ti st h e n
+possible to write f (x) = Ax + O(|x|2), g(x) = B + O(|x|)
+with real matrices A ∈ Rn×n and B ∈ Rn×m .
+Let us denote ¯R(x) = g(x)R−1g(x)T . Applying the
+dynamic programming to the optimal control problem (5),
+an HJE is derived as
+(HJ) H(x, p) = pT f (x) − 1
+2 pT ¯R(x)p + 1
+2 xT Qx = 0
+where p1 = ∂V/∂x1,..., pn = ∂V/∂xn. A solution V(x)
+of (HJ) is said to be the stabilization solution of (HJ) if x =
+0 is an asymptotically stable equilibrium of the vector ﬁeld
+∂ H
+∂p (x, p(x)),w h e r ep(x) = (∂V/∂x)T (x).
+Suppose V(x) is a (not necessarily stabilizing) solution
+of (HJ). Then, the set
+/Lambda1V ={ (x, p)|p = ∂V/∂x(x)}
+is invariant under the ﬂow of the associated Hamiltonian
+system derived from (HJ)
+⎧
+⎪⎪⎪⎪⎪⎪⎨
+⎪⎪⎪⎪⎪⎪⎩
+˙x = ∂ H
+∂p
+T
+(x, p) = f (x) − ¯R(x)p
+˙p =− ∂ H
+∂x
+T
+(x, p)
+=− ∂ f
+∂x
+T
+(x)p + ∂( pT ¯R(x)p)
+∂x
+T
+− Qx .
+(6)
+Conversely, if an n-dimensional manifold /Lambda1 in the
+(x, p)-space is invariant under (6) and, at a point (x0, p0),
+the canonical projection π : (x, p) ↦→ x on /Lambda1 is surjective,
+then /Lambda1 possesses the Lagrangian submanifold property and
+there exists a solution V(x) of (HJ) deﬁned in a neighborhood
+of x0. In addition, if /Lambda1 contains (x0, p0) = (0, 0) and the
+Hamiltonian ﬂow (6) restricted on /Lambda1 is asymptotically stable
+around x = 0, then, the solution V(x) is the stabilizing
+solution for (HJ). This is a sufﬁcient condition for the existence
+of the stabilizing solution for (HJ), and in what follows,
+the condition is written in terms of the theory of Riccati
+equations.
+Let us consider an algebraic Riccati equation
+(RIC) PA + AT P − P ¯R(0)P + Q = 0
+which is a linearization of (HJ). A symmetric matrix P is said
+to be the stabilizing solution of (RIC) if it satisﬁes (RIC), and
+A− ¯R(0)P is stable, namely, all the eigenvalues lie in the open
+left half-plane of the complex plane. Suppose that the Riccati
+equation (RIC) has the stabilizing solution P and denotes W
+as the solution of the following Lyapunov equation :
+(A − ¯R(0)P)W + W(A − ¯R(0)P)T = ¯R(0)
+=== PAGE 6 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+6 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+where A − ¯R(0)P is stable. It can be shown that using the
+linear symplectic transformation by
+T =
+[ IW
+PP W + I
+]
+(7)
+the linear part of (6), which is a Hamiltonian matrix
+Ham =
+[ A − ¯R(0)
+Q −AT
+]
+is block-diagonalized as
+T−1HamT =
+[A − ¯R(0)P 0
+0 −(A − ¯R(0)P)T
+]
+.
+It is then shown, from the stable manifold theory, that there
+exists an n-dimensional invariant manifold /Lambda1 deﬁned in a
+neighborhood of the origin for (6) and /Lambda1 is a Lagrangian
+submanifold on which the canonical projection is surjective.
+Thus, there exists a function V(x) deﬁned in a neighbor-
+hood of x = 0 satisfying (HJ) and the vector ﬁeld f (x) −
+¯R(x)(∂V/∂x)T (x) is locally asymptotically stable at x = 0,
+namely, V(x) is the stabilizing solution of (HJ). In other
+words, if the Riccati equation (RIC) has the stabilizing solu-
+tion P, there exists, locally around the origin, the stabilizing
+solution V(x) to (HJ) with (∂2 V/∂x2)(0) = P,a n d p =
+(∂V/∂x)T (x) is an n-dimensional stable manifold of (6).
+B. Stable Manifold Method
+From Section IV-A, one knows that then-dimensional stable
+manifold p = p(x) in (6) gives the optimal control for (5) as
+u =− ¯R(x)p(x) (8)
+and the solution of (HJ) itself does not need to be obtained.
+In this section, we present an iterative computational algorithm
+in [35] for approximating solutions on a stable manifold.
+Let us consider a system of ode of the following form:
+/Sigma1 :
+{
+˙x = F1x + h1(x, y)
+˙y = F2 y + h2(x, y) (9)
+where x ∈ Rn1 , y ∈ Rn2 .
+Assumption 1:
+1) F1 and F2 are real constant matrices with appropriate
+dimensions, and F1 and −F2 are stable.
+2) h1 and h2 are C∞ functions vanishing at the origin with
+their ﬁrst derivatives.
+Let us deﬁne the sequences {xk(t,ξ) } and {yk(t,ξ) } by
+⎧
+⎪⎪⎨
+⎪⎪⎩
+xk+1(t) = eF1tξ +
+∫ t
+0
+eF1(t−s)h1(xk(s), yk(s)) ds
+yk+1(t) =−
+∫ ∞
+t
+eF2(t−s)h2(xk(s), yk(s)) ds
+(10)
+x0 = eF1tξ, y0 = 0 (11)
+with k = 0, 1, 2,... and arbitrary ξ ∈ Rn1 . Then, the following
+theorem holds.
+Theorem 1: The sequences xk(t,ξ) and yk(t,ξ) are the
+convergent functions of t to zero for sufﬁciently small |ξ|,
+that is, xk(t,ξ) , yk(t,ξ) → 0a s t →∞ for all k = 0, 1, 2,... .
+Furthermore, xk(t,ξ) and yk(t,ξ) are uniformly convergent
+to a solution of (9) on [0,∞) as k →∞ .L e t x(t,ξ)
+and y(t,ξ) be the limit functions of xk(t,ξ) and pk(t,ξ) ,
+respectively. Then, x(t,ξ) and y(t,ξ) are the solution on the
+stable manifold of (9), that is, x(t,ξ) , y(t,ξ) → 0a s t →∞ .
+This theorem states that one can approximate ﬂows on the
+stable manifold of (9) by the sequence (10).
+We apply the algorithm in (10) and (11) to the Hamiltonian
+system after block diagonalization with T in (7)
+[ ˙x′
+˙p′
+]
+=
+[A − ¯R(0)P 0
+0 −(A − ¯R(0)P)T
+][ x′
+p′
+]
++ higher order terms (12)
+where
+[
+x′
+p′
+]
+= T−1 [ xp ],t og e tx′k(t,ξ) and p′k(t,ξ) .T h eﬂ o w s
+on the stable manifold in the original coordinates are given by
+[xk(t,ξ)
+pk(t,ξ)
+]
+= T
+[x′k(t,ξ)
+p′k(t,ξ)
+]
+.
+If one eliminates t,ξ from x = xk(t,ξ) and p = pk(t,ξ) ,
+the relation p = πk(x) will serve as an approximation of
+(∂V/∂x)(x).
+The stable manifold method for the optimal control design
+is summarized as follows.
+1) Apply the iteration (10) and (11) for (12) to get a set
+/Omega1k ={ (xk(t,ξ) , pk(t,ξ) )| t > t0,|ξ|≪ 1} (13)
+where t0 is a negative value (see [36] for the use of
+negative t0).
+2) Obtain a function πk(x) such that p = πk(x) approxi-
+mates the set /Omega1k .
+3) The kth approximation of the optimal control is given
+by u =− ¯R(x)πk(x).
+Remarks:
+1) The use of negative t0 is to enlarge the domain of /Omega1k so
+that the function πk(x) covers the domain of interest for
+the control problem, which is based on the invariance
+property of the stable manifold.
+2) It is necessary to obtain /Omega1k with uniformly distributed
+data in x-space in order, for the function πk(x),t ow e l l
+approximate the stable manifold. To this end, in [38],
+the use of a variational method is proposed.
+3) πk(x) can be obtained by either functional ﬁtting using
+polynomials or multidimen sional interpolation.
+4) The accuracies of each solution (xk(t,ξ) , pk(t,ξ) )
+and function πk(x) are examined by the value of
+Hamiltonian H(x, p) in (HJ).
+The advantages of the stable manifold are that it is a
+numerically iterative algorithm that is easy to implement in
+computer and that it computes solutions on a stable manifold
+with an arbitrary accuracy an d arbitrary length (as long as
+the solution exists). Several challenges still exist in the stable
+manifold method, for example, dimensionality. The subsequent
+sections, however, show that it provides a design framework
+that is effective in computation, accuracy, and practicality by
+showing simulation and experimental results for the optimal
+control of the Acrobot.
+=== PAGE 7 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+HORIBE AND SAKAMOTO: NONLINEAR OPTIMAL CONTROL FOR SWING UP AND STABILIZATION OF THE ACROBOT 7
+Fig. 8. Approximated stable manif old and the ROA with the nonlinear
+optimal controller.
+V. C ONTROLLER DESIGN
+In this section, the stable manifold method described in
+Section IV is applied to the Acrobot system. Our objective
+is to design a stabilizing controller that is capable to swing
+the Acrobot up from the downward position and stabilize it
+vertically with a continuous control law without switching.
+To achieve this goal, the stable manifold is calculated in
+a sufﬁciently large domain to include the downward and
+upward positions. Following the method in [35] and [36] and
+a variational method in [38] (see "Remarks" in Section IV),
+a number of trajectories on the stable manifold are calculated
+to cover the domain of interest. The feedback controller is
+obtained by approximating the computed stable manifold with
+polynomial functions (see Fig. 8 for a schematic explanation).
+A. Stable Manifold Computation for Swing Up
+The weighting matrices Q and R in (5) are chosen as
+follows considering a maxi mum input voltage and stability
+by the corresponding LQR in the linear domain :
+Q = diag[0.001, 0.1, 0.0005, 0.1], R = 1.
+The closed-loop poles λ of the linearized system with the
+weighting matrices are obtained as
+λ =− 13.37, −5.35, −4.92, −4.64.
+In this approach, trajectories xk(t,ξ) on the stable manifold
+are numerically computed with given ξ′s in (11). By assigning
+a large number of ξ′s and using a negative t0 and variational
+method [38], a trajectory xk(t,ξ) that passes through the
+downward position is successfully obtained. The iteration
+number k of (10) is decided to satisfy the required accuracy.
+Recall that if an objective traject ory is on the stable manifold,
+the Hamiltonian H(x, p) in (HJ) is zero throughout the whole
+trajectory; therefore, we can use the Hamiltonian value as a
+measure of the accuracy of approximation. We set k = 15, and
+the maximum value of the Hamiltonian along the calculated
+trajectories is 10 −6, which shows that the stable manifold is
+computed accurately.
+Remarks on the Nonuniqueness of the Solutions for HJE
+As a matter of fact, we have found two ξ values for which
+trajectories xk(t,ξ) reach the downward position. This means
+Fig. 9. Multiple swing-up trajectories on the stable manifold (blue
+line: Trajectory 1 and red dashed line: Trajectory 2).
+that there are more than 1 stabilizing feedback controllers that
+satisfy the HJE and bring the Acrobot from the downward
+position. These phenomena are known to be the nonuniqueness
+of solution of an HJE [68] and have been observed in a
+physical system in [37], [38], and [69]. In [38], it is shown
+by experiments that two controllers satisfying the same HJE
+swing up and stabilize an inverted pendulum with totally
+different trajectories.
+These two trajectories are shown in Fig. 9 as a blue
+line (Trajectory 1) and a red dashed line (Trajectory 2).
+The swing-up motions in two trajectories are shown
+in Figs. 10 and 11. In both trajectories, it is observed that
+the ﬁrst arm moves in the reverse direction from the origin
+(˙q1 > 0), and then, it crosses ˙q1 = 0 and converges to zero,
+that is, the Acrobot swings up successfully using reaction,
+keeping the control inputs low. On Trajectory 1, one can see
+that the Acrobot uses a reaction of its ﬁrst arm to swing
+up. The same manner is in Trajectory 2, but the motion
+of the second arm is more comp licated compared with the
+former. Swinging up using reaction has been observed in the
+literature [21], [70], and is considered as an essential motion
+for this system.
+Note that the stable manifold as an n-dimensional manifold
+in the 2n-dimensional space is unique, but when it is projected
+on the base space x, a multivalued function can be obtained.
+To see which one of the controllers is optimal, one has to
+compute the values of cost function, and in this case, they
+are 18.50 (Trajectory 1) and 28.01 (Trajectory 2), and thus,
+we conclude that Trajectory 1 is closer to be optimal. In what
+follows, we will use Trajectory 1 to construct a feedback
+controller. We also mention that although Trajectory 1 is more
+optimal, both of them are at least locally optimal (see [38]
+for more detail on nonunique solutions of an HJE and their
+geometry).
+=== PAGE 8 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+8 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+Fig. 10. Swing-up motion (Trajectory 1) obtained by the st able manifold method (see the supplementary movie clip).
+Fig. 11. Swing-up motion (Trajectory 2) obtained by the st able manifold method (see the supplementary movie clip).
+We also calculate a number of trajectories, as shown
+in Fig. 12. The blue thick line in Fig. 12 is Trajectory 1 from
+the downward position ( x =[ ±π, 0, 0, 0]) to the origin, and
+there are a number of trajectories around Trajectory 1 that
+form a part of stable manifold corresponding to /Omega1k in (13).
+B. Polynomial Form Feedback Controller Design
+After computing the numerical data x(t) = xk(t,ξ) and
+p(t) = pk(t,ξ) of /Omega1k in (13), the relation between them
+p = πk(x), which express the stable manifold, can be
+obtained in various ways. In this paper, the optimal feedback
+controller (8) is directly a pproximated via polynomial ﬁtting.
+Let us denote a polynomial feedback controller whose order
+is 7th for x1, x2 and 5th for x3, x4 as
+u(x) =
+∑
+0≤|α|≤7
+cα1...α4 xα11 ... xα44 (14)
+where α = (α1,...,α 4) is a multiindex, and each component
+αi is an integer satisfying
+0 ≤ α1,α 2 ≤ 7, 0 ≤ α3,α 4 ≤ 5. (15)
+The matrix representation of (14) is given as
+u(x) = Cpol Z(x) (16)
+where
+Cpol =[ c1 c2 ··· cm]∈ Rm
+Z(x) =
+[
+x1 ··· xα11 xα22 xα33 xα44 ··· ]T ∈ Rm
+with m = 192 subject to (15) and |α|≤ 7. Here, Z: R4 →
+Rm is an m-dimensional vector function whose elements
+are monomials of degrees 1 ∼7 in four variables. Under the
+above-mentioned condition, the coefﬁcient matrix Cpol of the
+polynomial is obtained using the least square technique so that
+u(x) in (16) can be an approximation of the nonlinear optimal
+feedback controller (8).
+C. Nonlinear Observer
+The proposed controller (16) needs the information of
+all states for feedback. However, only angles q1 andq 2 are
+measured by the encoders, and angular velocities ˙q1 and ˙q2 are
+not available. Furthermore, the Coulomb friction at the second
+joint cannot be neglected, and a compensation for such a
+disturbance is necessary to enhance the robustness for actual
+experiments. We solve this problem by using a nonlinear
+observer. Our observer is called system variable-dependent
+Sylvester equation (VDSE) observer proposed in [71].
+=== PAGE 9 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+HORIBE AND SAKAMOTO: NONLINEAR OPTIMAL CONTROL FOR SWING UP AND STABILIZATION OF THE ACROBOT 9
+Fig. 12. Optimal swing-up trajectory (bl ue thick) and its neighbor trajectories
+(light blue) on the stable manifold.
+This observer is a nonlinear extension of the celebrated
+Luenberger observer [72] to nonlinear systems by taking
+advantage of the analytic solution of Sylvester equations [73].
+This observer has a remarkabl e advantage that the nonlinear
+observer gain is obtained analytically and, thus, advantageous
+in terms of computational cost in implementation.
+Let us assume that the disturbance at the second joint fd is
+applied to τ2 in (2) which is modeled as
+fd(˙q2) =− d2 sign(˙q2) (17)
+where d2 is a constant. Deﬁne the extended states ¯x =
+[x, d2]T =[ q1, q2, ˙q1, ˙q2, d2]T , including disturbance con-
+stant d2. In the design of a VDSE observer, system (3) is
+rewritten in a so-called state-dependent linear form as
+˙¯x = F(¯x, u)x + bu, y = H ¯x
+where F(¯x, u), b,a n d H are given in Appendix B. Note that
+the state-dependent linear representation is not unique, but
+(F(¯x, u), H ) has to be observable for all ¯x, u. Then, the VDSE
+observer is given as
+˙ˆ¯x = f (ˆ¯x) + g(ˆ¯x)u + L(ˆ¯x, u)(y − H ˆ¯x)
+L(ˆ¯x) = X(ˆ¯x, u)−1 B
+where y is an output of the system y = H ¯x =[ x1, x2], ˆ¯x is
+the states of the observer, and H ˆ¯x is an output of the observer
+ˆy = H ˆx =[ˆx1, ˆx2]T . L(ˆ¯x) is the observer gain, and X(¯x, u) is
+a positive deﬁnite solution of the following Sylvester equation:
+X(¯x, u)F(¯x, u) = AX (¯x, u) + BH
+depending on system variables, where A and B are design
+parameters with (A, B) being controllable. The solution of this
+Fig. 13. ROA for the proposed nonlinear state feedback controller on the
+zero angular-velocity slice.
+Sylvester equation is obtained analytically as in [73]. Here,
+we set the designing parameter of the VDSE as
+A = diag[−103 1 − 100 − 104 − 101 − 102]
+B =
+[10000
+00100
+]T
+.
+For more details on VDSE observers, see [71].
+Finally, the overall nonlinear feedback controller is con-
+structed by using the estimated value of the states with friction
+compensation as
+u(ˆ¯x) = Cpol Z(ˆx) + ˆd2
+nK dc
+sign(ˆx4) (18)
+where the ﬁrst term on the right is in (16) with x replaced by ˆx.
+VI. S IMULATION RESULTS
+A number of simulations validate the effectiveness of the
+proposed controllers (16) and (18) designed in the previous
+section.
+A. State Feedback for Nominal System
+At ﬁrst, we simulate the optimal controller (16) in the ideal
+case where all the states are measurable and the Coulomb
+friction does not exist. We have compared the closed-loop
+trajectory from x =[ π, 0, 0, 0] with Trajectory 1 in Fig. 9,
+and good agreement has been conﬁrmed. This means that the
+accuracy of the polynomial ﬁtting using the data in Fig. 12
+for the stable manifold is sufﬁcient. For further study of this
+controller, the ROA is illustrated in Fig. 13. It is seen that
+the downward position x =[ π, 0, 0, 0] is included in the
+ROA. Note that this ﬁgure is the zero angular velocity slice
+of the ROA residing in 4-D space; although the ROA looks
+partitioned in the ﬁgure, it is actually connected (as described
+in Fig. 14).
+B. Output Feedback With VDSE Observer Under
+Perturbation
+Next, to see the robustness for real implementation,
+we simulate the proposed controller (18) for our model (3).
+=== PAGE 10 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+10 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+Fig. 14. Approximated stable manifold and the corresponding ROA in zero
+angular velocity slice.
+Fig. 15. Simulation: responses of stat es, input, and estimated disturbance
+under perturbation and disturbance.
+We include a number of parameter variations (± 5% for
+a1, a2, b1, ±5% for a3, b2,a n d±20% for μ1,μ 2)a n de x t e r n a l
+disturbance fd in (17) with d2 = 0.1o nt h es e c o n dj o i n tt os e e
+the robustness for the Coulomb friction. The initial condition
+of the system is the same as before, and the initial condition
+of the observer is set ˆx =[ π, 0, 0, 0, 0]. The time response
+of the simulation with the above-mentioned perturbation is
+shown in Fig. 15. Although the closed-loop trajectory is
+disturbed by the perturbation, the system converges to the
+origin from the downward position. This can be explained
+in Fig. 16. The trajectories calculated in Section V (light blue)
+and the closed-loop trajectory under the perturbations (blue)
+are plotted in Fig. 16. It is seen, compared with Fig. 12, that the
+closed-loop trajectory does not follow the optimal swing-up
+trajectory. It is, however, still on the stable manifold com-
+puted in Section V, and therefore, the controller provides an
+appropriate input attracting the states to the optimal trajectory.
+Fig. 16. Simulation: closed-loop traject ory under perturbation and distur-
+bance on the stable manifold.
+Fig. 17. Schematic of the Acrobot syst em: a single motor and two encoders
+are equipped to the Acrobot.
+We examine the robustness in the above-described manner
+with a number of perturbations before the actual experiment.
+However, the role of the nonlinear observer is also signiﬁcant
+to gain robustness by estimating disturbance and compensating
+it. Fig. 15 shows the estimated disturbance ˆd2. It is not 0.1 as
+we have set, which means that this compensation is not only
+for friction but also for model perturbations and uncertainties.
+VII. E XPERIMENTAL RESULT
+The real implementation of the proposed controller (18) is
+investigated in this section. The controller is applied to the
+Acrobot developed in our laboratory (see Fig. 1).
+The whole schematic is shown in Fig. 17. The second
+link is controlled by a dc servo motor (Tamagawa Seiki,
+=== PAGE 11 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+HORIBE AND SAKAMOTO: NONLINEAR OPTIMAL CONTROL FOR SWING UP AND STABILIZATION OF THE ACROBOT 11
+Fig. 18. Experiment: time response of the measured angles, estimated states,
+input, and estimated disturbance.
+TS1983) through the pulley and timing belt with a gear ratio
+of 14:48, while the ﬁrst link rotates freely. The dc motor is
+equipped with an ampliﬁer in which an inverting ampliﬁer
+circuit is conﬁgured with an operational ampliﬁer (TEXAS
+INSTRUMENTS, OPA541). The angle of the ﬁrst link is
+measured by a rotary encoder with a resolution of 1000 C/T,
+included in the servo motor. The angle of the second link is
+measured by an externally equipped rotary encoder (Tamagawa
+Seiki, OIS38, 2500 C/T). Both signals of those encoders
+are dealt with the FPGA counter. The control programs are
+written in LabVIEW and are implemented by using a real-time
+operation system, National Instruments (NI) CompactRIO.
+The sampling time and control period are both 1 ms, and
+zero-order hold is used in the discretization of the input.
+The experimental result is shown in Figs. 18 and 19. Here,
+the initial condition of the system is x(0) =[ π, 0, 0, 0] and
+that of the observer is set as ˆ¯x(0) =[ π, 0, 0, 0, 0].I ti s
+conﬁrmed that the swing up and stabilization is achieved in
+just two seconds by the proposed feedback controller (18), and
+the closed-loop trajectory is on the stable manifold all through
+the transition (see Fig. 19). Although the input is oscillating
+around 0 and angles q1 and q2 do not asymptotically converge
+to zero due to the friction, the system is practically stabilized
+at the upward position vertically.
+Fig. 20 shows the series of captured photographs of the
+swing-up motion. One can see the Acrobot swings up dexter-
+ously using its reaction. The ﬁrst link is rotated to the opposite
+direction to the origin, and then using the reaction, it moves
+Fig. 19. Experiment: closed-loop tr ajectory and the stable manifold
+trajectories.
+Fig. 20. Captured ﬁgures of the swing-up movement (see the supplementary
+movie clip).
+to the upward position so that the movement of the second
+link and the input value can be kept small (see Fig. 10).
+The video of this swing-up and stabilization experiment is
+available at [74].
+VIII. C ONCLUSION
+The swing-up and stabilization problem of the Acrobot have
+been investigated. We designed a nonlinear optimal controller
+=== PAGE 12 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+12 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+for the problem by means of the stable manifold method.
+The proposed single controller is capable to swing up and
+stabilize the Acrobot without switching. The Acrobot swings
+itself up by successfully using a reaction, which is essential
+optimal motion in order to keep the control input low. The
+effectiveness of the proposed controller is veriﬁed by a number
+of simulations and an experiment. To the best of our knowl-
+edge, this is the ﬁrst success for the swing-up and stabilization
+problem of a real Acrobot with a single continuous controller.
+During the design of the optimal controller via the stable
+manifold method, we have again encounter the issue of the
+nonuniqueness of the solutions of an HJE as in the pendulum
+swing-up problem [38], and the experiment was conducted
+with one of those.
+It should be noted that since the calculation of the stable
+manifold (which is equivalent to the calculation of stabilizing
+solution for the HJEs) is still an ongoing research and a
+tough task, we focused only on the swing-up and stabilization
+problem and calculated a part of the stable manifold. Hence,
+the controller only works in a restricted region.
+APPENDIX A
+PARAMETER ESTIMATION
+The system parameters of the Acrobot have to be estimated
+for the controller design. Some of parameter estimation tech-
+niques for the Acrobot are compared in [75]. Here, for the
+sake of simplicity, the system parameters of the Acrobot are
+estimated by the least square technique, which is described as
+follows.
+DC Motor: The equation is given by (2) where the effects
+of the counter electromotive force and the viscous friction of
+the second joint in μ2. We know that Kdc = 0.0160 Nm/V
+from the motor spec sheet.
+Second Link: From (1), take an equation corresponding to
+the second link with (2) to get
+(a2 + a3 cos q2)¨q1 + a2 ¨q2 + a3 ˙q21 sin q2
+− b2 sin(q1 + q2) =− μ2 ˙q2 − sign(˙q2)d2 + nK dcu (19)
+where u is an input voltage and −sign(˙q2)d2 is the Coulomb
+friction on the second joint.
+We assign the arbitrary input voltage u(t) and the relation
+of (19) at the kth sampling time can be written as
+V k2 /Theta12 = Wk2
+with
+/Theta12 =[ a2 a3 b2 μ2 d2]T
+V k2 = [¨q1 +¨q2 ¨q1 cos q2 +˙q21 sin q2
+···− sin(q1 + q2) ˙q2 sign(˙q2)
+]
+Wk2 = nK dcu.
+We deﬁne V2 ∈ Rns×5, W2 ∈ Rns×1 in which column vectors
+consist of V k2 , Wk2 for k = 1,..., ns ,w h e r ens is the number
+of sample time. Then, the least square estimation for /Theta1 is
+given by ˆ/Theta12 = (V T2 V2)−1V T2 W2. Here, the sampling rate
+of the measurement is set as 1 ms and the total sampling
+time is 50 s, that is, ns = 50 000. To remove a measurement
+noise, the measured values q1 and q2 a r eﬁ l t e r e db ya nz e r o
+phase Tchebyshef ﬁlter with a 20-Hz cutoff frequency. The
+velocities ˙q1 and ˙q2 and accelerations ¨q1 and ¨q2 are calculated
+by applying a central difference manner to the ﬁltered value
+of q1, q2. This estimation results in values a2 = 0.0068,
+a3 = 0.0048, b2 = 0.3057, μ2 = 0.0125, and d2 = 0.0728.
+First Link: Taking the equation for the ﬁrst link from (1)
+and combining (2), we have
+(a1 + a2 + 2a3 cos q2)¨q1 + (a2 + 2a3 cos q2)¨q2
+− a3(2˙q1 +˙q2)˙q2 sin q2 − b1 sin q1 − b2 sin(q1 + q2)
+=− μ1 ˙q1 − sign(˙q1)d1
+where μ1 is the total damping term on the ﬁrst joint and
+−sign(˙q1)d1 is a Coulomb friction. For the same input voltage
+used for the, we have at the kth sampling time
+V k1 /Theta11 = Wk1
+where
+/Theta11 =[ a1 b1 μ1 d1]T
+V k1 =[ ¨q1 − sin q1 ˙q1 −sign(˙q1)]
+Wk1 =− (a2 + 2a3 cos q2)¨q1 − (a2 + a3 cos q2)¨q2
++ a3
+(2˙q1 ˙q2 +˙q22) sin q2 + b2 sin(q1 + q2).
+Note that the parameters a2, a3, and b2 are already estimated
+for the second link, and we can use those values to compute
+Wk1 . Deﬁning V1 and W1 in the same manner for the second
+link, the least square estimated solution is given by ˆ/Theta11 =
+(V T1 V1)−1V T1 W1, from which we have obtained a1 = 0.0165,
+b1 = 0.4758, μ1 = 0.0055, and d1 = 0.0004. By direct
+calculations, the physical parameters, such as an inertia of a
+link, are calculated as in Table I.
+Note that the Coulomb friction is not considered in the con-
+troller design. Nevertheless, the value of d1 is small enough to
+be ignored, but the friction on the second joint is compensated
+by the nonlinear observer.
+APPENDIX B
+VDSE O BSERVER DESIGN
+The state-dependent representations of the Acrobot system
+used in the VDSE observer design are given by
+˙¯x = F(¯x, u)x + bu, y = H ¯x
+where
+F(¯x, u) =
+⎡
+⎢⎢⎢⎢⎣
+001 0 0
+0 0 010
+F31(x) F32(x, u) F33(x) F34(x) F35(x)
+F41(x) F42(x, u) F43(x) F44(x) F45(x)
+0 0 000
+⎤
+⎥⎥⎥⎥⎦
+b =
+⎡
+⎢⎢⎢⎢⎣
+0
+0
+g3(0)
+g4(0)
+0
+⎤
+⎥⎥⎥⎥⎦, H = [1000001000 ]
+=== PAGE 13 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+HORIBE AND SAKAMOTO: NONLINEAR OPTIMAL CONTROL FOR SWING UP AND STABILIZATION OF THE ACROBOT 13
+F31(x) =
+⎧
+⎪⎪⎨
+⎪⎪⎩
+a2b1 − a3b2 cos2 q2
+/Delta1(q2)
+sin q1
+q1
+(q1 ⁄= 0)
+a2b1 − a3b2 cos2 q2
+/Delta1(q2) (q1 = 0)
+F32(x, u) =
+⎧
+⎪⎪⎪⎪⎪⎪⎨
+⎪⎪⎪⎪⎪⎪⎩
+a3(˙q21 M12(q2) − σ1(q1, q2))
+/Delta1(q2)
+sin q2
+q2
++ g3(q2) − g3(0)
+q2
+u (q2 ⁄= 0)
+a3
+(
+˙q21 M12(q2) − σ1(q1, q2))
+/Delta1(q2) (q2 = 0)
+F33(x) =− a2μ1//Delta1(q2)
+F34(x) = a2a3(2˙q1 +˙q2) sin q2 + μ2 M12(q2)
+/Delta1(q2)
+F35(x) = sign(˙q2)g3(q2)/(nK dc)
+F41(x) =
+⎧
+⎨
+⎩
+C41(x)sin q1
+q1
+(q1 ⁄= 0)
+C41(x)( q1 = 0)
+C41(x) = σ2(q2) cos q2 − b1 M12(q2)
+/Delta1(q2)
+F42(x, u) =
+⎧
+⎨
+⎩
+C42(x)sin q2
+q2
++ g4(q2) − g4(0)
+q2
+u (q2 ⁄= 0)
+C42(x)( q2 = 0)
+C42(x) = a3 ˙q1(˙q1 M11(q2) + 2˙q2 M12(q2)) − σ2(q2) cos q1
+/Delta1(q2)
+F43(x) = M12(q2)μ1//Delta1(q2)
+F44(x) =− a3 ˙q2 sin q2 M12(q2) + μ2 M11(q2)
+/Delta1(q2)
+F45(x) = sign(˙q2)g4(q2)/(nK dc)
+/Delta1(q2) = a1a2 − a23 cos q2
+σ1(q1, q2) = b2 cos q1 cos q2
+σ2(q2) = b2(a1 + a3 cos q2).
+REFERENCES
+[1] Y . Liu and H. Yu, “A survey of underactuated mechanical systems,” IET
+Control Theory Appl. , vol. 7, no. 7, pp. 921–935, May 2013.
+[2] M. Reyhanoglu, A. J. van der Sc haft, N. H. McClamroch, and
+I. Kolmanovsky, “Dynamics and control of a class of underactuated
+mechanical systems,” IEEE Trans. Autom. Control , vol. 44, no. 9,
+pp. 1663–1671, Sep. 1999.
+[3] J. Hauser, S. Sastry, and G. Meyer, “Nonlinear control design for
+slightly non-minimum phase systems: Application to V/S TOL aircraft,”
+Automatica, vol. 28, no. 4, pp. 665–679, 1992.
+[4] H. Arai and S. Tachi, “Position control of manipulator with passive joints
+using dynamic coupling,” IEEE Trans. Robot. Autom. , vol. 7, no. 4,
+pp. 528–534, Aug. 1991.
+[5] O. Egeland, M. Dalsmo, and O. J. Sørdalen, “Feedback control of a
+nonholonomic underwater vehicle with c onstant desired conﬁguration,”
+Int. J. Robot. Res. , vol. 15, no. 1, pp. 24–35, 1996.
+[6] P. X. M. La Hera, L. B. Freidovich, A. S. Shiriaev, and U. Mettin,
+“New approach for swinging up the Furuta pendulum: Theory
+and experiments,” Mechatronics, vol. 19, no. 8, pp. 1240–1250,
+2009.
+[7] L. Freidovich, A. Robertsson, A. Shiriaev, and R. Johansson, “Peri-
+odic motions of the Pendubot via virtual holonomic constraints:
+Theory and experiments,” Automatica, vol. 44, no. 3, pp. 785–791,
+2008.
+[8] X. Xin and Y . Liu, Control Design and Analysis for Underactuated
+Robotic Systems. London, U.K.: Springer-Verlag, 2014.
+[9] H. Arai, K. Tanie, and N. Shiroma, “Nonholonomic control of a three-
+DOF planar underactuated manipulator,” IEEE Trans. Robot. Autom. ,
+vol. 14, no. 5, pp. 681–695, Oct. 1998.
+[10] C. D. Petersen, F. Leve, M. Flynn, and I. Kolmanovsky, “Recovering
+linear controllability of an underactua ted spacecraft by exploiting solar
+radiation pressure,” J. Guid., Control, Dyn., vol. 39, no. 4, pp. 826–837,
+2016.
+[11] N. M. Horri, S. Hodgart, and P. Palmer, “Practical implementation
+of attitude-control algorithms fo r an underactuated satellite,” J. Guid.,
+Control, Dyn., vol. 35, no. 1, pp. 40–45, 2012.
+[12] A. Isidori, Nonlinear Control Systems , 3rd ed. New York, NY , USA:
+Springer-Verlag, 1995.
+[13] M. W. Spong, “The swing up control problem for the Acrobot,” IEEE
+Control Syst., vol. 15, no. 1, pp. 49–55, Feb. 1995.
+[14] X. Xin and T. Yamasaki, “Energy-ba sed swing-up control for a remotely
+driven acrobot: Theoretical and experimental results,” IEEE Trans.
+Control Syst. Technol., vol. 20, no. 4, pp. 1048–1056, Jul. 2012.
+[15] X. Z. Lai, J. H. She, S. X. Yang, and M. Wu, “Comprehensive uniﬁed
+control strategy for underactua ted two-link manipulators,” IEEE Trans.
+Syst., Man, Cybern. B. Cybern. , vol. 39, no. 2, pp. 389–398, Apr. 2009.
+[16] A. D. Mahindrakar and R. N. Banavar, “A swing-up of the acrobot
+based on a simple pendulum strategy,” Int. J. Control, vol. 78, no. 6,
+pp. 424–429, 2005.
+[17] X.-Z. Lai, J.-H. She, S. X. Yang, and M. Wu, “Stability analysis
+and control law design for acrobots,” in Proc. IEEE Int. Conf. Robot.
+Automat., May 2006, pp. 745–750.
+[18] X.-Z. Lai, S. X. Yang, J.-H. She , and M. Wu, “Singularity avoidance for
+acrobots based on fuzzy-control strategy,” Robot. Auton. Syst. , vol. 57,
+no. 2, pp. 202–211, 2009.
+[19] A. Zhang, J. She, X. Lai, and M. Wu, “Motion planning and tracking
+control
+for an acrobot based on a rewinding approach,” Automatica,
+vol. 49, no. 1, pp. 278–284, 2013.
+[20] A. Majumdar, A. A. Ahmadi, and R. Tedrake, “Control design along
+trajectories via sum of squares optimization,” in Proc. IEEE Int. Conf.
+Robot. Automat., 2013, pp. 4054–4061.
+[21] S. C. Duong, E. Uezato, H. Kinjo, and T. Yamamoto, “Intelligent
+control strategies for the acrobot using neurocontroller optimized by
+genetic algorithm,” SICE J. Control, Meas., Syst. Integr. , vol. 2, no. 5,
+pp. 317–324, 2009.
+[22] S. C. Brown and K. M. Passino, “Intelligent control for an acrobot,”
+J. Intell. Robot. Syst. , vol. 18, no. 3, pp. 209–248, 1997.
+[23] D. E. Davison and S. A. Bortoff, “Sta bilization using pseudolinearization
+and high-gain feedback,” Automatica, vol. 33, no. 2, pp. 245–251, 1997.
+[24] S. A. Bortoff, “Approximate state-feedback linearization using spline
+functions,” Automatica, vol. 33, no. 8, pp. 1449–1458, 1997.
+[25] S. A. Bortoff, “Advanced nonlinear r obotic control using digital signal
+processing,” IEEE Trans. Ind. Electron. , vol. 41, no. 1, pp. 32–39,
+Feb. 1994.
+[26] X. Xin and M. Kaneda, “A robus t control approach to the swing up
+control problem for the acrobot,” in Proc. IEEE/RSJ Int. Conf. Intell.
+Robots Syst., Oct./Nov. 2001, pp. 1650–1655.
+[27] J. W. Grizzle, C. H. Moog, and C. C hevallereau, “Nonlinear control of
+mechanical systems with an unactuated cyclic variable,” IEEE Trans.
+Autom. Control, vol. 50, no. 5, pp. 559–576, May 2005.
+[28] J. Zikmund, S. Celikovsky, and C. H. Moog, “Nonlinear control design
+for the acrobot,” in Proc. 3rd IFAC Symp. Syst. Structure Control, 2007,
+pp. 446–451.
+[29] R. Olfati-Saber, “Control of underactuated mechanical systems with two
+degrees of freedom and symmetry,” in Proc. Amer. Control Conf., 2000,
+pp. 4092–4096.
+[30] R. Olfati-Saber, “Normal forms for underactuated mechanical sys-
+tems with symmetry,” IEEE Trans. Autom. Control , vol. 47, no. 2,
+pp. 305–308, Feb. 2002.
+[31] S. S. Willson, P. Mullhaupt, and D. Bonvin, “Quotient method for
+controlling the acrobot,” in Proc. 48th IEEE Conf. Decision Control ,
+Dec. 2009, pp. 1770–1775.
+[32] A. Saito, K. Sekiguchi, and M. Sampei, “Exact linearization by time
+scale transformation based on relative degree structure of single-
+input nonlinear systems,” in Proc. 49th IEEE Conf. Decision Control ,
+Dec. 2010, pp. 5408–5413.
+[33] A. D. Mahindrakar, A. Astolﬁ, R. Ortega, and G. Viola, “Further
+constructive results on interconnection and damping assignment control
+of mechanical systems: The Acrobot example,” Int. J. Robust Nonlinear
+Control, vol. 16, no. 14, pp. 671–685, 2006.
+[34] M. D. Berkemeier and R. S. Fearing, “Tracking fast inverted trajectories
+of the underactuated Acrobot,” IEEE Trans. Robot. Autom. , vol. 15,
+no. 4, pp. 740–750, Aug. 1999.
+[35] N. Sakamoto and A. J. van der Schaft, “Analytical approximation
+methods for the stabilizing solution of the Hamilton–Jacobi equation,”
+IEEE Trans. Autom. Control, vol. 53, no. 10, pp. 2335–2350, Nov. 2008.
+=== PAGE 14 ===
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+14 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY
+[36] N. Sakamoto, “Case studies on the application of the stable manifold
+approach for nonlinear optimal control design,” Automatica, vol. 49,
+no. 2, pp. 568–576, Feb. 2013.
+[37] R. Fujimoto and N. Sakamoto, “The stable manifold approach for
+optimal swing up and stabilization of an inverted pendulum with input
+saturation,” in Proc. IFAC World Congr., 2011, pp. 8046–8051.
+[38] T. Horibe and N. Sakamoto, “Optim al swing up and stabilization control
+for inverted pendulum via stable manifold method,” IEEE Trans. Control
+Syst. Technol., vol. 26, no. 2, pp. 708–715, Mar. 2018.
+[39] K. Ishikawa and N. Sakamoto, “Optimal control for control moment
+gyros—Center-stable manifold approach,” in Proc. 51th IEEE Conf.
+Decision Control, Dec. 2014, pp. 5874–5879.
+[40] N. Sakamoto, “A recent progress in the optimal control design under
+various constraints,” in Proc. IFAC Conf. Manugacturing, Manage.,
+Control, 2013, pp. 1522–1527.
+[41] A. T. Tran and N. Sakamoto, “A ge neral framework for constrained
+optimal control based on stable manifold method,” in Proc. IEEE 55th
+Conf. Decision Control, Dec. 2016, pp. 4886–4893.
+[42] A. T. Tran, S. Suzuki, and N. Sakamoto, “Nonlinear optimal control
+design considering a class of system constraints with validation on a
+magnetic levitation system,” IEEE Control Syst. Lett. , vol. 1, no. 2,
+pp. 418–423, Oct. 2017.
+[43] H. Umeda, N. Sakamoto, Y . Maeyama, and Y . Umemura, “Optimal
+controller designs satisfying state constraints,” in Proc. SICE Annu.
+Conf., 2011, pp. 376–379.
+[44] C. O. Aguilar and A. J. Krener, “Numerical solutions to the Bellman
+equation of optimal control,” J. Optim. Theory Appl. , vol. 160, no. 2,
+pp. 527–552, Feb. 2014.
+[45] E. G. Al’Brekht, “On the optimal stabilization of nonlinear systems,”
+J. Appl. Math. Mech. , vol. 25, no. 5, pp. 1254–1266, 1961.
+[46] M. D. S. Aliyu, “An approach for solving the Hamilton–Jacobi–Isaacs
+equation (HJIE) in nonlinear H∞ control,” Automatica, vol. 39, no. 5,
+pp. 877–884, 2003.
+[47] M. D. S. Aliyu, “A transformation approach for solving the
+Hamilton–Jacobi–Bellman equation in H2 deterministic and stochastic
+optimal control of afﬁne nonlinear systems,” Automatica, vol. 39, no. 7,
+pp. 1243–1249, 2003.
+[48] R. W. Beard and T. W. McLain, “Successive Galerkin approximation
+algorithms for nonlinear optimal and robust control,” Int. J. Control,
+vol. 71, no. 5, pp. 717–743, 1998.
+[49] R. W. Beard, G. N. Saridis, and J . T. Wen, “Galerkin approximations
+of the generalized Hamilton–Jacobi–Bellman equation,” Automatica,
+vol. 33, no. 12, pp. 2159–2177, 1997.
+[50] S. C. Beeler, H. T. Tran, and H. T. Banks, “Feedback control method-
+ologies for nonlinear systems,” J. Optim. Theory Appl. , vol. 107, no. 1,
+pp. 1–33, Oct. 2000.
+[51] G. Kreisselmeier and T. Birkhölzer, “Numerical nonlinear regulator
+design,” IEEE Trans. Autom. Control , vol. 39, no. 1, pp. 33–46,
+Jan. 1994.
+[52] D. L. Lukes, “Optimal regulation of nonlinear dynamical systems,” SIAM
+J. Control Optim. , vol. 7, no. 1, pp. 75–100, 1969.
+[53] J. Markman and I. N. Katz, “An iterative algorithm for solving
+Hamilton–Jacobi type equations,” SIAM J. Sci. Comput. , vol. 22, no. 1,
+pp. 312–329, 2000.
+[54] C. P. Mracek and J. R. Cloutier, “Control designs for the nonlinear
+benchmark problem via the state- dependent Riccati equation method,”
+Int. J. Robust Nonlinear Control, vol. 8, nos. 4–5, pp. 401–433, 1998.
+[55] C. Navasca and A. J. Krener, “Patchy solutions of
+Hamilton–Jacobi–Bellman partial differential equations,” in Modeling,
+Estimation and Control (Lecture Notes in Control and Information
+Sciences), vol. 364. Berlin, Germany: Springer, 2007, pp. 251–270.
+[56] T. Ohtsuka, “Solutions to the Ham ilton–Jacobi equation with algebraic
+gradients,” IEEE Trans. Autom. Control, vol. 56, no. 8, pp. 1874–1885,
+Aug. 2011.
+[57] T. Horibe and N. Sakamoto, “Swi ng up and stabilization of the Acrobot
+via nonlinear optimal control based on stable manifold method,” in Proc.
+10th IFAC Symp. Nonlinear Control Syst. , 2016, pp. 380–385.
+[58] R. Abraham and J. E. Marsden, Foundations Of Mechanics , 2nd ed.
+New York, NY , USA: Addison-Wesley, 1979.
+[59] M. D. S. Aliyu, Nonlinear H∞-Control, Hamiltonian Systems and
+Hamilton-Jacobi Equations. Boca Raton, FL, USA: CRC Press, 2011.
+[60] V . I. Arnold, Mathematical Methods of Classical Mechanics , 2nd ed.
+New York, NY , USA: Springer-Verlag, 1989.
+[61] S.-N. Chow and J. K. Hale, Methods of Bifurcation Theory .N e wY o r k ,
+NY , USA: Springer-Verlag, 1982.
+[62] B. Krauskopf et al. , “A survey of methods for computing (UN)stable
+manifolds of vector ﬁelds,” Int. J. Bifurcation Chaos , vol. 15, no. 3,
+pp. 763–791, 2005.
+[63] C. Robinson, Dynamical Systems: Stability, Symbolic Dynamics, and
+Chaos, 2nd ed. Boca Raton, FL, USA: CRC Press, 1998.
+[64] N. Sakamoto, “Analysis of the Hamilton–Jacobi equation in nonlinear
+control theory by symplectic geometry,”SIAM J. Control Optim., vol. 40,
+no. 6, pp. 1924–1937, 2002.
+[65] A. J. van der Schaft, “On a state space approach to nonlinear H∞
+control,” Syst. Control Lett. , vol. 16, no. 1, pp. 1–18, 1991.
+[66] A. J. van der Schaft, “ L2-gain analysis of nonlinear systems and
+nonlinear state feedback H∞ control,” IEEE Trans. Autom. Control ,
+vol. 37, no. 6, pp. 770–784, Jun. 1992.
+[67] A. J. van der Schaft, L2-Gain and Passivity Techniques in Nonlinear
+Control, 3rd ed. Springer, 2017.
+[68] M. V . Day, “On Lagrange manifolds and viscosity solutions,” J. Math.
+Syst., Estimation Control, vol. 18, pp. 369–372, 1998. [Online]. Avail-
+able: http://www.math.vt.edu/people/day/research/LMVS.pdf
+[69] H. M. Osinga and J. Hauser, “The geometry of the solution set of
+nonlinear optimal control problems,” J. Dyn. Differ. Equ., vol. 18, no. 4,
+pp. 881–900, Oct. 2006.
+[70] J. Gregory, A. Olivares, and E. Staffetti, “Energy-optimal trajectory
+planning for the Pe ndubot and the Acrobot,” Optim. Control Appl.
+Methods, vol. 34, no. 3, pp. 275–295, 2013.
+[71] K. Ueno and N. Sakamoto, “A nonlinear observer via system variables
+dependent Sylvester equation approach with applications,” in Proc. 21st
+Int. Symp. Math. Theory Netw. Syst. , 2014, pp. 1228–1231.
+[72] D. G. Luenberger, “Observing the state of a linear system,” IEEE Trans.
+Mil. Electron., vol. MIL-8, no. 2, pp. 74–80, Apr. 1964.
+[73] A. G. Wu, G. R. Duan, and B. Zhou, “Solution to generalized
+Sylvester matrix equations,” IEEE Trans. Autom. Control, vol. 53, no. 3,
+pp. 811–815, Apr. 2008.
+[74] T. Horibe and N. Sakamoto. (2017). Nonlinear Optimal Control
+For Swing-Up And Stabilization of the Acrobot Via Stable Manifold
+Method. Accessed: Feb. 6, 2017. [Online]. Available: https://youtu.be/
+dXfZaChk8_E
+[75] N. Araki, M. Okada, H. Ishigaki, and Y . Konishi, “Parameter identiﬁ-
+cation and swing-up control of an Acrobot system,” in Proc. IEEE Int.
+Conf. Ind. Technol., Dec. 2005, pp. 1040–1045.
+Takamasa Horibe received the M.Sc. degree in
+aerospace engineering from Nagoya University,
+Nagoya, Japan, in 2017.
+His current research inte rests include modeling,
+and robust and optimal control of mechanical
+systems.
+Noboru Sakamoto (M’12) received the B.Sc.
+degree in mathematics from Hokkaido University,
+Sapporo, Japan, in 1991, and the M.Sc. and Ph.D.
+degrees in aerospace engineering from Nagoya
+University, Nagoya, Japan, in 1993 and 1996,
+respectively.
+From 1996 to 2015, he held positions at the
+Graduate School of Engineering, Nagoya Univer-
+sity. He has held visiting research positions at
+the University of Groningen, The Netherlands,
+from 2005 to 2006, and at the University of Deusto,
+Bilbao, Spain, in 2018. He is currently a Professor of science and engineering
+with Nanzan University, Nagoya. His research interests include nonlinear
+control theory, control of chaotic systems, dynamical system theory, and
+control applications for mechatronics and aerospace engineering.
+Dr. Sakamoto received the SICE Best Paper Prizes in 1997, 2006, 2008,
+and 2011, and the Kimura Prize in 2016.

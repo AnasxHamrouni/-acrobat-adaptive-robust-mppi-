@@ -1,0 +1,133 @@
+\documentclass{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage[colorlinks,citecolor=green,urlcolor=blue]{hyperref}
+
+\ifdefined\pdfpagewidth
+  \pdfpagewidth=8.5in
+  \pdfpageheight=11in
+\fi
+
+\title{Robust Model-Predictive Path Integral Control\\for Underactuated Robots}
+\author{Student: Anas Khmais Hamrouni\\Supervisor: Professor Sergei Savin}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Underactuated robots have fewer motors than joints, so a controller has to plan motions that exploit the robot's own dynamics. Errors in the prediction model therefore decide whether a manoeuvre succeeds. Model Predictive Path Integral (MPPI) control plans by simulating many candidate control sequences with a dynamics model and averaging them by cost, which suits such nonlinear systems, but its performance depends on that model. This thesis studies robust MPPI in which an uncertain physical parameter of the robot is estimated online and its uncertainty is used when scoring the predicted trajectories. The controller will be implemented on a belt-driven underactuated double pendulum, a remotely driven Acrobot, with an NVIDIA Jetson Xavier NX computer and a 20~ms control period. On hardware it will be compared with MPPI that uses one fixed model and with robust MPPI whose uncertainty is not updated, using the upright success rate, the time to reach upright, and the angle error.
+\end{abstract}
+
+\section{Introduction}
+Underactuated robots, such as legged machines, aerial vehicles with suspended loads, and the classical two-link Acrobot, cannot command every joint directly. Swing-up of the Acrobot, raising both links from hanging to upright with a single motor, is a standard test of such control~\cite{spong1995}. Recent real-time predictive controllers have been developed for it on an open direct-drive benchmark~\cite{wiebe2024,alentev2025}. Hardware reports still show failures that trace back to the model. After offline identification, one nonlinear MPC scored zero on two of four Acrobot cells and ended seven trials on safety limits~\cite{li2026}. Another real-time controller still needed friction compensation~\cite{karydakis2026}.
+
+MPPI samples many control sequences, simulates each with a dynamics model, and weights them by their cost~\cite{williams2018}. Robust variants protect the plan against model and disturbance errors~\cite{gandhi2021,yin2023cvar}. Uncertain physical parameters, such as friction, effective motor torque, or transmission delay, are usually either ignored, by planning with one nominal model, or covered by a fixed range chosen in advance, which makes the controller cautious. Estimating such parameters online can narrow that range while the robot operates~\cite{vahs2026}.
+
+The robot in this work is a two-link underactuated pendulum whose motor is fixed to the chassis and drives the second link through a 1:1 belt, the mechanism known as a remotely driven Acrobot~\cite{xin2012}. The belt adds uncertain friction, torque loss, and delay between the motor command and the joint motion, so the actuation is less transparent than on direct-drive benchmarks. The platform has already been brought up: two 14-bit joint encoders stream at 1~kHz, the encoder computer and the control computer share one clock, and a GPU MPPI planner on the Jetson completes each step within the 20~ms period. The thesis uses this platform to evaluate robust MPPI with online parameter adaptation.
+
+\section{Novelty and Contributions}
+The controller components are published. The contribution is their implementation and evaluation on a robot class where our literature search found no such tests:
+\begin{itemize}
+\item \textbf{Robust MPPI with online parameter adaptation on a belt-driven underactuated robot:} Parameter-robust MPPI with online learning has been shown on a quadrotor with a suspended payload and in simulated cart-pole tasks~\cite{vahs2026}, and MPPI swing-up has been reported for the direct-drive double pendulum~\cite{alentev2025}. No paper found in our search applies robust MPPI with an online parameter estimate to a belt-driven underactuated robot.
+\item \textbf{Real-time embedded implementation:} The controller will run on a Jetson Xavier NX within a 20~ms control period. The existing GPU rollout kernel performs a 768-sample, 40-step MPPI step with a median of 4.84~ms and a 99th percentile of 11.7~ms. The thesis will report whether the added parameter samples and the online estimator fit in the same period.
+\item \textbf{Controlled hardware comparison:} Three controllers, MPPI with one fixed model, robust MPPI with a fixed parameter uncertainty, and robust MPPI with an online parameter update, will be compared on the same robot, cost, and limits. The comparison uses the upright success rate, the time to reach upright, and the angle error, and every failed trial is kept.
+\end{itemize}
+
+\section{State-of-the-Art}
+Robust and adaptive MPPI is an active topic. The works closest to this thesis are:
+\begin{itemize}
+\item \textbf{Information-theoretic MPC (Williams et al., 2018):} MPPI is derived as a sampling-based model predictive controller and demonstrated on aggressive autonomous driving on a dirt track~\cite{williams2018}.
+\item \textbf{Robust MPPI (Gandhi et al., 2021):} The controller keeps a nominal and an actual state. A tracking controller pulls the actual state toward the nominal one, and the sampling accounts for that tracker. The authors bound the growth of the free energy and validate the bound in simulation~\cite{gandhi2021}. With one motor and two joints, the tracker cannot correct every state error.
+\item \textbf{Risk-aware and shielded MPPI (Yin et al., 2023):} Conditional value-at-risk inside MPPI gave similar lap times to standard MPPI with significantly fewer collisions on an autonomous vehicle, at up to 80~Hz on a GPU~\cite{yin2023cvar}. Shield-MPPI adds control barrier functions, uses fewer simulations on a CPU, and reduced constraint violations on an autonomous racing platform~\cite{yin2023shield}. Neither updates the dynamics model.
+\item \textbf{Parameter-robust MPPI (Vahs et al., 2026):} A particle belief over unknown physical parameters is updated online by Stein variational gradient descent. Safety is evaluated with conformal prediction, and a nominal and a backup trajectory are optimized in parallel. In simulation and on a Crazyflie quadrotor with a suspended payload of unknown length, it achieved higher success, lower tracking error, and more accurate parameter estimates than the baselines, including robust MPPI with a fixed prior~\cite{vahs2026}. This is the closest prior work.
+\item \textbf{Adaptive model selection for MPPI (Jung et al., 2026):} LLA-MPPI keeps a bank of simulators with different physical parameters and plans with the one that best explains recent motion. It was shown on a Unitree Go2 with a payload added mid-run and with one leg disabled~\cite{jung2026}.
+\item \textbf{Remotely driven Acrobot (Xin and Yamasaki, 2012):} An energy-based swing-up controller is designed for an Acrobot whose second link is driven through a belt by an actuator on the fixed base, with gain conditions and hardware experiments~\cite{xin2012}. It is the same mechanism as this robot, with a non-predictive controller.
+\end{itemize}
+
+\section{Goal of the Thesis}
+The main goal is to implement robust MPPI with an online estimate of an uncertain physical parameter on the belt-driven underactuated robot, and to measure on hardware whether using and updating that parameter's uncertainty improves control. The adapted parameter will be taken from the robot's actuation, for example an effective torque scale or a friction coefficient, and will be fixed after the first hardware tests. The work answers three research questions:
+\begin{enumerate}
+\item Can robust MPPI with an online parameter estimate be run on this belt-driven underactuated robot inside the 20~ms control period?
+\item Relative to MPPI with one fixed model, does scoring the predicted trajectories with the parameter uncertainty raise the upright success rate, shorten the time to get there, and reduce the angle error?
+\item Relative to robust MPPI that keeps the original uncertainty fixed, does updating the parameter during the trial raise that success rate, shorten that time, and reduce that error?
+\end{enumerate}
+The upright region, the time it must be held, and the number of trials are fixed before the hardware trials. A trial that stops on the shoulder cable limit counts as a failure.
+
+\section{Detailed Work Plan and Schedule}
+The research will be done in two semesters: first the platform and the controller with a fixed uncertainty, then online adaptation and the hardware comparison.
+
+\medskip\noindent\textbf{Semester 1:}
+\begin{itemize}
+\item \textbf{Platform bring-up and validation (September--October, done):}
+  \begin{itemize}
+  \item Joint encoders streamed at 999.5~Hz for 30 minutes without checksum errors. The encoder and control computers were synchronized to an RMS clock offset of 35~$\mu$s.
+  \item The remote-drive layout was confirmed: the motor angle follows the sum of the two joint angles, and the simulation model was changed accordingly.
+  \item The GPU MPPI planner on the Jetson ran 768 samples over 40 steps with a median of 4.84~ms and a maximum of 15.2~ms, with no step over 20~ms.
+  \end{itemize}
+\item \textbf{Nominal MPPI swing-up and actuator tests (November):}
+  \begin{itemize}
+  \item Swing-up with MPPI on one fixed model, first in simulation, then on hardware within the torque and cable limits.
+  \item Mounted torque-mode step tests to measure the command-to-joint delay and to choose the parameter to adapt.
+  \end{itemize}
+\item \textbf{Robust MPPI with fixed uncertainty (December):}
+  \begin{itemize}
+  \item Score each candidate sequence on several parameter values drawn from a fixed range.
+  \item Measure the step time on the Jetson to answer the first research question.
+  \end{itemize}
+\end{itemize}
+
+\medskip\noindent\textbf{Semester 2:}
+\begin{itemize}
+\item \textbf{Online parameter adaptation (January--February):}
+  \begin{itemize}
+  \item Add an online estimator of the selected parameter, following the particle-belief approach of~\cite{vahs2026}, and use the updated uncertainty in the rollouts.
+  \item In simulation, compare the three controllers when the parameter differs from its nominal value.
+  \end{itemize}
+\item \textbf{Hardware trials (March--April):}
+  \begin{itemize}
+  \item Run the three controllers on the robot in randomized order, at least 20 trials each, keeping every failure.
+  \item Report the success rate, time to upright, angle error, and step timing for the three research questions.
+  \end{itemize}
+\item \textbf{Summary of the work and defense preparation (May):}
+  \begin{itemize}
+  \item Finalize and polish the thesis.
+  \item Prepare for the defense.
+  \item Prepare a conference or journal submission if the results support one.
+  \end{itemize}
+\end{itemize}
+
+\section{Conclusion}
+This thesis will implement robust MPPI with online parameter adaptation on a belt-driven underactuated robot. It will test on hardware whether the controller runs within a 20~ms period, and whether using and updating the parameter uncertainty raises the upright success rate, shortens the time to upright, and reduces the angle error compared with MPPI on a fixed model and with robust MPPI on a fixed uncertainty. A negative answer to the second or third question is also a result: it shows when the published method does not improve control of this robot.
+
+\begin{thebibliography}{99}
+
+\bibitem{spong1995} M.~W. Spong, ``The swing up control problem for the Acrobot,'' \emph{IEEE Control Systems Magazine}, vol.~15, no.~1, pp.~49--55, 1995. [Online]. Available: \url{https://doi.org/10.1109/37.341864}.
+
+\bibitem{wiebe2024} F.~Wiebe, S.~Kumar, L.~J. Shala, S.~Vyas, M.~Javadi, and F.~Kirchner, ``Open source dual-purpose Acrobot and Pendubot platform: Benchmarking control algorithms for underactuated robotics,'' \emph{IEEE Robotics \& Automation Magazine}, vol.~31, no.~2, pp.~113--124, 2024. [Online]. Available: \url{https://doi.org/10.1109/MRA.2023.3341257}.
+
+\bibitem{alentev2025} I.~Alentev, L.~Kozlov, I.~Domrachev, S.~Nedelchev, and J.-H. Ryu, ``VIMPPI: Enhancing model predictive path integral control with variational integration for underactuated systems,'' arXiv preprint, 2025. [Online]. Available: \url{https://arxiv.org/abs/2505.05507}.
+
+\bibitem{li2026} S.~Li, V.~R. Konkala, X.~Ning, and A.~A. Udupa, ``System identification and acados-based NMPC for swing-up control of an underactuated double pendulum,'' arXiv preprint, 2026. [Online]. Available: \url{https://arxiv.org/abs/2608.08952}.
+
+\bibitem{karydakis2026} N.~Karydakis and K.~I. Chatzilygeroudis, ``Real-time nonlinear MPC via sequential quadratic programming with structure-exploiting ADMM and interior-point methods for underactuated double-pendulum swing-up,'' arXiv preprint, 2026. [Online]. Available: \url{https://arxiv.org/abs/2608.09272}.
+
+\bibitem{williams2018} G.~Williams, P.~Drews, B.~Goldfain, J.~M. Rehg, and E.~A. Theodorou, ``Information-theoretic model predictive control: Theory and applications to autonomous driving,'' \emph{IEEE Transactions on Robotics}, vol.~34, no.~6, pp.~1603--1622, 2018. [Online]. Available: \url{https://doi.org/10.1109/TRO.2018.2865891}.
+
+\bibitem{gandhi2021} M.~S. Gandhi, B.~Vlahov, J.~Gibson, G.~Williams, and E.~A. Theodorou, ``Robust model predictive path integral control: Analysis and performance guarantees,'' \emph{IEEE Robotics and Automation Letters}, vol.~6, no.~2, pp.~1423--1430, 2021. [Online]. Available: \url{https://doi.org/10.1109/LRA.2021.3057563}.
+
+\bibitem{yin2023cvar} J.~Yin, Z.~Zhang, and P.~Tsiotras, ``Risk-aware model predictive path integral control using conditional value-at-risk,'' in \emph{Proc.\ IEEE ICRA}, 2023, pp.~7937--7943. [Online]. Available: \url{https://doi.org/10.1109/ICRA48891.2023.10161100}.
+
+\bibitem{vahs2026} M.~Vahs, J.~Choi, N.~Schmid, J.~Tumova, and C.~Fan, ``Parameter-robust MPPI for safe online learning of unknown parameters,'' \emph{IEEE Robotics and Automation Letters}, 2026. [Online]. Available: \url{https://doi.org/10.1109/LRA.2026.3662531}.
+
+\bibitem{xin2012} X.~Xin and T.~Yamasaki, ``Energy-based swing-up control for a remotely driven Acrobot: Theoretical and experimental results,'' \emph{IEEE Transactions on Control Systems Technology}, vol.~20, no.~4, pp.~1048--1056, 2012. [Online]. Available: \url{https://doi.org/10.1109/TCST.2011.2159220}.
+
+\bibitem{yin2023shield} J.~Yin, C.~Dawson, C.~Fan, and P.~Tsiotras, ``Shield model predictive path integral: A computationally efficient robust MPC method using control barrier functions,'' \emph{IEEE Robotics and Automation Letters}, 2023. [Online]. Available: \url{https://doi.org/10.1109/LRA.2023.3315211}.
+
+\bibitem{jung2026} S.~Jung, M.~F. AL-Sunni, J.~Alvarez-Padilla, Z.~Manchester, C.~Liu, and J.~M. Dolan, ``LLA-MPPI: Rapidly adaptive whole-body control of legged robots with GPU-accelerated parallel simulations,'' arXiv preprint, 2026. [Online]. Available: \url{https://arxiv.org/abs/2610.10465}.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,18 @@
+{
+  "authors": 1,
+  "max_words": 40,
+  "disabled_rules": [],
+  "acronym_allowlist_extra": [
+    "NVIDIA",
+    "NX",
+    "OpenAlex",
+    "AutoRally",
+    "dSPACE",
+    "DS1104",
+    "RTX",
+    "MacDonald",
+    "AI",
+    "RealAIGym",
+    "GPUs"
+  ]
+}

@@ -1,144 +1,152 @@
 # Platform validation report
 
-The same text as a PDF is [platform-validation-report.pdf](platform-validation-report.pdf).
+Bench checks from 9–10 October 2026. The same text is [platform-validation-report.pdf](platform-validation-report.pdf). The raw log is [plant-validation-gates.md](plant-validation-gates.md).
 
-Dates on the bench: 2026-10-09 and 2026-10-10. Figures below are the ones written into [plant-validation-gates.md](plant-validation-gates.md). The control period used for the pass lines is 20 ms. The encoder target is 1 kHz.
+## What this report is for
 
-## Platform
+The literature review narrows the thesis to one question: on this belt-driven Acrobot, which small model of the command-to-joint channel predicts held-out motion, and does MPPI with that model swing the arm up more reliably than rigid-body MPPI and the energy controller of Xin and Yamasaki (2012).
 
-| Piece | What was validated |
+These checks are the measurement setup that question needs. They do not answer it.
+
+- The rig is the remotely driven layout of that 2012 paper: the motor is on the chassis and a 1:1 belt drives link 2.
+- Joint samples and motor commands can share one clock.
+- The encoders, the CAN link, and a small current command all answer.
+- The planner finishes inside the 20 ms control period on the Jetson GPU.
+
+No mounted step response, no identified delay, friction, or torque scale, and no swing-up trial are in this report. Rows with no saved number are left out of the table.
+
+## How to read the numbers
+
+| Word | Meaning |
 |---|---|
-| Mechanism | Remotely driven Acrobot. Motor on the chassis, 1:1 belt to link 2. Shoulder is passive. Motor angle is the room direction of link 2, `q1 + q2`. |
-| Encoders | Two RLS Orbis BR10, 14-bit (16384 counts/rev, about 0.022°/count), on the Pi SPI bus. |
-| Motor | LK-TECH MS12025 V3, node 1, CAN id `0x141`, 1 Mbit/s, on the Jetson. |
-| Computers | Pi 4 streams encoders. Jetson Xavier NX 8 GB, AVerMedia NX215, JetPack 5.1.4, owns CAN and the planner. Cable: Jetson `192.168.77.1`, Pi `192.168.77.2`. |
-| Plant file | `transmission.drive: remote`, input `[1, 1]`, rotor inertia `5.5e-4` kg·m². |
+| RTT | Round-trip time. A short UDP packet goes Pi to Jetson and back. RTT is the time until the reply returns. It is not the one-way encoder delay. |
+| p50 | The middle sample. Half the samples were faster than this. |
+| p99 | 99% of samples were faster than this. This is the slow tail, not the typical case. |
+| p99.9 | 999 of 1000 samples were faster than this. |
+| max | The single slowest sample in the run. |
+| Loss 0 | Every packet in that run arrived. The old phrase "tail over the line" meant something else: no packets were lost, but the slowest ones missed a time limit written in advance. The table below says that in words. |
+| Chrony | The clock program on the Pi. It steers the Pi clock toward the Jetson over the Ethernet cable. |
+| Locked | Chrony has chosen the Jetson as its time source. In `chronyc sources` that line starts with `^*`. The Pi clock is then being corrected from the Jetson, not free-running. |
+| RMS | Root-mean-square. Square each error, average those squares, then take the square root. It is a typical size, not the worst sample. Chrony's 35 µs is the RMS it prints itself for recent clock-offset estimates. We did not recompute it from the ping logs. The 0.636° below is the same kind of average, on the angle leftover after the fit. |
+| Peak-to-peak | Highest sample minus lowest sample. On the still arm, both encoders gave 0 counts: the reading never moved by one count. One count is 360/16384 ≈ 0.022°. |
+| Age | How old an encoder sample is when it arrives: Jetson receive time minus the time the Pi wrote into the packet. The written limit is age p99 under 2 ms, and only after the clocks agree. |
+| Stale | The Jetson alarm that encoder packets have stopped. The number is how long that alarm took to fire. The written limit is within 5 ms. That 5 ms limit is the alarm, not the sample age. |
+| 2% window | The pass band written before the fit. Each slope must sit between 0.98 and 1.02, that is within 2% of 1. |
+| iqControl | The integer current command in the motor frame `0xA1`. On this drive the full-scale integer is ±2048. The probe is capped at ±32. The value 8 is a small command in those units. It is not a torque in N·m. |
+| c1, c2 | Slopes in the fit motor angle = c1 × shoulder + c2 × elbow + offset, in degrees. A 1:1 remote drive has both near +1, or both near −1 if a pulley is mirrored. A motor at the elbow would have c1 near 0. |
+| Offset | The constant in that fit (−14943.58°). The motor encoder and the two joint encoders were not zeroed at the same pose. The constant absorbs that. It is not a physical error. |
+| Time shift | The two logs were slid against each other. −1.0 ms is the slide with the smallest leftover. |
+| Residual | Motor angle minus the fitted line. RMS is the typical leftover. Peak-to-peak is the widest leftover (largest minus smallest). |
+| Hysteresis | Average leftover while the motor angle is increasing, minus the average leftover while it is decreasing. A large value would mean the belt reads differently in the two directions. |
 
-The Pi Wi-Fi address is DHCP. A hand-set static address on that interface dropped the Pi off the internet. The cable address does not move.
+## The rig
 
-## Scoreboard
+- Raspberry Pi 4 reads two RLS Orbis BR10 encoders on SPI. Each is 14-bit: 16384 counts per turn.
+- Jetson Xavier NX (AVerMedia NX215, JetPack 5.1.4) owns the CAN bus and the planner.
+- The Ethernet cable in the link tests is the direct cable between those two boards: Jetson `192.168.77.1`, Pi `192.168.77.2`. It is not the CAN cable and not the Pi's Wi-Fi.
+- Motor: LK-TECH MS12025 V3, CAN id `0x141`, 1 Mbit/s.
+- Layout: motor on the chassis, 1:1 belt to link 2, shoulder passive. The motor angle is the room direction of link 2, which is q1 + q2. In the model the input vector is [1, 1].
 
-| Gate | Result | One-line reading |
+Rotor inertia `5.5e-4` kg·m² was not identified on this bench.
+
+- Source: the MS12025 V3 datasheet, 5500 g·cm², which is 5.5×10⁻⁴ kg·m².
+- It is the spinning rotor only. The pulleys are not included.
+- It was typed into the plant file when the model was switched to the remote drive, because the rotor turns with q1 + q2.
+- Friction, belt efficiency, backlash, and torque scale are still marked unidentified. An older 55 ms delay in that file is a logger bound from before the motor was mounted, not a result of these tests.
+
+## Results
+
+| Check | Result | What was seen |
 |---|---|---|
-| A1 remote layout | Pass | Link 2 kept its room direction while the shoulder swung and the motor pulley was held. |
-| A2 belt play | No play felt | Link 2 could not be turned without turning the motor shaft. The 0.5° flag was not raised. |
-| A3 cable stops | Recorded | Elbow: no stop. Shoulder: +493° and −436° from the rest pose. |
-| A4 e-stop | Pass | Released: 24.30 V, error byte 0. Held: `0x9A` timed out. |
-| B1 cable | Pass | 1000 Mb/s full duplex, ping loss 0, about 0.5 ms. |
-| B2 link, idle | Loss 0; tail over the line | 10 min: RTT p99 1.0 ms, p99.9 3.8 ms, max 22 ms. |
-| B3 link, loaded | Loss 0; tail much worse | Under the NumPy planner: RTT p99.9 12 ms, max 298 ms. |
-| C1 chrony | Pass | Pi locked to the Jetson. RMS offset 35 µs. |
-| C2 link-bench offset | Over the line | This offset is not the clock. Chrony is. |
-| D1 encoder rate | Pass | 30 min at 999.5 Hz, interval p99 1.00 ms, CRC 0. One 138 ms gap. |
-| D2 still arm | 0 counts | 60 s, both joints, peak-to-peak 0 counts. |
-| D3 reboot | Pass | Five power cycles, spread 0 counts on both joints. |
-| D4 sample age | Over the line when loaded | Idle age was invalid until chrony. Loaded age p99 4.9 ms. Cable-pull age p99 2.6 ms. |
-| D5 stale detect | Fail | Cable pull was seen. Detect p99 11.3 ms, max 26.3 ms. The line is 5 ms. |
-| E1 CAN rate ladder | Not in this log | The run happened. The per-rate table was not copied into the repo. |
-| E2 motor vs joints | Accepted | Both joints near 1:1. Shoulder coefficient 2.5% outside the 2% window. |
-| E3 torque mode | Pass | `iq_feedback_present` at `iqControl=8`. |
-| E4 backdrive | Observed | 272° by hand in zero-current mode. E-stop held felt easier. |
-| G1 plant | Pass | Remote drive and the tendon are in the model. |
-| H1 planner | Pass | GPU, mode 6: p50 4.84 ms, p99 11.7 ms, max 15.2 ms, 0 steps over 20 ms. |
-| H2 full loop budget | Not run | Age + estimate + planner + CAN, summed. |
-| F mounted steps | Not run | Command-to-joint delay on the hanging arm. |
+| A1 Remote drive | Pass | Motor shaft held still, shoulder swung, link 2 kept the same facing in the room. This is the drive layout, not a slack check. |
+| A2 Belt slack | None felt | Link 2 turned only when the motor shaft turned. |
+| A3 Cable limits | Recorded | Elbow: no stop. Shoulder: +1.37 turns and −1.21 turns from rest. |
+| A4 E-stop | Pass | Supply on: 24.30 V, error byte 0. E-stop held: the drive stopped answering. |
+| B1 Ethernet cable | Pass | Direct Jetson–Pi Ethernet: 1000 Mb/s, full duplex, no lost pings, about 0.5 ms. |
+| B2 Link, idle | No loss; a few late | 10 min, 599259 packets, none lost. Middle reply 0.50 ms. Slowest 22 ms. The limit was 5 ms. |
+| B3 Link, CPU planner | No loss; many late | Same test while the slow planner ran. Slowest reply 298 ms. |
+| C1 Pi clock | Pass | Chrony locked to the Jetson. RMS offset 35 µs. The limit was 100 µs. |
+| D1 Encoder rate | Pass, one gap | 30 min at 999.5 Hz. Interval p99 1.00 ms. No bad checksums. One gap of 138 ms. |
+| D2 Arm still | Flat | 60 s, both joints. Peak-to-peak 0 counts. |
+| D3 Reboot | Pass | Five power cycles, arm unmoved. Same count both joints, spread 0. |
+| D4 Sample age | Over the 2 ms limit | After clock sync. Cable-pull run: age p99 2.6 ms. Under the slow planner: age p99 4.9 ms. |
+| D5 Stale alarm | Seen, late | The unplug was noticed. Alarm p99 11.3 ms, slowest 26.3 ms. The limit was 5 ms. |
+| E2 Motor vs joints | Remote drive | Both slopes near 1. Shoulder 1.025 is just outside 0.98–1.02. Elbow 1.006 is inside. |
+| E3 Current command | Pass | `iqControl=8` for 1 s, belt off. The drive's reported current moved. |
+| E4 Backdrive | Drag remains | 272° by hand with the current command at 0. Easier with the power cut. |
+| G1 Plant file | Updated | Simulator uses the remote drive, input [1, 1]. Rotor inertia is the datasheet value above. |
+| H1 Planner | Pass | GPU, 20 W profile: p50 4.84 ms, p99 11.7 ms, max 15.2 ms. No step over 20 ms. |
 
-## Mechanism and plant
+## Notes
 
-A1 passed. Holding the motor pulley and swinging link 1 left link 2 pointing the same way in the room. That is the remote drive: the motor encoder measures `q1 + q2`, not the elbow angle alone.
+### Drive layout and cable limits
 
-A2, belt on, shaft held: no free play felt. Log `orbis_stream_195610` (200 Hz). Two elbow CRC failures in that file. The rate was exact.
+- A1 and A2 are different checks. A1 asks which angle the motor measures. A2 asks whether the belt has free play.
+- A1 passed: motor pulley held, shoulder swinging, link 2 kept the same facing in the room. The motor measures q1 + q2, not the elbow alone.
+- A2: no free play was felt, and the 0.5° flag was not raised. Two elbow checksum failures in that hand-moved file. The rate itself was exact.
+- A3 limits are where the encoder cable went tight, not metal end stops. The controller does not use them yet.
+- Rest pose that day: shoulder 6841°.
+- Elbow: the wire stayed slack through full turns both ways. No rotation limit.
+- Shoulder, one way: +493°, which is +1.37 turns, held 2.9 s.
+- Shoulder, the other way: −436°, which is −1.21 turns, held 4.0 s.
+- A 0.00° sample in that file is a bad frame, not a pose.
 
-A3 cable travel, from rest at 6841.08° (multiturn 19, position 49):
+### Ethernet, clocks, and packet times
 
-| Joint | Limit |
-|---|---|
-| Elbow | Wire stayed slack through full turns both ways. |
-| Shoulder, one way | 7334.41°, +493° (multiturn 20, position 6117), held 2.9 s. |
-| Shoulder, other way | 6405.03°, −436° (multiturn 17, position 12972), held 4.0 s. |
+- B1 is the Ethernet cable between the Jetson and the Pi only.
+- The idle link is usually about 0.5 ms. The written idle limit was p99.9 under 2 ms and max under 5 ms. The 10 min run missed that: p99.9 was 3.8 ms and the slowest packet was 22 ms. None were lost.
+- A short idle run did meet a 5 ms max (slowest 4.5 ms). A retry with realtime priority was worse (slowest 10 ms) and is not used.
+- Under the NumPy planner, about 580 ms per step, the slowest reply was 298 ms, and both encoder logs showed one gap of about 143 ms. This load test has not been repeated with the GPU planner.
+- Before chrony, the Pi clock was about 43 h behind the Jetson. Every sample-age number from that period is void.
+- After chrony: source `192.168.77.1`, stratum 9, RMS offset 35 µs, last offset +20 µs.
+- The ping program also prints an offset. That number is a userspace estimate from the packet timestamps. It is not the clock error. On the 10 min run its p99 was 3.4 ms, while chrony was already at 35 µs. The clock result is the chrony one.
 
-A 0.00° sample in that file is a bad frame, not a pose. Log `orbis_stream_203955`.
+### Encoders
 
-E2 fit, 6690 paired samples, logs `can_rtt_000702` and `orbis_stream_000712`:
+- D1 file: 1,799,126 samples, 999.5 Hz, checksum failures 0. It also skipped 875 slots, and one interval was 138 ms. The percentile rule passed. The gap is real.
+- D2: 60,001 samples, arm still. Both joints, highest count minus lowest count = 0.
+- D3: elbow 7917.891° and shoulder 6841.011° on all five reboots.
+- D4 and D5 used one cable pull of about 150 s. Lost packets were counted, none arrived out of order, age p99 was 2.6 ms. The stream was marked stale. The alarm itself was p50 3.7 ms, p99 11.3 ms, max 26.3 ms, so it missed the 5 ms limit.
+- Checksum failures show up in some hand-moved files. The 1 kHz still-arm run and the 30 min rate run have zero. A checksum count while the arm is being moved by hand is not a rate failure.
 
-| Term | Value |
-|---|---|
-| Shoulder coefficient c1 | +1.0247 |
-| Elbow coefficient c2 | +1.0059 |
-| Offset c0 | −14943.58° |
-| Time shift | −1.0 ms |
-| Residual RMS | 0.636° |
-| Residual peak-to-peak | 3.769° |
-| Hysteresis | 0.142° |
+### Motor
 
-The written remote-drive window is both coefficients within 0.02 of 1. The elbow is inside it. The shoulder is 0.025 off. Direct drive is ruled out. The fit was accepted, and the plant file was switched. `tests/test_remote_drive.py` passed after the switch.
+- E3 was run with the belt off and the rotor free. One current command, integer 8, held 1 s at 10 Hz, then a stop command. The drive's current field moved, which is the pass. The belt was put back on afterwards. This does not give a torque in N·m.
+- E4, belt on, current command held at 0 for 20 s: the arm moved 272° by hand. With the e-stop held, so the drive was unpowered, the same motion felt easier. A zero current command still adds drag.
 
-## Link and clocks
+### Motor angle against the two joints
 
-B1 passed on the direct cable.
+6690 paired samples. The fit is motor = 1.0247 × shoulder + 1.0059 × elbow − 14943.58°, after a −1.0 ms slide.
 
-C1 passed after chrony. The Pi source is `192.168.77.1`, stratum 9, RMS offset 35 µs, last offset +20 µs. Before that, the Pi clock was about 43 h behind, and every age number from that period is void.
+- Shoulder slope 1.0247 is 2.5% above 1. The allowed band stops at 2%, so it sits just outside. Elbow slope 1.0059 is 0.6% above 1, inside the band.
+- Direct drive is ruled out: that case would need the shoulder slope near 0.
+- Leftover after the fit: RMS 0.636°, peak-to-peak 3.769°.
+- Hysteresis 0.142°. Direction-dependent play is small next to the 3.8° widest leftover.
+- The fit was accepted and the plant file was switched to the remote drive. The model test `tests/test_remote_drive.py` passed after that switch.
 
-The link bench also prints an offset. That number is a userspace estimate. It is not the chrony error. On the 10 min idle run it was 5.41 ppm with an absolute p99 of 3.4 ms, while chrony was already at 35 µs.
+### Planner
 
-UDP loss was zero on every link run.
+The timed problem is 768 samples, a horizon of 40, a control step of 20 ms, and an integration step of 2 ms. The pass line is p99 under 15 ms and no step over 20 ms. Mode 6 is the 20 W profile: 2 CPUs up to 1900 MHz, GPU up to 1100 MHz.
 
-| Run | Sent | RTT p50 | RTT p99 | RTT p99.9 | RTT max |
-|---|---:|---:|---:|---:|---:|
-| B2 short, keep this one | — | 0.50 ms | 0.87 ms | 2.4 ms | 4.5 ms |
-| B2 short, realtime retry | — | — | — | 6.0 ms | 10 ms |
-| B2 / C2, 10 min idle | 599259 | 0.50 ms | 0.99 ms | 3.8 ms | 22 ms |
-| B3, 10 min, encoders + NumPy planner | 599313 | 0.46 ms | 4.9 ms | 12 ms | 298 ms |
+| Run | p50 | p99 | max | Over 20 ms |
+|---|---:|---:|---:|---:|
+| NumPy, same task | 580 ms | 1080 ms | 1680 ms | 200 of 200 |
+| GPU, 15 W, desktop up | 5.36 ms | 14.6 ms | 26.2 ms | 2 |
+| GPU, 20 W, first call included | 4.87 ms | 16 ms | 25.4 ms | 1, and it was the first call |
+| GPU, 20 W, first call discarded | 4.84 ms | 11.7 ms | 15.2 ms | 0 |
 
-The realtime retry is worse. Do not use it. The idle link is normally under 1 ms and occasionally tens of milliseconds. Under the NumPy planner the tail reached 298 ms, and the encoder stream on both boards showed one gap of 143 ms (`orbis_stream_212057`, `orbis_rx_212045`). That load was the planner at about 580 ms per step. The same test has not been repeated with the GPU planner.
+- H1 passes on the last row. The first call is discarded because it pays a one-time setup cost (25.4 ms on the previous run) and is not a control step.
+- The compiler was not on the image. It is the JetPack package `cuda-nvcc-11-4`, at `/usr/local/cuda-11.4/bin/nvcc`.
+- One GPU launch per planner step: one thread per sample, the whole horizon inside that thread.
 
-## Encoders
+## Not measured yet
 
-D1 at 1 kHz passes the written rate rule. The 30 min file `orbis_stream_223041` is 1,799,126 samples, 999.5 Hz, interval p99 1.003 ms, CRC 0 on both joints. It also skipped 875 slots, and one interval was 138 ms.
+These are the remaining pieces of the literature-review plan. No number from them is in the table above.
 
-D2, arm still for 60 s, `orbis_stream_232017`: 60,001 samples, both joints peak-to-peak 0 counts. Elbow multiturn 21 position 15493 (7900.422°). Shoulder multiturn 19 position 46 (6841.011°). First and last samples match.
-
-D3 passed. Five logs after Pi reboots, arm unmoved. Elbow mean 360,352 counts (7917.891°) every time. Shoulder mean 311,342 counts (6841.011°) every time. Spread 0.
-
-D4 and D5, cable unplugged for about 150 s, `orbis_rx_232703`: lost 149,501, reordered 0, age p99 2.6 ms. The stream was marked stale. The detector’s own delay was p50 3.7 ms, p99 11.3 ms, max 26.3 ms. The written D5 line is every notice under 5 ms, so D5 fails. Age during the loaded run was p50 0.19 ms and p99 4.9 ms, which is over the 2 ms age line.
-
-Hand-motion logs (A2, A3, E4) show a handful of CRC failures. The 1 kHz still-arm and 30 min rate runs show CRC 0. A CRC count on a file where the arm was moving by hand is not a rate failure.
-
-## Motor
-
-A4 passed. E-stop released: `0x9A` answered, 24.30 V, error byte 0 (`health_check_201443`). E-stop held: `0x9A` timed out (`health_check_201538`).
-
-E3 passed with the belt off and the rotor free. One current command `iqControl=8`, held 1 s, then stop `0x81`. Verdict `iq_feedback_present` (`torque_probe_120348`). The belt was put back on after this.
-
-E4, belt on, zero-current mode for 20 s (`backdrive_probe_202009`): the arm moved 272.17° by hand, peak `|speed_raw|` 731, peak `|current_raw|` 32. With the e-stop held, so the drive was unpowered, the same motion felt easier and smoother. Zero-current mode still adds drag.
-
-E1, the CAN rate ladder, was run and is not in the table above. The saved log row is empty, so this report does not quote a CAN round-trip number.
-
-## Planner
-
-Nominal problem: 768 samples, horizon 40, control step 20 ms, integration step 2 ms, plus the 55 ms delay prefix. Device is the Xavier GPU. Mode 6 is 20 W, 2 CPUs at up to 1900 MHz, GPU at up to 1100 MHz.
-
-| Run | p50 | p99 | max | Steps over 20 ms | File |
-|---|---:|---:|---:|---:|---|
-| NumPy, same task | 580 ms | 1080 ms | 1680 ms | 200 of 200 | `mppi_regulate_220937` |
-| GPU, mode 0, desktop up | 5.36 ms | 14.6 ms | 26.2 ms | 2 | `mppi_regulate_230517` |
-| GPU, mode 6, startup included | 4.87 ms | 16 ms | 25.4 ms | 1, and it was step 0 | `mppi_regulate_233138` |
-| GPU, mode 6, startup discarded | 4.84 ms | 11.7 ms | 15.2 ms | 0 | `mppi_regulate_233440` |
-
-H1 passes on the last row. The pass lines are p99 under 15 ms and zero steps over 20 ms. The timed steps start after one discarded command, because that first command was the 25.4 ms sample. The regulate result on the GPU matches the NumPy run: `min_cos_q1` 0.9892, `pd_q2_rms` 0.3231.
-
-The compiler was not on the image. It is JetPack package `cuda-nvcc-11-4`, version 11.4.315, at `/usr/local/cuda-11.4/bin/nvcc`. The kernel is one launch per planner step: one thread per sample, the whole horizon inside the thread, FP32.
-
-## Not done
-
-Mounted current steps on the hanging arm. A second identification day. The Xin and Yamasaki energy swing-up with LQR near upright. Hardware trials of rigid MPPI, model-based MPPI, and that energy law. H2, the sum of age, estimate, planner, and CAN inside 20 ms. A repeat of the loaded link test with the GPU planner instead of the NumPy one. Motor drag in the plant file is still 0.
-
-## One file still worth copying
-
-E1 is the missing table. On the Jetson:
-
-```bash
-find ~/Documents/Thesis/-acrobat-adaptive-robust-mppi-/data -path '*can_rtt_224155*' -name summary.json -print -exec echo '---' \; -exec cat {} \;
-```
-
-Paste that output to fill the CAN round-trip row. The other gates above already have their numbers.
+- CAN round-trip at each control rate. A ladder was run; the per-rate table was not saved here, so it is not quoted.
+- Mounted current steps on the hanging arm, and the command-to-joint delay.
+- A second day of the same excitation, which is what the identifiability question needs.
+- The sum of sample age, state estimate, planner, and CAN reply inside 20 ms.
+- A repeat of the loaded Ethernet test with the GPU planner instead of the NumPy one.
+- The energy swing-up of Xin and Yamasaki, with a linear balance law near upright.
+- Hardware trials of rigid-body MPPI, MPPI with the selected channel model, and that energy law.

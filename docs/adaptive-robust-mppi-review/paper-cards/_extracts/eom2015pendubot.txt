@@ -1,0 +1,1060 @@
+=== PAGE 1 ===
+IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015 331
+Robust Swing-Up and Balancing Control Using a
+Nonlinear Disturbance Observer for the Pendubot
+System With Dynamic Friction
+Myunghwan Eom and Dongkyoung Chwa
+Abstract—This paper proposes the robust swing-up and bal-
+ancing control method using a nonlinear disturbance observer for
+the pendubot system in the presence of dynamic friction. First,
+the uncertainties in the pendubot system are veriﬁed through the
+experiment to take the form of a continuous and differentiable fric-
+tion model. Then, the uncertainties present in both actuated and
+unactuated dynamics are shown to have the coupled form between
+them through the analysis, such that they can be compensated
+by estimating only one of them. In order to compensate for the
+uncertainties, the robust swing-up control is proposed. Then, the
+limit-cycle phenomenon, which appears around the unstable equi-
+librium point due to the uncertainties is compensated in the robust
+balancing control using the nonlinear disturbance observer, and
+the disturbance estimation errors are shown through the stability
+analysis to converge to zero. Finally, the performance and the va-
+lidity of the proposed method are veriﬁed through both simulation
+and experimental results.
+Index Terms —Disturbance observer, dynamic friction, limit-
+cycle phenomenon, pendubot system, robust swing-up and bal-
+ancing control.
+I. I NTRODUCTION
+D
+URING the past decades, the underactuated mechanical
+systems have been studied in many application system
+areas. Underactuated systems are the systems, which have the
+number of control inputs less than the degree of freedom for
+controlled actuators [1]. Control issues for these types of sys-
+tems widely exist in several industries, such as mobile robots,
+ships, cranes, pendulum systems, vertical takeoff and landing
+aircraft, etc. (see [2]–[11] and the references therein). Since the
+dynamic coupling between the unactuated state variables and
+the actuated ones should be considered in the design of the
+controller for the underactuated systems, the control of the un-
+deractuated systems becomes much challenging. The pendubot
+system is a typical underactuated mechanical system, where
+two rotating links are connected, whereas the ﬁrst link operates
+by the external torque, and the second link is passive without
+the external torque. The control objective is to stabilize both of
+these two links toward the unstable vertical upright position by
+Manuscript received February 5, 2015; revised June 2, 2014; accepted January
+30, 2015. Date of publication March 6, 2015; date of current version April 2,
+2015. This paper was recommended for publication by Associate Editor T.
+Hamel and Editor B. J. Nelson upon evaluation of the reviewers’ comments.
+This work was supported by the National Research Foundation of Korea under a
+grant supported by the Korea government (MSIP) (2014R1A2A1A11053153).
+The authors are with the Department of Electrical and Computer Engineering,
+Ajou University, Suwon 443-749, Korea (e-mail: dkchwa@ajou.ac.kr).
+Color versions of one or more of the ﬁgures in this paper are available online
+at http://ieeexplore.ieee.org.
+Digital Object Identiﬁer 10.1109/TRO.2015.2402512
+the swing-up motion from the stable initial position. However,
+even though the actuated variables are controlled to meet the
+purpose, it is difﬁcult to guarantee the stability of the unactu-
+ated variables [12]. As a result, various research works have
+been studied on the pendubot system as one of the typical un-
+deractuated mechanical systems, since it is much challenging
+to guarantee the robustness against uncertainties due to its quite
+complicated characteristics compared with other underactuated
+systems [13]–[15].
+The swing-up and balancing control of the pendubot system
+has been studied in several previous works using the nonlinear
+control method. First, the partial feedback linearization control
+and, then, LQR or pole-placement method are applied in [1].
+In [11], the swing-up control method through the energy-based
+Lyapunov stability analysis is proposed using the passive prop-
+erty of the pendubot. In [16], a robust controller against the
+uncertainties and disturbances in the system is proposed us-
+ing the adaptive sliding-mode control method. In addition, [17]
+proposed the fuzzy PI + PD control method for the underactu-
+ated robot in the actual experimental environment. These works,
+however, did not consider the inﬂuence of the friction, backlash,
+and modeling error that exist in the actual system, and further-
+more, only the simulation results are provided. These uncertain
+factors can result in the unexpected behaviors in the actual sys-
+tems, and can degrade the performance of the pendubot control
+system signiﬁcantly. Consequently, it is necessary to compen-
+sate for the disturbances and the uncertainties considering the
+coupled phenomenon between actuated and unactuated dynam-
+ics to achieve the effective control of the pendubot system.
+Friction is one of the critical ones among the main factors of
+the disturbance and the uncertainties of the system, in that all the
+moving systems are always affected by friction. In particular,
+the friction with highly nonlinear characteristics imposes con-
+siderable inﬂuence on the system response and, thus, has been a
+popular research topic for a long time [18]–[26]. The nonlinear
+characteristics of the friction makes the design of controller con-
+siderably difﬁcult in maintaining the desired performance of the
+system; thus, being considered as the uncertainties to be elim-
+inated. Generally, the viscous friction, which is proportional
+to the relative velocity of the moving object and the contact
+surface, and the Coulomb friction have been recognized as im-
+portant parts of the nonlinear friction. The friction model has
+not only these properties, but several additional static character-
+istics as well, such as static friction, break-away force, steady
+velocity friction, Stribeck effect, etc. However, the static friction
+model does not include the dynamic properties of the friction,
+such as varying break-away force, frictional lag, presliding dis-
+1552-3098 © 2015 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.
+See http://www.ieee.org/publications standards/publications/rights/index.html for more information.
+=== PAGE 2 ===
+332 IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+placement, stick-slip motion, etc. All these dynamic character-
+istics can result in the signiﬁcantly degraded performance in
+the tracking or precise position control. Among the various dy-
+namic friction models, the LuGre model [18] describes well
+the friction characteristics of the moving object in low velocity,
+and can also include both static and dynamic friction models.
+Nevertheless, a LuGre model and other dynamic friction models
+include partially continuous or discontinuous functions.
+The LuGre model-based adaptive friction observer is em-
+ployed to compensate for the friction in [19]. Since friction
+is a function that changes with the variation of temperature
+and position on the contact surface, the method to estimate and
+compensate for the parameters of the friction model is proposed.
+However, the parameters in the friction model are highly non-
+linear, and the estimation of them requires to know the internal
+friction variable, which is practically impossible to measure.
+As a consequence, it is assumed that static parameters are time
+varying, and dynamic parameters are time invariant. As these
+assumptions are not valid in practice, adaptive friction observers
+may not be appropriate for the actual systems. In [20], the fric-
+tion in Furuta pendulum is compensated using the LuGre friction
+observer. Since the previous friction compensation problems are
+limited to the simple servo and mechanical systems [21], [22],
+the performance of the control system deteriorates, even with
+the compensation of the friction. The information of the struc-
+ture in the friction model is necessary in the studies, where
+nonlinear or adaptive observers are designed based on the fric-
+tion model. Thus, the performance of the disturbance observers
+can no longer be guaranteed if the parameters of the model are
+not accurate, or if the friction model to be estimated is different
+from the actual one. In addition, even if the accurate mathe-
+matical friction model can be obtained, it is nearly impossible
+to perfectly realize the nonlinear characteristics of the actual
+friction.
+On the other hand, the use of the nonlinear disturbance ob-
+server, which is not based on the exact structure of the friction
+in contrast with the model-based observers can be much bene-
+ﬁcial. In [23], Lyapunov-based nonlinear disturbance observer
+is developed for the coefﬁcient of the unknown input applied
+to two-link robot arms. In [24], the sliding-mode-based fric-
+tion observer is designed, and utilized in the adaptive controller
+such that the performance can be improved by estimating un-
+known parameters of the system and friction model. In [25],
+the disturbance observer can compensate for not only the con-
+stant but the ramp disturbances as well. However, the type of
+disturbances is generally restricted to the constant disturbance
+or a simple form in these disturbance observers. In particular,
+if the parameters of the disturbance model is time varying, it is
+impossible to estimate them exactly. In addition, the application
+of the disturbance observers is deﬁcient in the case of the un-
+deractuated system, which has a highly nonlinear and coupled
+characteristics between the actuated and unactuated dynamics.
+This paper proposes a robust swing-up and balancing control
+method for the pendubot system in the presence of the friction.
+We ﬁrst verify that the friction model in the pendubot system
+can be a particular form of continuous and differential function
+(which is veriﬁed to include not only the static characteristics
+but the dynamic characteristics of the friction model in [26] as
+well) through the simulation and experimental results. Then,
+we develop the robust swing-up control law of the pendubot
+system with the uncertainties. The robust swing-up controller
+is designed considering the uncertainties through the modiﬁ-
+cation of the conventional partial feedback linearization [11].
+The uncertainties of the overall system exist in each of the dy-
+namic equation of the ﬁrst link and the second link. Through the
+derivation of the coupled form between them, it is shown that
+both uncertainties can be compensated, even when just one of
+them can be estimated. Based on this coupled property between
+them, the robust balancing control using the nonlinear distur-
+bance observer is designed to compensate for the uncertainties
+of the pendubot system, and its performance is veriﬁed through
+the simulation and experimental results.
+The main contributions of the proposed robust swing-up and
+balancing control can be summarized as follows. First, the non-
+linear dynamic friction model has been veriﬁed to include the
+properties of both static and dynamic friction through actual
+experiments. Second, the proposed robust swing-up control
+scheme can maintain the expected performance compared with
+the previous swing-up control methods in the pendubot sys-
+tem, which is affected by both uncertainties and friction force.
+Third, unlike the previous nonlinear disturbance observers, the
+proposed robust nonlinear disturbance observer for more com-
+plicated underactuated system, such as pendubot can estimate
+the time-varying disturbance with the estimation error converg-
+ing asymptotically to zero with time. In addition, the robust
+nonlinear observer is developed to cope with system uncertain-
+ties, dynamic friction, and external disturbance in more practical
+systems. Finally, the stability of the pendubot system using the
+proposed robust observer-based balancing control has been an-
+alyzed to show that it can be maintained in the region around
+balancing position.
+This paper is organized in the following way. First, the dy-
+namic equations of the pendubot system, which include the
+friction model as the system uncertainties are described in
+Section II. In Section III, a robust swing-up control method is
+proposed for the pendubot system with friction. Then, a nonlin-
+ear disturbance observer is designed to estimate and compensate
+for the uncertainties to achieve the satisfactory balancing con-
+trol in Section IV. In Section V, the feasibility and effectiveness
+of the proposed method is veriﬁed through the simulation and
+the experimental results. Finally, Section VI presents the con-
+clusion.
+II. D YNAMICS OF THE PENDUBOT SYSTEM WITH FRICTION
+A. Dynamics of the Pendubot System
+In this section, consider a pendubot system shown in Fig. 1,
+where the actuator exists for the actuated link and does not exist
+for the unactuated link. The dynamics of the pendubot can be
+derived from the Euler–Lagrange as follows [27]:
+d
+dt
+(∂L
+∂ ˙q
+)
+− ∂L∂q = u (1)
+where q =[ qa,q u ]T ∈ℜ 2 and ˙q =[˙qa, ˙qu ]T ∈ℜ 2 are vectors
+of generalized coordinates and velocities, respectively; qa and
+qu are actuated and unactuated variables; u =[ τ, 0]T ∈ℜ 2 is a
+=== PAGE 3 ===
+EOM AND CHW A: ROBUST SWING-UP AND BALANCING CONTROL USING NONLINEAR DISTURBANCE OBSERVER FOR THE PENDUBOT 333
+Fig. 1. Dynamics of the pendubot system.
+control input variable; the function
+L(q, ˙q)= 12 ˙qT M(q)˙q − V (q) (2)
+is a Lagrangian; M(q) is a symmetric positive-deﬁnite inertia
+matrix; and V (q) is a potential energy of the system. If the
+friction present in the system is not considered, then the nominal
+pendubot dynamics in (1) can be rewritten in matrix form as
+M(q)¨q + C(q, ˙q)˙q + G(q)= u (3)
+where
+M(q)=
+[θ1 + θ2 +2 θ3 cos qu θ2 + θ3 cos qu
+θ2 + θ3 cos qu θ2
+]
+C(q, ˙q)=
+[ −θ3 sinqu ˙qu −θ3 sin qu ˙qu − θ3 sin qu ˙qa
+θ3 sinqu ˙qa 0
+]
+G(q)=
+[θ4 cos qa + θ5 cos(qa + qu )
+θ5 cos(qa + qu )
+]
+.
+Note that C(q, ˙q)˙q is the Coriolis and centripetal loading vec-
+tor, and G(q) is the gravitational loading vector. The param-
+eters θ1 =m1l2c1 + m2l21 + I1 , θ2 =m2l2c2 + I2 , θ3 =m2l1lc2 ,
+θ4 =(m1lc1 + m2l1)g, and θ5 =m2lc2g are dependent on the
+following variables: l1 is the length of the ﬁrst link,lc1 (respec-
+tively, lc2 ) is the distance to the center of the mass of the ﬁrst
+(respectively, second) link,m1 (respectively,m2 )i st h em a s so f
+the ﬁrst (resp., second) link, I1 (respectively,I2 ) is the moment
+of inertia of the ﬁrst (resp., second) link, and g is acceleration
+due to gravity. Equation (3), if expressed as the angular accel-
+eration for each link, can be derived as
+¨qa = 1θ1θ2 − θ23 cos2 qu [θ2θ3 sinqu (˙qa +˙qu )2
++ θ23 cos qu sin qu ˙q2a + θ3θ5 cos qu
+cos(qa + qu ) − θ1θ2 cos qa + θ2τ] (4a)
+¨qu = 1θ1θ2 − θ23 cos2 qu [−θ3(θ2 + θ3 cos qu )
+sin qu (˙qa +˙qu )2
+− (θ1 + θ3 cos qu )θ3 sinqu ˙q2a
++( θ2 + θ3 cos qu )(θ4 cos qa − τ)
+− (θ1 + θ3 cos qu )θ5 cos(qa + qu )]. (4b)
+B. Equilibrium Conﬁguration
+The pendubot system has an equilibrium conﬁguration when
+a control input and state variables satisfy the particular condi-
+tion for which the pendubot is at rest, i.e, ˙q =0 . Solving the
+equation of the pendubot system in (3) under this condition, the
+equilibrium points are given as
+θ4 cos qa + θ5 cos(qa + qu )= τ
+θ5 cos(qa + qu )= 0 . (5)
+As long as the torque input τ is constrained to satisfy τ ≤ θ4 ,
+the solution of (5) for the equilibrium states can be obtained as
+qa = arccos
+( τ
+θ4
+)
+qu = nπ2 − qa (6)
+where n =1 ,3,5,... . This means that the pendubot system will
+balance at the state (qa,qu ,0,0), if we apply a constant torque
+τ. In this paper, we are interested in the natural equilibria of the
+pendubot whenτ =0 . As a result, from the solutions for (6), we
+can obtain the following four equilibrium conﬁgurations [28].
+1) (qa,qu , ˙qa, ˙qu )=( π2 ,0,0,0): (both actuated and unactu-
+ated links are in their top positions).
+2) (qa,qu , ˙qa, ˙qu )=( −π2 ,0,0,0): (both actuated and unac-
+tuated links are in their bottom positions).
+3) (qa,qu , ˙qa, ˙qu )=( π2 ,π, 0,0): (actuated link is in its top
+position, and unactuated link is in its bottom position).
+4) (qa,qu , ˙qa, ˙qu )=( −π2 ,π, 0,0): (actuated link is in its
+bottom position, and unactuated link is in its top posi-
+tion).
+Among the above four equilibrium states described above,
+(qa,qu , ˙qa, ˙qu )=( −π2 ,0,0,0) is the stable equilibrium point,
+and the other three equilibrium points are unstable. The pur-
+pose of the swing-up control and the balancing control is
+to make the pendubot system swing from the initial sta-
+ble state (qa,qu , ˙qa, ˙qu )=( −π2 ,0,0,0) to the unstable state
+(qa,qu , ˙qa, ˙qu )=( π2 ,0,0,0) and, then, to maintain the bal-
+anced state, which will be designed in Sections III and IV,
+respectively.
+C. Modeling of Nonlinear Uncertainties—Friction
+In the actual mechanical systems, friction causes much in-
+ﬂuence on the precise position control, which is the same with
+the considered pendubot system and, thus, friction can be as-
+sumed to be uncertainties. Among the conventional research
+works, [18] proposed a LuGre model, which is a dynamic fric-
+tion model in such a way that it can accurately represent the
+actual friction phenomenon. This friction model describes the
+characteristics of the friction, such as Stribeck effect, hysteretic
+behavior, stick-slip limit cycling, presliding displacement, and
+=== PAGE 4 ===
+334 IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+rising static friction. On the other hand, since this model includes
+discontinuous and piecewise continuous terms, it becomes difﬁ-
+cult to design analytic and rigorous controller for the nonlinear
+system model in (4a) and (4b). Therefore, we employed a non-
+linear friction model in [26], which is given as
+f(˙q)= γ1(tanhγ2 ˙q − tanhγ3 ˙q)+ γ4 tanhγ5 ˙q + γ6 ˙q (7)
+where γi ∈ℜ ∀ i =1 ,2,..., 6 are unknown positive con-
+stants. The friction model in (7) has the following
+properties [26].
+1) It is continuously differentiable.
+2) It is symmetric at the origin.
+3) The static coefﬁcient of friction can be approximated in
+terms of γ1 + γ4 .
+4) The term tanh γ2 ˙q − tanhγ3 ˙q captures the Stribeck ef-
+fect.
+5) A viscous dissipation is presented as γ6 ˙q.
+6) The Coulomb friction is modeled as γ4 tanhγ5 ˙q.
+Therefore, considering the presence of friction in the pen-
+dubot system (the validity of which will be veriﬁed in Section V),
+the nominal dynamics in (3) should be replaced by the dynamics
+including the friction model in (7) as
+M(q)¨q + C(q, ˙q)˙q + G(q)+ f(˙q)= u (8)
+where f(˙q): =( fa(˙q),0) ∈ℜ 2 is the vector of the actuated link
+in the presence of friction. Then, using the Legendre transfor-
+mation in [29], the pendubot dynamics in (8) can be expressed
+as
+¨q =Λ (q, ˙q,τ )+Ω (q, ˙q) (9)
+or, equivalently
+[¨qa
+¨qu
+]
+=
+[Fa(q, ˙q)+ Ga(q)τ
+Fu (q, ˙q)+ Gu (q)τ
+]
++
+[Ωa(q, ˙q)
+Ωu (q, ˙q)
+]
+(10)
+where Λ: =[ Fa + Gaτ,F u + Gu τ]T , |Ωa(q, ˙q)| < ¯Ωa and
+|Ωu (q, ˙q)| < ¯Ωu for known constants ¯Ωa and ¯Ωu , respectively,
+and each nonlinear functions are deﬁned from (8) as
+Fa =Π /Ξ,F u =Φ /Ξ,G a =Θ /Ξ,G u =Ψ /Ξ
+Π= θ2θ3 sinqu (˙qa +˙qu )2 + θ23 cos qu sin qu ˙q2a
++ θ3θ5 cos qu cos(qa + qu ) − θ2θ4 cos qa
+Φ= − θ3(θ2 + θ3 cos qu )s i nqu (˙qa +˙qu )2
+− (θ1 + θ3 cos qu )θ3 sin qu ˙q2a +( θ2 + θ3 cos qu )
+θ4 cos qa − (θ1 + θ3 cos qu )θ5 cos(qa + qu )
+Θ= θ2, Ψ= −(θ2 + θ3 cos qu ), Ξ= θ1θ2 − θ23 cos2 qu
+Ωa = −θ2fa(˙q)/Ξ, Ωu =( θ2 + θ3 cos qu )fa(˙q)/Ξ.
+Here, note thatGa > 0 since (θ1θ2 − θ23 cos2 qu ) > 0 for allqu .
+In the sequel, Ω, Ωa , and Ωu will be used instead of Ω(q, ˙q),
+Ωa(q, ˙q), and Ωu (q, ˙q) for the notational brevity.
+III. R OBUST SWING-UP CONTROL TOW ARD THETOP POSITION
+In this section, we will design the robust swing-up control
+method based on the energy of the pendubot system by mod-
+ifying the method in [11], where the uncertainties Ωa and Ωu
+were ignored in the system. Thus, the stability of the pendubot
+system may not be maintained depending on the magnitudes of
+the uncertainties, as can be seen through the simulations. To this
+end, we need to obtain the control input using the properties of
+the passivity of the energy of the pendubot system.
+First, a symmetric matrix M(q) can be shown using (3) to
+satisfy the positive deﬁniteness for all q, i.e.,
+M11 = θ1 + θ2 +2 θ3 cos qu
+= m1l2c1 + m2l21 + I1 + m2l2c2
++ I2 +2 m2l1lc2 cosq2
+≥ m1l2c1 + m2l21 + I1 + m2l2c2
++ I2 − 2m2l1lc2
+≥ m1l2c1 + I1 + I2 + m2(l1 − l2c2)2 > 0 (11)
+det(M(q)) = θ1θ2 − θ23 cos2qu
+=( m1l2c1 + I1)(m2l22 + I2)
++ m2l211 I2 + m22l21 l2c2 sin2 q2 > 0. (12)
+Then, a skew-symmetric matrix property can be derived again
+from (3) as
+˙M(q) − 2C(q, ˙q)= θ3 sin q2(2 ˙qa +˙qu )
+[ 01
+−10
+]
+(13)
+which leads to
+zT ( ˙M(q) − 2C(q, ˙q))z =0 ∀z. (14)
+To show the passivity of the pendubot, the total energy of the
+pendubot is chosen as
+E = 12 ˙qT M(q)˙q + θ4 sin qa + θ5 sin(qa + qu ). (15)
+Its time derivative can be derived from (8), (14), and (15) as
+˙E =˙ qT ˙M(q)¨q + 12 ˙qT ˙M(q)˙q +˙qT G(q)
+=˙qT (Bτ −C(q, ˙q)˙q−G(q)−f(˙q))+ 12 ˙q ˙M(q)˙q +˙qT G(q)
+=˙ qT (Bτ − f(˙q))
+=˙ qa(τ − fa). (16)
+By integrating both sides of (16), we obtain
+∫ t
+t0
+˙qa(τ − fa)dt = E(t) − E(t0). (17)
+Therefore, the pendubot system is passive from the input with
+the friction τ − fa and ˙qa . To achieve the control objective,
+the energy of the total system for the equilibrium point is set
+to be E(q, ˙q)= ETop (π2 ,0,0,0) = θ4 + θ5 . To make the link
+reach the target state (qa,qu , ˙qa, ˙qu )=( π2 ,0,0,0) (i.e., ˜E ≜
+E − ETOP becomes zero), the robust swing-up controller and
+parameter adaptation law with dead zone can be designed as
+τ = −KD Fa − KP ˜qa − ˙qa − ˆDsat(˙qa/dw )
+KE ˜E + KD Ga (18a)
+=== PAGE 5 ===
+EOM AND CHW A: ROBUST SWING-UP AND BALANCING CONTROL USING NONLINEAR DISTURBANCE OBSERVER FOR THE PENDUBOT 335
+˙ˆD = δ(|ew | + dw ) (18b)
+where KE ,KD ,KP are positive constants and should sat-
+isfy KDKE > 2θ1(θ4 + θ5); D and ˆD are the upper bound of
+|− ˙qaKE ˜Efa +˙qaKD Ωa | and its estimate, respectively; δ
+and dw are positive constants determining the rate of adapta-
+tion and the width of the dead zone, respectively; and ew :=
+˙qa − dw sat(˙qa/dw ) is deﬁned as the dead-zoned error. To re-
+duce the chattering phenomenon, the signum function needs to
+be replaced by the saturation function such as ˆDsat(˙qa/dw ) in
+(18a). The introduction of the dead zone to the parameter adap-
+tation law as in (18b) is necessary in the sense that just using
+˙qa instead of ew in (18b) results in the constant increase of ˆD
+since ˙qa may not be identically zero all the time. Thus, this
+problem could be solved using the proposed method involving
+the parameter adaptation law with dead zone as in the following
+theorem.
+Theorem 1 (Robust Swing-Up Control). Consider the pen-
+dubot system including the friction in (8). If the robust swing-
+up control law τ in (18a) and the parameter adaptation law
+in (18b) are employed for the initial conditions satisfying
+| ˜E|≤ min(2θ4,2θ5), then the solution of the pendubot sys-
+tem with the friction model in (8) converges to the invariant
+set given by the homoclinic orbit 12 θ2 ˙q2u = θ5(1 − cos qu ) with
+(qa, ˙qa)=( π2 ,0).
+Proof: The Lyapunov candidate function can be deﬁned to
+make ˜E, ˜qa , and ˙qa converge to 0 for ˜qa := (qa − π2 ) as
+V (q, ˙q)= KE
+2
+˜E(q, ˙q)2 + KD
+2 ˙q2a + KP2 ˜q2a + ˜D22δ (19)
+where ˜D := D − ˆD denotes the parameter adaptation error.
+Then, the time derivative of (19) can be given as
+˙V = KE ˜E ˙E + KD ˙qa ¨qa + KP ˜qa ˙qa + ˜D ˙˜Dδ
+= KE ˜E ˙qa(τ − fa)+ KD ˙qa ¨qa + KP ˜qa ˙qa + ˜D ˙˜Dδ
+=˙ qa {KE ˜E(τ − fa)+ KD (Fa + Gaτ +Ω a)
++ KP ˜qa } +
+˜D ˙˜D
+δ
+=˙ qa {τ(KE ˜E + KD Ga) − KE ˜Efa + KD Fa
++ KD Ωa + KP ˜qa } +
+˜D ˙˜D
+δ . (20)
+When | ˙qa | >d w , it follows that sat (˙qa/dw )= sgn(ew ) and,
+thus, ˙qa = ew + dw sgn(ew ). Furthermore, when | ˙qa |≤ dw ,i t
+can be concluded that ew becomes zero. Substitution of the
+control input in (18a) into (20) gives
+˙V =˙ qa {− ˙qa − ˆDsgn(ew ) − KE ˜Efa + KD Ωa } + ˜D ˙˜Dδ
+≤− ˙q2a −{ ew + dw sgn(ew )}· ˆDsgn(ew )
++ D{ew + dw sgn(ew )} +
+˜D ˙˜D
+δ
+≤− ˙q2a + ˜D(|ew | + dw )+ ˜D ˙˜Dδ . (21)
+By applying the parameter adaptation law in (18b), (21) becomes
+˙V ≤− ˙q2a. (22)
+Integrating both sides of the above equation shows that
+∫ t
+0
+˙q2adτ ≤ V (0) − V (t) ≤ V (0) < ∞∀ t ≥ 0. (23)
+Therefore, ˙qa ∈ L2 ∩ L∞ and ˜D ∈ L∞, which implies that
+Fa,Ga , τ ∈ L∞ and, thus, ¨qa ∈ L∞. Therefore, from Barbalat’s
+lemma ˙qa → 0 as t →∞ . It can be shown as in [11] that the
+solution of the closed-loop system with the control law in (18a)
+converges to the invariant set given by the homoclinic orbit
+with (qa, ˙qa)=( π2 ,0), and the rest of the stability analysis fol-
+lows in the same procedure in [11], which is therefore omitted
+here. ■
+Remark 1: In the case of the swing-up control, the time for
+the estimation of friction is so short and, thus, it is of little use.
+Therefore, a robust controller is designed as in (18a) and (18b).
+On the other hand, in the case of the balancing controller, a
+nonlinear disturbance observer will be designed and used for
+the friction compensation in the next section.
+IV . ROBUST BALANCING CONTROL USING THE
+NONLINEAR DISTURBANCE OBSERVER
+A. Coupled Uncertainties
+The pendubot system consists of two separate systems as
+in (10); each actuated and unactuated subsystem includes the
+uncertainties. When these uncertainties can be expressed in a
+coupled form as in the following lemma, the estimation of only
+one of them can make it possible to compensate for both uncer-
+tainties of the overall system at the same time.
+Lemma 1 (Coupled Uncertainties): Consider the pendubot
+system with friction in (8). For each servo system, unknown
+uncertainties Ωa and Ωu are coupled and satisfy
+Ωa = −ΓΩu (24)
+where Γ= θ2/(θ2 + θ3 cos qu ).
+Proof: First, we can assume Ωa and Ωu to be uncertain in
+regards to each angular acceleration in (10), i.e., Ωa := −Δ¨qa
+and Ωu := −Δ¨qu . Then, (10) can be rewritten in the following
+form including uncertainties:
+¨qa +Δ¨qa = Fa(q, ˙q)+ Ga(q)τ
+¨qu +Δ¨qu = Fu (q, ˙q)+ Gu (q)τ. (25)
+Thus, by substituting ¨qa − Ωa and ¨qu − Ωu for ¨qa and ¨qu into
+the second row of (8), we can have
+(θ2 + θ3 cos qu )(¨qa − Ωa)+ θ2(¨qu − Ωu )
++ θ3 sin qu ˙q2a + θ5 cos(qa + qu )=0 . (26)
+Therefore, this equation can be simpliﬁed by referring to the
+second row of (8) as
+(θ2 + θ3 cos qu )Ωa + θ2Ωu =0 (27)
+which results in (24). ■
+=== PAGE 6 ===
+336 IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+Fig. 2. Structure of the proposed pendubot control system.
+B. Nonlinear Disturbance Observer
+In this section, we assume that the disturbance exists in the
+pendubot system as friction, and explain the algorithm, which
+can compensate for the disturbance through the nonlinear distur-
+bance observer. The overall system structure using the proposed
+nonlinear disturbance observer is shown in Fig. 2. First, (9) can
+be expressed by introducingX =(˙qa, ˙qu )T ∈ℜ 2 as the follow-
+i n gs i m p l em a t r i xf o r m :
+˙X =Λ+Ω . (28)
+When Ω, ˙Ω, and ¨Ω are assumed to be bounded for the known
+constants ζ1 , ζ2 , and ζ3 , a nonlinear disturbance observer can
+be designed based on (28) as
+˙ˆX =Λ+ ˆΩ (29)
+where ˆΩ is the estimate of the disturbance vector. From [30],
+we can obtain
+˙ˆΩ= −(ks + α)ˆΩ+ μ · sgn(eobs )+ αkseobs (30)
+where ks := diag(ks1,ks2), α := diag(α1,α2), and μ :=
+diag(μ1,μ2) ∈ℜ 2×2 are diagonal matrices that have posi-
+tive constants; sgn (·) is a general signum function; eobs :=
+X − ˆX ∈ℜ 2 is an estimation error or residual. In addition,
+when the ﬁltered estimation error is introduced as
+r =˙eobs + αeobs (31)
+the following error equation can be expressed using (28)
+and (29):
+˙eobs = ˜Ω (32)
+where ˜Ω: =Ω − ˆΩ. Therefore, if η(t): =( η1,η2)T ∈ℜ 2×1 is
+deﬁned as η := ˙Ω+( ks + α)Ω, then the ﬁltered error equation
+can be derived as
+˙r =¨eobs + α˙eobs
+= ˙Ω − ˙ˆΩ+ α˙eobs
+= ˙Ω+( ks + α)ˆΩ − μ · sgn(eobs ) − αkseobs + α˙eobs
+= η+(ks +α)(−˙eobs ) − (μ · sgn(eobs )+ αkseobs )+ α˙eobs
+= η − ksr − μ · sgn(eobs ). (33)
+The performance of the nonlinear disturbance observer is sum-
+marized in the following theorem.
+TABLE I
+PARAMETERS OF THE PROPOSED CONTROL LAWS AND IDENTIFIED
+FRICTION MODEL
+Robust swing-up Robust balancing Friction
+control law control law model
+in (18a) and (18b) in (30), (39), and (40) in (7)
+Q = diag(100 , 100 , 1, 1) γ1 =4 .180
+KP =2 .50 R =1 γ2 =1 .590
+KD =0 .10 K =[ −63.5, −49.7, −9.7, −4.6] γ3 =3 .150
+KE =9 .00 ks = diag(500 , 500) γ4 =0 .090
+dw =0 .01 α = diag(250 , 250) γ5 =3 .520
+δ =1 .5 μ = diag(10 −5 , 10 −5 ) γ6 =0 .021
+Theorem 2 (Nonlinear Disturbance Estimation): If the fol-
+lowing condition (34) is satisﬁed by each factor of a diagonal
+matrix μ for a nonlinear disturbance observer in (29) and (30),
+then the estimation error converges to zero with time
+μi ≥ ζ4 + 1αi ζ5. (34)
+Since Ω and ˆΩ are bounded, ||η(·)|| ≤ ζ4 and || ˙η(·)|| ≤ ζ5 are
+also bounded for the positive constantsζ4 and ζ5 . Therefore, the
+estimation error ˜Ω converges to zero. The proof is omitted and
+can be referred to [30], [31].
+Remark 2: In the case of many existing disturbance ob-
+servers, the class of the friction model (which can be compen-
+sated) is much limited. In particular, the friction model can be
+both matched and unmatched in the case of the pendubot system.
+On the other hand, the validity of the friction model proposed
+in (7) can be veriﬁed in Section V-A. Due to the coupled form
+derived in Lemma 1, the friction and the model uncertainties in
+the pendubot system can be compensated using the nonlinear
+disturbance observer in (29) and (30), which will be veriﬁed by
+simulation and experimental results in Sections V-B and V-C,
+respectively.
+C. Robust Balancing Control Using the Nonlinear
+Disturbance Observer
+The pendubot control scheme is switched from the swing-up
+control to the balancing control to stabilize the unactuated link
+at the top position. The nonlinear model can be linearized about
+the equilibrium point to apply the linear controller as in [11] as
+=== PAGE 7 ===
+EOM AND CHW A: ROBUST SWING-UP AND BALANCING CONTROL USING NONLINEAR DISTURBANCE OBSERVER FOR THE PENDUBOT 337
+the following linearized state equation:
+˙¯e = A¯e + Bτ +Ω
+y = C¯e (35)
+where ¯e =[ qT − qTd , ˙qT − ˙qTd ]T ∈ℜ 4 , qd =[ π2 ,0]T ,
+A =
+⎡
+⎢⎢⎢⎢⎢⎢⎢⎢⎣
+00 1 0
+00 0 1
+θ2θ4 − θ3θ5
+Y
+−θ3θ5
+Y 00
+(θ1 + θ3)θ5 − (θ2 + θ3)θ4
+Y
+(θ1 + θ3)θ5
+Y 00
+⎤
+⎥⎥⎥⎥⎥⎥⎥⎥⎦,
+B =
+⎡
+⎢⎢⎢⎢⎢⎢⎢⎢⎣
+0
+0
+θ2
+Y
+−(θ2 + θ3)
+Y
+⎤
+⎥⎥⎥⎥⎥⎥⎥⎥⎦,
+C =[ 1 , 1, 0, 0], Ω=[ 0 , 0, Ωa, Ωu ]T ,
+and Y = θ1θ2 − θ23 . Then, the balancing controller can be given
+as
+τ = −K¯e (36)
+where a control gain K is obtained using the LQR control
+method. The cost function, which is the sum of the squares
+of the weighted state variables and the weighted control input
+signal, is expressed as
+J =
+∫ ∞
+0
+(xT Qx + τT Rτ)dt (37)
+and the LQR control method can be used to obtain the control
+law that minimizes the cost function. Here,Q andR are symmet-
+ric matrices, each of which is positive semideﬁnite(Q ≥ 0) and
+positive deﬁnite (R> 0), respectively. For any initial values,
+the stabilization gain matrixK that minimizes the cost function
+(37) is given as
+K = R−1BT P (38)
+where P is a symmetric positive-deﬁnite matrix, and can be
+obtained from the algebraic Riccati equation
+AT P + PA − PBR −1BT P + Q =0 . (39)
+The previous balancing controller in (36) does not consider the
+friction of the pendubot and, therefore, it shows much degraded
+performance due to the friction [i.e., Ω in (35)]. Therefore, we
+need to introduce the disturbance compensation term using its
+estimate in the balancing control law instead of employing (36).
+To this end, we design the torque input as
+τ = −K¯e −
+ˆΩa
+Ga
+. (40)
+Theorem 3 (Robust Observer-Based Balancing Control):
+For the nonlinear pendubot systems with friction in (8), the
+robust observer-based control law in (40) ensures that balancing
+error ¯e of the closed-loop system is guaranteed to be bounded
+in the region around the top position. In particular, balancing
+error ¯e converges to zero exponentially in the region around top
+position as time goes on.
+Proof: The error dynamics of the pendubot system with fric-
+tion in (8) take the form
+M(q)¨e + C(q, ˙q)˙e + f(˙q) − G(e)= u (41)
+where e := q − qd ∈ℜ 2 . Since we are interested in the region
+around the top position (i.e., balancing position), G(q) can be
+expressed as
+G(e)= Gle + Gnl (e, qd) (42)
+where Gl is a linear constant matrix, and Gnl (e, qd) is the re-
+maining nonlinear term of G(e), which is, in fact, sufﬁciently
+small in the interested region and converges to zero at the top
+position. Therefore, (41) is expressed as
+M(q)¨e + C(q, ˙q)˙e + f(˙q) − Gle − Gnl (e, qd)= u (43)
+where u =[ τ, 0]T . Substitution of the robust control law in (40)
+into (43) gives
+M(q)¨e + C(q, ˙q)˙e + ˜f(˙q) − Gle − Gnl (e, qd)=
+[ −K¯e
+0
+]
+(44)
+where ˜f(˙q): = f(˙q) − ˆf(˙q). Since the stability of the nonlinear
+error dynamics in (44) around the top equilibrium point can be
+analyzed by that of the linearized error dynamics, the lineariza-
+tion of the error dynamics in (44) should be performed to obtain
+for a stable matrix Ac := A − BK as
+˙¯e = Ac ¯e + ˜Ω (45)
+which is equivalent to the ﬁrst equation of (35).
+Since ˜Ω is bounded and independent of ¯e, it can be easily
+shown that ¯e ∈ L∞. Here, it should be noted that the peaking
+phenomenon [32] does not happen even with the combination
+of the nonlinear observer and balancing controller due to the
+fact that ˜f (respectively, ˜Ω) is not multiplied by the state vari-
+able in (44) [respectively, (45)]. Furthermore, ˜Ω decreases to
+zero with time from Theorem 2, such that for a stable matrix
+Ac (which satisﬁes ||eAc (t−¯τ ) || ≤ α1e−α0 (t−¯τ ) for appropriate
+positive constants α0 and α1 where || · || denotes the norm of
+the matrix),γ(:= α0 − α1 ||˜Ω||) can become positive after some
+time. To show the exponential stability of (45), the solution of
+the error dynamics in (45) needs to be obtained as
+¯e(t)= eAc t ¯e(0) +
+∫ t
+0
+e
+¯Ac (t−¯τ ) ˜Ω(t)d¯τ. (46)
+Hence, we have
+|¯e(t)|≤ α1e−α0 t |¯e(0)| + α1e−α0 t ||˜Ω||
+∫ t
+0
+eα0 ¯τ |¯e(¯τ)|d¯τ.
+(47)
+Applying the Bellman–Gronwall Lemma [33] to (47), we have
+|¯e(t)|≤ α1e−α0 t |¯e(0)| + α1 |¯e(0)|e−γt . (48)
+Therefore, ¯e converges exponentially to zero around the top
+equilibrium point. ■
+=== PAGE 8 ===
+338 IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+Fig. 3. Veriﬁcation of the friction model through the simulation and experimental results. (a) Actuated link angle (dashed line: simulation, solid line: experiment).
+(b) Unactuated link angle (dashed line: simulation, solid line: experiment).
+Remark 3: The proposed robust balancing control law in (40)
+provides the local exponential stability of the top equilibrium
+point in the presence of the friction. Furthermore, the overall
+disturbances and uncertainties of the pendubot system can be
+effectively compensated by the robust balancing control law
+according toLemma 1, which will be demonstrated in numerical
+simulations and experiments.
+V. S IMULATION AND EXPERIMENTAL RESULTS
+In this section, the friction model is ﬁrst veriﬁed and, then,
+both simulation and experimental results are provided to demon-
+strate the validity of the proposed method.
+A. Veriﬁcation of the Friction Model
+In this section, the validity of the friction model proposed in
+(7) is veriﬁed through the comparison between the numerical
+simulation and experimental results. First, in the swing-up
+control experiment of the pendubot system, we performed
+the stabilization through the robust swing-up and the balanc-
+ing controllers proposed in Sections III and IV. The nomi-
+nal parameters of the pendubot system in (3) are given as
+m1 =0 .09 kg, m2 =0 .73 kg, l1 =0 .15 m, lc1 =0 .09 m, lc2 =
+0.08 m, I1 =0 .0073 kg· m2 , I2 =0 .0001 kg· m2 , and g =
+9.8m/s2 . In addition, the initial position is (qa,qu , ˙qa, ˙qu )=
+(ϵ1 + π2 ,ϵ1,ϵ2,ϵ2) where ϵ1 =0 .05 rad and ϵ2 =0 .01 rad/s.
+In addition, the design parameters of the robust swing-up con-
+troller in (18) and the balancing controller in (36), and the phys-
+ical parameters of the nonlinear friction model are given in
+Table I. The comparison between the simulation and experi-
+mental results is performed for the veriﬁcation of the friction
+model, which is shown in Fig. 3. The solid (respectively, dashed)
+lines correspond to the trajectories of each link in the actual ex-
+periments (respectively, simulations). When we applied the bal-
+ancing controller in (36) to the pendubot system with the actual
+friction based on the linear system without considering the fric-
+tion, the limit-cycle phenomenon appears around the unstable
+equilibrium point at the top position. Based on this, the friction
+model parameters are determined as in Table I. Although there
+is a slight difference in the form of the state trajectory between
+the simulation and experimental results, the employed friction
+model can be identiﬁed well in terms of both frequency and
+magnitude. The small error arises due to many other disturbing
+factors in actual environment or the modeling error. However,
+these errors can be effectively compensated through the non-
+linear disturbance observer. As for the allowable magnitude of
+friction in the proposed method, it can be said that as long as
+the friction is not large enough to break the balanced states
+in the switching region from swing-up to balancing motion (i.e.,
+the region, where the robust observer-based balancing control
+remains effective), and also does not cause the saturation of the
+control input, the proposed method can be effectively employed.
+Therefore, its validity will be veriﬁed through the simulation and
+experimental results as in the following sections.
+B. Simulation Results
+The performance of the proposed observer in (29) and (30),
+which can effectively estimate and compensate for the distur-
+bances in the pendubot system is demonstrated by the numeri-
+cal simulation results. The overall parameters of the pendubot
+model including the friction in (7) are the same as Section V-A
+and Table I. When the pendubot completes the swing-up motion
+according to (18a) in the overall system structure described in
+Fig. 2, the swing-up controller switches to the robust balanc-
+ing controller in (40) according to the switching conditions
+(|qa − π/2|≤ 0.35, |qu |≤ 0.4, | ˙qa |≤ 0.3, | ˙qa |≤ 0.3) around
+the top position. The gains of the proposed nonlinear disturbance
+observer are chosen as in Table I. First, the system becomes un-
+stable and diverges due to the friction effect when the swing-up
+controller in [11] is applied to the pendubot system in (3) in
+the presence of the friction, which are omitted here for brevity.
+In the case of the proposed robust swing-up controller method,
+we can see that the performance of the swing-up control can be
+maintained well, while suppressing the inﬂuences of the fric-
+tion and the uncertainties. In other words, it is veriﬁed that the
+friction effect can be quite signiﬁcant during the swing-up and
+that the robust swing-up controller has to be employed. Fig. 4(a)
+and (b) shows that friction of both two links of the pendubot
+system are completely compensated to make both actuated and
+unactuated links achieve each control goal (i.e., 90◦ and 0◦,r e -
+spectively) during the swing-up motion from the initial position.
+In addition, it can be shown from Fig. 4(c) that the estimates of
+the uncertainties quickly converge to the actual ones. Fig. 4(d)
+and (e) shows the estimate ˆD of the upper bound of the distur-
+bance D and the corresponding control input, respectively. The
+performance is shown in Fig. 5 when both uncertainties of the
+system and the external disturbance in Fig. 5(e) are present in
+the links. As shown in Fig. 5(a) and (b), even when the external
+input is applied to the links at 3 and 6 s as in Fig. 5(e), friction
+of two links can be quickly compensated.
+=== PAGE 9 ===
+EOM AND CHW A: ROBUST SWING-UP AND BALANCING CONTROL USING NONLINEAR DISTURBANCE OBSERVER FOR THE PENDUBOT 339
+Fig. 4. Simulation results of the swing-up performance in the presence of fric-
+tion. (a) Actuated link angle qa (dashed: reference, solid: proposed method).
+(b) Unactuated link angle qu (dashed: reference, solid: proposed method).
+(c) Disturbance and its estimate (dashed: Ωa , solid: ˆΩa ). (d) Estimate ˆD of
+the upper bound of the disturbance D. (e) Control input u.
+C. Experimental Results
+This section shows the feasibility and effectiveness of the
+proposed algorithm when applied to the actual pendubot sys-
+tem. The experimental environment to verify the proposed al-
+gorithm in this paper is shown in Fig. 6(a). For the pendubot
+Fig. 5. Simulation results of the swing-up performance in the presence of both
+friction and external disturbance. (a) Actuated link angleqa (dashed: reference,
+solid: proposed method). (b) Unactuated link anglequ (dashed: reference, solid:
+proposed method). (c) Disturbance and its estimate (dashed: Ωa , solid: ˆΩa ).
+(d) Control input u. (e) Time history of external disturbance.
+system, the planar SIP model (produced by Quanser Consult-
+ing Inc.) is used, and its physical parameters are obtained by
+Quanser manual of the pendubot system. Of course, we have
+veriﬁed the validity of these parameters by using several pa-
+rameter identiﬁcation methods in [34] and, thus, we have used
+=== PAGE 10 ===
+340 IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+Fig. 6. Experimental environment. (a) Apparatus used for the experiment of a pendubot system. (b) Block diagram of the servo system.
+Fig. 7. Experimental results of the swing-up performance in the presence of friction. (a) Actuated link angle qa (dashed: reference, solid: proposed method).
+(b) Unactuated link angle qu (dashed: reference, solid: proposed method). (c) Disturbance estimate. (d) Control input u.
+Fig. 8. Experimental results of the swing-up performance in the presence of both friction and external disturbance. (a) Actuated link angle qa (dashed: reference,
+solid: proposed method). (b) Unactuated link angle qu (dashed: reference, solid: proposed method).
+=== PAGE 11 ===
+EOM AND CHW A: ROBUST SWING-UP AND BALANCING CONTROL USING NONLINEAR DISTURBANCE OBSERVER FOR THE PENDUBOT 341
+Fig. 9. Image sequences (in seconds) of the previous swing-up and balancing control [11] of the actual pendubot system.
+them as the system parameters in the proposed method. All the
+physical parameters and control design variables used in the ex-
+periment are the same as those in the simulation, and the control
+torque input τ applied to the actuator link is given by the servo
+system as shown in Fig. 6(b). In this ﬁgure, each constant is
+given as follows: Kve ≜ Km Kg r−1mp , Kcf ≜ ηg Kg ηm Ktr−1mp ,
+and J ≜ M + ηg K2g Jm r−2mp ; ηg and ηm are a planetary gearbox
+efﬁciency constant and a motor efﬁciency constant, respectively;
+Kt , Kg , and Km are a motor torque constant, a planetary gear-
+box gear ratio, and a back EMF constant, respectively;Rm and
+rmp are a motor armature resistance and a motor pinion radius,
+respectively; Jm is the rotor inertia of the motor, and Beq is
+the equivalent viscous damping coefﬁcient of the servo system.
+Then, the actuator dynamics can be deduced as
+τ = −Kx ˙qa + Kv vm (49)
+where vm and τ are the input voltage and the ideal output
+torque of the servo system, and Kx ≜ Kve Kcf R−1m + Beq and
+Kcf ≜ Kcf R−1m are constants, respectively. The experiments
+can be performed in the MATLAB/Simulink (real-time win-
+dows target). Although the theoretical analysis is performed for
+the continuous-time system model, the proposed control and
+estimation algorithm can work well in the discrete experimen-
+tal environment due to the fact that the employed experimental
+equipment can operate with very short sampling time of 1 ms,
+and the proposed control and estimation algorithm is computed
+by using the ode45 solver. In these experiments, the employed
+pendubot is equipped with two optical encoders for the measure-
+ment of both angular positions of the actuated and unactuated
+links. In the measurement of the velocity, the numerical differen-
+tiation is sensitive to the high-frequency noise, which can cause
+serious problem in the applications. As a result, we estimate the
+corresponding angular velocities of the actuated and unactuated
+links from the angular information by using a derivative ﬁlter
+designed as
+DF(s)= ω2c ss2 +2 ζωcs + ω2c (50)
+where ζ =0 .7 and ωc =1 0 rad/s are the damping ratio and the
+natural frequency, respectively. The encoders connected to two
+links can produce the relative angle data in the pendubot system
+as shown in Fig. 6(a). Fig. 7 shows the experimental results
+when the proposed algorithm is applied in the environment of
+the actual pendubot system, where there exist friction and un-
+certainties. Fig. 7(a) and (b) shows the state trajectories for each
+link. We can see that they become stabilized toward the top po-
+sition rapidly from the initial position, and the inﬂuence of the
+friction in the system is effectively compensated. Fig. 8 shows
+the envelopes of two state variables when applied by a similar
+external disturbance like Fig. 5(e). These results demonstrate
+that the proposed method can maintain the expected perfor-
+mance of the pendubot system in the presence of uncertainties
+and disturbances. The actual experimental image sequences are
+shown in Figs. 9 and 10, which can compare more clearly the
+previous swing-up and balancing control method in [11] and
+=== PAGE 12 ===
+342 IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+Fig. 10. Image sequences (in seconds) of the proposed robust swing-up and balancing control of the actual pendubot system.
+the proposed robust swing-up and balancing control method.
+In the case of the previous swing-up and balancing controller,
+there exists limit-cycle phenomenon at the unstable top equi-
+librium point due to the friction in Fig. 9. On the other hand,
+Fig. 10 shows that the pendubot system is quickly stabilized at
+the top position using the robust swing-up and the balancing
+controller.
+VI. C ONCLUSION
+This paper proposes the robust swing-up and balancing con-
+trol method using the nonlinear disturbance observer for the
+pendubot system. In the proposed methods, we ﬁrst identiﬁed
+the friction model and its parameters. Through the comparison
+of simulation and experimental results, the identiﬁed friction
+model was veriﬁed to be similar to actual friction in the pen-
+dubot system. Then, both uncertainties in actuated and unac-
+tuated dynamics are analyzed considering the coupling effect.
+Based on these results, when the previous swing-up and bal-
+ancing controller is applied to the pendubot system, we could
+see that the signiﬁcant effect of the friction on the pendubot
+system is present in the case of the considered actual system.
+Unlike most of the previous swing-up and balancing controllers
+based on the overall energy of the pendubot system, which were
+designed without considering the friction and the uncertainties
+in the system, the proposed robust swing-up and balancing con-
+troller incorporates a nonlinear disturbance observer for the un-
+certain pendubot system to compensate for the friction, system
+uncertainties, and external disturbance. Finally, the effectiveness
+of the proposed robust swing-up controller and balancing con-
+troller using the nonlinear disturbance observer has been veri-
+ﬁed by the stability analysis, numerical simulations, and exper-
+iments.
+REFERENCES
+[1] M. Spong, Underactuated Mechanical Systems . Berlin, Germany:
+Springer, 1998.
+[2] R. Olfati-Saber, “Nonlinear control of underactuated mechanical systems
+with application to robotics and aerospace vehicles,” Ph.D. dissertation,
+Dept. Electr. Eng. Comput. Sci., Massachusetts Inst. Technol., Cambridge,
+MA, USA, Feb. 2001.
+[3] D. Chwa, “Tracking control of differential-drive wheeled mobile robots
+using backstepping-like feedback linearization,” IEEE Trans. Syst., Man,
+Cybern. A, Syst., Humans, vol. 40, no. 9, pp. 1285–1295, Nov. 2010.
+[4] P. Batista, C. Silvestre, and P. Oliveira, “A sensor-based controller for
+homing of underactuated AUVs,” IEEE Trans. Robot. , vol. 25, no. 3,
+pp. 701–716, Jun. 2009.
+[5] M.-S. Park and D. Chwa, “Swing-up and stabilization control of inverted-
+pendulum systems via coupled sliding-mode control method,”IEEE Trans.
+Ind. Electron., vol. 56, no. 9, pp. 3541–3555, Sep. 2009.
+[6] H. Fukushima, M. Kakue, K. Kon, and F. Matsuno, “Transformation con-
+trol to an inverted pendulum for a mobile robot with wheel-arms us-
+ing partial linearization and polytopic model set,” IEEE Trans. Robot. ,
+vol. 29, no. 3, pp. 774–783, Jun. 2013.
+[7] V . Sankaranarayanan and A. Mahindrakar, “Control of a class of under-
+actuated mechanical systems using sliding modes,” IEEE Trans. Robot.,
+vol. 25, no. 2, pp. 459–467, Apr. 2009.
+[8] M.-S. Park and D. Chwa, “Orbital stabilization of inverted-pendulum
+systems via coupled sliding-mode control,” IEEE Trans. Ind. Electron. ,
+vol. 56, no. 9, pp. 3556–3570, Sep. 2009.
+[9] C. Zhang, J. Franch, and S. Agrawal, “Differentially ﬂat design of a closed-
+chain planar underactuated 2-DOF system,” IEEE Trans. Robot., vol. 29,
+no. 1, pp. 277–282, Feb. 2013.
+=== PAGE 13 ===
+EOM AND CHW A: ROBUST SWING-UP AND BALANCING CONTROL USING NONLINEAR DISTURBANCE OBSERVER FOR THE PENDUBOT 343
+[10] M.-S. Park and D. Chwa, “Antisway tracking control of overhead cranes
+with system uncertainty and actuator nonlinearity using an adaptive
+fuzzy sliding-mode control,” IEEE Trans. Ind. Electron., vol. 55, no. 11,
+pp. 3972–3984, Nov. 2008.
+[11] I. Fantoni and R. Lozano, Control of Underactuated Mechanical Systems.
+New York, NY , USA: Springer, 2001.
+[12] M. Reyhanoglu, A. van der Schaft, N. McClamroch, and I. Kolmanovsky,
+“Dynamics and control of a class of underactuated mechanical systems,”
+IEEE Trans. Autom. Control, vol. 44, no. 9, pp. 1663–1671, Sep. 1999.
+[13] T. Albahkali, R. Mukherjee, and T. Das, “Swing-up control of the pen-
+dubot: An impulse momentum approach,” IEEE Trans. Robot., vol. 25,
+no. 4, pp. 975–982, Aug. 2009.
+[14] T. Shoji, S. Katsumata, S. Nakaura, and M. Sampei, “Throwing motion
+control of the springed pendubot,” IEEE Trans. Control Syst. Technol. ,
+vol. 21, no. 3, pp. 950–957, May 2013.
+[15] L. Consolini, and M. Maggiore, “On the swing-up of the pendubot us-
+ing virtual holonomic constrains,” in Proc. Eur. Control Conf. Decision
+Control, Orlando, FL, USA, Dec. 2011, pp. 4803–4808.
+[16] W. Wang, J.-Q. Yi, D.-B. Zhao, and X.-J. Liu, “Adaptive sliding mode
+controller for an underactuated manipulator,” in Proc. Int. Conf. Mach.
+Learn. Cybern., Shanghai, China, Aug. 2004, vol. 2, pp. 882–887.
+[17] E. N. Sanchez and V . Flores, “Real-time fuzzy PI + PD control for
+an underactuated robot,” in Proc. Int. Symp. Intell. Control , Vancouver,
+Canada, Oct. 2002, pp. 137–141.
+[18] C. C. De Wit, H. Olsson, K. J. ˚Astr¨om, and P. Lischinsky, “A new model
+for control of systems with friction,”IEEE Trans. Autom. Control, vol. 40,
+no. 3, pp. 419–425, Mar. 1995.
+[19] C. C. De Wit and P. Lischinsky, “Adaptive friction compensation with
+partially known dynamic friction model,” Int. J. Adaptive Control Signal
+Process., no. 11, pp. 65–80, Feb. 1997.
+[20] M. Gafvert, “Dynamic model based friction compensation on the furuta
+pendulum,” in Proc. Int. Conf. Control Appl. , Kohala Coast, HI, USA,
+Aug. 1999, vol. 2, pp. 1260–1265.
+[21] T. H. Lee, K. K. Tan, and S. Huang, “Adaptive friction compensation with
+a dynamical friction model,” IEEE/ASME Trans. Mechatronics, vol. 16,
+no. 1, pp. 133–140, Feb. 2011.
+[22] L. Freidovich, A. Robertsson, A. Shiriaev, and R. Johansson, “LuGre-
+model-based friction compensation,” IEEE Trans. Control Syst. Technol.,
+vol. 18, no. 1, pp. 194–200, Jan. 2010.
+[23] W.-H. Chen, D. J. Ballance, P. J. Gawthrop, and J. O’Reilly, “A non-
+linear disturbance observer for robotic manipulators,” IEEE Trans. Ind.
+Electron., vol. 47, no. 4, pp. 932–938, Aug. 2000.
+[24] W.-F. Xie, “Sliding-mode-observer-based adaptive control for servo actua-
+tor with friction,”IEEE Trans. Ind. Electron., vol. 54, no. 3, pp. 1517–1527,
+Jun. 2007.
+[25] K.-S. Kim, K.-H. Rew, and S. Kim, “Disturbance observer for estimating
+higher order disturbances in time series expansion,” IEEE Trans. Autom.
+Control, vol. 55, no. 8, pp. 1905–1911, Aug. 2010.
+[26] C. Makkar, G. Hu, W. G. Sawyer, and W. E. Dixon, “Lyapunov-based
+tracking control in the presence of uncertain nonlinear parameterizable
+friction,” IEEE Trans. Autom. Control , vol. 52, no. 10, pp. 1988–1994,
+Oct. 2007.
+[27] M. W. Spong and M. Vidyasagar, Robot Dynamics and Control .N e w
+York, NY , USA: Wiley, 2008.
+[28] I. Fantoni, R. Lozano, M. W. Spong, “Energy based control of the pen-
+dubot,” IEEE Trans. Autom. Control , vol. 45, no. 4, pp. 725–729, Apr.
+2000.
+[29] J. E. Marsden and T. S. Ratiu, Introduction to Mechanics and Symmetry:
+A Basic Exposition of Classical Mechanical Systems, vol. 17. New York,
+NY , USA: Springer, 1999.
+[30] G. Hu, D. Aiken, S. Gupta, and W. Dixon, “Lyapunov-based range iden-
+tiﬁcation for paracatadioptric systems,” IEEE Trans. Autom. Control ,
+vol. 53, no. 7, pp. 1775–1781, Aug. 2008.
+[31] D. Chwa, A. Dani, H. Kim, and W. Dixon, “Camera motion estimation for
+3-D structure reconstruction of moving objects,” in Proc. Int. Conf. Syst.
+Man, Cybern., Seoul, Korea, Oct. 2012, pp. 1788–1793.
+[32] M. Krstic, I. Kanellakopoulos, and P. V . Kokotovic,Nonlinear and Adap-
+tive Control Design. New York, NY , USA: Wiley, 1995.
+[33] P. A. Ioannou and J. Sun, Robust Adaptive Control . Chelmsford, MA,
+USA: Courier Corporation, 2012.
+[34] K. J. ˚Astr¨om and B. Wittenmark, Adaptive Control. Chelmsford, MA,
+USA: Courier Corporation, 2013.
+Myunghwan Eom received the B.S. and M.S. de-
+grees in electrical and computer engineering from
+Ajou University, Suwon, Korea, in 2009 and 2011,
+respectively, where he is currently working toward
+the Ph.D. degree.
+His research interests include robust nonlinear
+control and disturbance observer theories, and their
+applications to robotics and underactuated mechani-
+cal systems including pendubot and cranes.
+Dongkyoung Chwa received the B.S. and M.S. de-
+grees in control and instrumentation engineering and
+the Ph.D. degree in electrical and computer engineer-
+ing from Seoul National University, Seoul, Korea, in
+1995, 1997, and 2001, respectively.
+From 2001 to 2003, he was a Postdoctoral Re-
+searcher with Seoul National University, where he
+was also a BK21 Assistant Professor in 2004. He
+was a Visiting Scholar with University of New South
+Wales; the Australian Defence Force Academy; and
+University of Melbourne, Melbourne, VIC, Australia,
+in 2003, and University of Florida, Gainesville, FL, USA, in 2011. Since 2005,
+he has been with the Department of Electrical and Computer Engineering,
+Ajou University, Suwon, Korea, where he is currently a Professor. His research
+interests include nonlinear, robust, and adaptive control theories, and their ap-
+plications to robotics, underactuated systems, including wheeled mobile robots,
+underactuated ships, cranes, and guidance and control of ﬂight systems.

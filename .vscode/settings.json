@@ -1,0 +1,57 @@
+{
+  // ---- LaTeX Workshop: live PDF preview beside the source -------------------------------------
+  // The build runs on every change to any file of the project, including edits written to disk
+  // by the Cursor agent. The PDF tab opens in the editor group to the right and reloads itself.
+  "latex-workshop.latex.autoBuild.run": "onFileChange",
+  "latex-workshop.latex.watch.delay": 600,
+  "latex-workshop.view.pdf.viewer": "tab",
+  "latex-workshop.view.pdf.tab.editorGroup": "right",
+  "latex-workshop.view.pdf.zoom": "page-width",
+  "latex-workshop.synctex.afterBuild.enabled": true,
+  "latex-workshop.latex.autoClean.run": "never",
+  "latex-workshop.message.update.show": false,
+
+  // Build output stays in <project>/build (git-ignored, never exported to Overleaf).
+  "latex-workshop.latex.outDir": "%DIR%/build",
+
+  // Several .tex roots exist in the repository (proposal, thesis, annotation). Chapter files carry
+  // "% !TeX root = ../thesis.tex", so no root prompt is needed.
+  "latex-workshop.latex.rootFile.doNotPrompt": true,
+  "latex-workshop.latex.search.rootFiles.include": ["thesis/thesis.tex", "thesis-annotation/thesis.tex"],
+
+  // One build entry point shared with the terminal and the export script: latexmk, pdfLaTeX, biber.
+  "latex-workshop.latex.tools": [
+    {
+      "name": "thesis-build",
+      "command": "bash",
+      "args": ["../scripts/thesis/build.sh", "%DOC_EXT%", "%OUTDIR%"],
+      "env": {}
+    }
+  ],
+  "latex-workshop.latex.recipes": [
+    { "name": "thesis: latexmk (pdfLaTeX + biber)", "tools": ["thesis-build"] }
+  ],
+  "latex-workshop.latex.recipe.default": "first",
+
+  "[latex]": {
+    "editor.wordWrap": "on",
+    "editor.rulers": [100],
+    "editor.formatOnSave": false
+  },
+
+  // ---- Spelling (Code Spell Checker) -----------------------------------------------------------
+  // Variety: American spelling (analyze, optimization), as in the Innopolis style guide examples.
+  // British forms are accepted by the checker, but keep one variety within the thesis.
+  "cSpell.language": "en,en-GB",
+  "cSpell.enableFiletypes": ["latex"],
+  "cSpell.words": [
+    "Acrobot", "Acrobots", "MPPI", "PRMPPI", "RMPPI", "CVaR", "SVGD", "ESMO", "iLQG", "iLQR", "TVLQR", "LQR",
+    "NMPC", "CBF", "Tsiotras", "Theodorou", "Vahs", "Gandhi", "Pravitra", "Alentev", "Wiebe", "Yamasaki",
+    "underactuated", "subfigure", "biblatex", "biber", "latexmk", "tectonic", "Innopolis", "Jetson", "Xavier",
+    "Crazyflie", "AutoRally", "quadrotor", "quadrotors", "multirotor", "multirotors", "teleoperation", "CCS",
+    "CCSMPPI", "Hovakimyan", "Bakolas", "Savin", "Hamrouni", "Khmais", "QDD", "RDA"
+  ],
+  // Cyrillic words (title page, annotation) are not checked by the English dictionary.
+  "cSpell.ignoreRegExpList": ["\\\\[a-zA-Z]+", "\\\\cite\\{[^}]*\\}", "\\\\ref\\{[^}]*\\}", "\\\\label\\{[^}]*\\}", "[\\u0400-\\u04FF]+"],
+  "cSpell.ignorePaths": ["**/build/**", "**/ref.bib", "**/.venv/**", "docs/literature-pdfs/**"]
+}

@@ -1,0 +1,791 @@
+
+
+===== PAGE 1/6 =====
+
+L1-Adaptive MPPI Architecture for Robust and Agile Control of
+Multirotors
+Jintasit Pravitra 1∗, Kasey A. Ackerman 2∗, Chengyu Cao 3, Naira Hovakimyan 2, and Evangelos A. Theodorou 1
+Abstract— This paper presents a multirotor control archi-
+tecture, where Model Predictive Path Integral Control (MPPI)
+and L1 adaptive control are combined to achieve both fast
+model predictive trajectory planning and robust trajectory
+tracking. MPPI provides a framework to solve nonlinear MPC
+with complex cost functions in real-time. However, it often
+lacks robustness, especially when the simulated dynamics are
+different from the true dynamics. We show that the L1 adaptive
+controller robustiﬁes the architecture, allowing the overall
+system to behave similar to the nominal system simulated with
+MPPI. The architecture is validated in a simulated multirotor
+racing environment.
+I. I NTRODUCTION
+As multirotor aircraft continue to be integrated into our
+daily lives, researchers are challenged by the demand to
+automate complex tasks such as urban air transport, package
+delivery, autonomous racing, indoor exploration, or landing
+on a moving platform. These tasks often involve agile
+maneuvers and require complex trajectory planning. Despite
+recent advances, numerous challenges related to the problems
+of online optimal trajectory planning and replanning remain
+to be addressed.
+Model predictive path integral control (MPPI) [1]–[3]
+offers a framework to efﬁciently solve a ﬁnite horizon
+nonlinear optimal control problem without restrictions on
+the form of the state cost function. The method is sampling
+based, and it leverages recent advances in GPU program-
+ming. Thousands of trajectories are propagated forward in
+parallel, and the optimal control is obtained by weight-
+averaging the controls from these trajectories (with each
+weight corresponding to the respective trajectory cost).
+However, much like any simulation-based optimal control
+algorithm, MPPI suffers a degradation of robustness when
+the simulated dynamics are different from the true dynamics
+of the vehicle. In this case the true trajectory may diverge
+from the planned trajectory since the control sequence is
+optimized for the nominal dynamics but applied to the
+off-nominal plant dynamics. The new initial state (for the
+1Jintasit Pravitra and Evangelos A. Theodorou are with
+the School of Aerospace Engineering, Georgia Institute
+of Technology, Atlanta, GA 30332, USA jpravitra,
+evangelos.theodorou@gatech.edu
+2Kasey A. Ackerman and Naira Hovakimyan are with the
+Mechanical Science and Engineering Department, University of
+Illinois at Urbana-Champaign, Urbana, IL 61801 kaacker2,
+nhovakim@illinois.edu
+3Chengyu Cao is with the Department of Mechanical Engineering, Uni-
+versity of Connecticut, Storrs, CT 06269 chengyu.cao@uconn.edu
+∗equal contribution
+Fig. 1. Overall Architecture
+purpose of MPC) can be signiﬁcantly different from the
+previously planned state, thus rendering the warm-started
+controls to be far from optimal or in the worst case detri-
+mental. A typical strategy to combat this issue is to include
+a tracking controller on top of the trajectory generator. For
+example in [4], iterative linear quadratic Gaussian (iLQG) is
+applied on top of MPPI to steer the states back to the planned
+trajectory. iLQG, however, requires a smooth cost function
+and also requires successive linearization of dynamics and
+cost function. Here we take a different approach and improve
+robustness through augmentation by an adaptive control
+element.
+Among the various adaptive control methods, L1 adap-
+tive control [5], [6] has been widely adopted due to its
+attractive properties of fast adaption, guaranteed robustness,
+and predictable transient response. These properties have
+been veriﬁed — consistently with the theory — in multiple
+manned and unmanned ﬂight tests and simulations, on a
+diverse array of aircraft, including ﬁxed-wing aircraft [7]–
+[13], multirotors [14]–[16], helicopters [17], and air-defense
+missiles [18]. TheL1 adaptive control law can be formulated
+either as a standalone controller or as an augmentation of a
+baseline controller. Since adaptive control is a purely reactive
+control methodology, there is an opportunity to incorporate
+the advantages of baseline control algorithms that are capable
+of planning, such as MPC algorithms. Previously, in [19]
+and [20], anL1 controller was used as an augmentation to a
+linear MPC, with a SISO linear reference model describing
+the desired behavior of the vehicle position response. While
+simpler to implement, this type of reference model does not
+take advantage of additional information available from the
+vehicle dynamics. By explicitly accounting for the vehicle
+dynamics, uncertainties can be directly compensated. To the
+best of the authors’ knowledge however, there has never
+been an architecture where nonlinear MPC with complex
+cost function is robustiﬁed using L1 adaptive augmentation,
+which is the contribution of this paper.
+arXiv:2004.00152v1  [eess.SY]  31 Mar 2020
+
+===== PAGE 2/6 =====
+
+Fig. 2. Detailed Architecture
+II. A RCHITECTURE
+The architecture — depicted in Fig. 1 — consists of
+three components. The ﬁrst component is MPPI, which acts
+as a nonlinear MPC controller generating the optimized
+trajectory and the feedforward control sequence. Due to the
+recent advances in GPU programming, MPPI can replan
+at a rate as fast as 50 Hz. The second component is the
+baseline controller, which provides some robustiﬁcation by
+recomputing the attitude command to correct for position and
+velocity deviation. The attitude command modiﬁciation is
+obtained through geometric control for multirotor dynamics
+with attitude tracking achieved through a quaternion-based
+PD controller. The third component is the L1 adaptive
+augmentation. By deﬁning the state predictor to be the same
+as the MPPI nominal dynamics, the L1 augmentation com-
+pensates for the mismatch between the nominal dynamics
+and the true dynamics. Hence, the tuning effort on the actual
+hardware can be reduced. A detailed architecture with all
+sub-components and signal ﬂows can be found in Fig. 2.
+III. M ULTIROTOR DYNAMICS
+In this section, we describe the multirotor dynamics and
+quantify its (lumped) uncertainties. Let the inertial basis
+vectors e1, e2, e3 be aligned with the North-West-Up direc-
+tions. Deﬁne the rotation matrix from the body frame to
+the inertial frame to be RI
+B ≜
+[b1 b2 b3
+]
+. Deﬁne the
+attitude kinematics matrix to be
+Ω(ω) ≜ 1
+2
+
+
+0 −ω1 −ω2 −ω3
+ω1 0 ω3 −ω2
+ω2 −ω3 0 ω1
+ω3 ω2 −ω1 0
+
+. (1)
+The multirotor dynamics, with state vector X ={x, v, q, ω}
+and control vector δ =
+{δT δM
+}
+, are
+˙x = v ¯m ˙v = b3 ¯TδTδT− ¯mge3 + ¯ζ (2)
+˙q = Ω(ω)q ¯J ˙ω = ¯MδMδM−ω× ¯Jω + ¯ξ
+where ¯ζ and ¯ξ are unknown forces and moments which
+encapsulate exogenous disturbance forces, model uncertainty,
+and unmodeled dynamics. Such uncertainties may include
+— but are not limited to — unknown aerodynamics, mis-
+alignment of the mass center, and parametric uncertainty.
+The parameters ¯m, ¯J, ¯TδT, ¯MδM , corresponding to mass,
+moment of inertia, thrust control power, and moment control
+power respectively, are unknown in practice and only their
+nominal valuesm, J,TδT , MδM are available. The multirotor
+dynamics can be rewritten with the nominal parameters and
+the lumped uncertainties (ζ andξ) as
+˙x = v (3)
+˙v = TδTδT
+m b3−ge3 + TδT
+m RI
+Bζ (4)
+˙q = Ω(ω)q (5)
+˙ω = J−1MδMδM + J−1MδMξ (6)
+with ζ = m
+¯mTδT
+RB
+I ¯ζ +
+(m ¯TδT
+¯mTδT
+− 1
+)
+RB
+I b3δT and
+ξ = M−1
+δM
+J¯J−1 ¯ξ +
+(
+M−1
+δM
+J¯J−1 ¯MδM− I
+)
+δM +
+M−1
+δM
+J¯J−1(
+ω× ¯Jω
+)
+. A similar uncertainty parameteriza-
+tion can be found in [14].
+IV. MPPI T RAJECTORY GENERATION
+A. Review of MPPI
+In this section, we provide a brief review of MPPI. Readers
+are encouraged to see [21] for the stochastic Hamilton-
+Jacobi-Bellman derivation, [1]–[3] for the information theo-
+retic derivation, and [22], [23] for the stochastic optimization
+derivation. In this paper, we use the information theoretic
+derivation.
+Consider the discrete-time dynamics st+1 = F(st, vt),
+where vt is a Gaussian distributed random control input
+vt∼N (ut, Σ). We are interested in ﬁnding the mean control
+sequence U =
+{u0, u1,... uT−1
+}
+that minimizes the cost
+function
+J(U) = E
+[
+φ(sT ) +
+T−1∑
+t=0
+[
+Q(st) +λuT
+t Σ−1ut
+]]
+. (7)
+Note that the state running cost, Q(st), and the terminal
+cost, φ(sT ), can be arbitrarily complex. For each control
+sequence realization Vm =
+{vm
+0 , vm
+1 ,... vm
+T−1
+}
+, deﬁne
+S(Vm) to be the state-dependent portion of the cost
+S(Vm) =φ(sm
+T ) +
+T−1∑
+t=0
+Q(sm
+t ). (8)
+
+===== PAGE 3/6 =====
+
+Start from the initial condition s0. Given the control sequence
+from the previous iteration Uk−1, simulate (thousands of)
+trajectories in parallel, each with a different control sequence
+realization Vm. The costs are collected for each rollout and
+are mapped to the trajectory weights:
+w(Vm) = exp
+(
+− 1
+λ
+(
+S(Vm)−
+T−1∑
+t=0
+uT
+t,k−1Σ−1vm
+t −ρ
+))
+(9)
+The term ρ is included in order to prevent arithmetic under-
+ﬂow. The value of ρ is typically set to the minimum cost
+among all sampled trajectories. This term does not affect
+the solution because of the normalization (as will be seen in
+the next step). The optimal control at each time step can be
+approximated as
+ut,k = ut,k−1 + 1∑M
+m=1w(Vm)
+M∑
+m=1
+[
+w(Vm)ϵm
+]
+(10)
+where ϵm∼N (0, Σ) and M is the number of samples.
+B. Multirotor Application
+To apply MPPI to a multirotor trajectory generation
+problem, we propagate the kinematic equations and the
+disturbance-free translational dynamics. The rotational dy-
+namics are neglected, as it is more appropriate to handle
+the rotational dynamics at the low-level controller. The
+sampled control inputs are thrust and angular velocity: vt =
+[δT uω1 uω2 uω3]T.
+However, injecting discontinuous angular velocity is not
+a realistic representation of the low-level controller. To
+represent this effect, the sampled angular velocity is low-pass
+ﬁltered before it enters the attitude kinematics. In summary,
+we deﬁne the MPPI states to be s =
+{x, v, q,ω}
+and
+propagate the trajectories using the following equations:
+˙x = v ˙v = TδTδT
+m b3−ge3 (11)
+˙q = Ω
+(
+[ω1 ω2 ω3]T
+)
+q ˙ωi = uωi−ωi
+τωi
+, i = 1, 2, 3
+After the trajectories are propagated and the optimal control
+sequence is obtained through (9) and (10), the optimal
+control sequence is simulated through (11) to obtain the
+reference trajectory
+{xr(t), vr(t), qr(t), ωr(t)}
+. Ad-
+ditionally, the reference acceleration sequence ˙vr(t) is also
+saved to be used in the baseline controller.
+V. B ASELINE CONTROLLER
+We provide the procedure to obtain the baseline control
+input δTBL andδMBL. The procedure follows the geometric
+control methods as in [24], [25], and [26].
+A. Baseline Trajectory Tracking Controller
+The desired speciﬁc force includes the feedforward term
+˙vr from MPPI and feedback terms to correct for position
+and velocity deviation:
+fd = sat
+amax
+[ ˙vr + KP (xr− x) + KD(vr− v)] +ge3, (12)
+where sat[·] is a function that clamps the acceleration to be
+between [−amax, amax]. The baseline throttle command is
+proportional to the norm of the speciﬁc force:
+δTBL = (m/TδT )||fd|| (13)
+Deﬁne the desired rotation matrix to be RI
+D ≜[d1 d2 d3
+]
+. For a vehicle where all rotors are aligned
+in a single plane, fd must be aligned with d3:
+d3 = fd/||fd|| (14)
+We obtain the reference heading ψr from qr and constrain
+the local level projection of the vehicle’s nose to be
+l1 = [cosψr sinψr 0]T. (15)
+The other two components of the RI
+D can be obtained using
+the following relationships:
+d2 = (d3× l1)/||d3× l1|| d1 = d2× d3 (16)
+At this point, the desired attitude RI
+D is completely deﬁned.
+B. Baseline Attitude Controller
+Deﬁne qd to be the quaternion representation of RI
+D,
+and deﬁne RI
+R to be the rotation matrix representation of
+qr. Since MPPI and the baseline controller run at different
+rates, the calculation (12) - (16) may result in discontinuous
+attitude command. The following preﬁlter is recommended
+in order to smooth the command
+˙qc = Ω(ωc) ˙qc (17)
+˙ωc = Kω
+[
+sat
+ωmax
+[K−1
+ω Kq~Q(qd, qc)] + (RB
+I RI
+Rωr−ωc)
+]
+,
+where qc and ωc are the ﬁltered quaternion and angular
+velocity, and ~Q(·,·) is the quaternion error function [27].
+Once the ﬁltered state is obtained, it can be used in the
+baseline PD attitude controller:
+δMBL = Kω
+[
+sat
+ωmax
+[K−1
+ω Kq~Q(qc, q)] + (ωc−ω)
+]
+(18)
+The preﬁlter and the attitude controller gains ( Kq and Kω)
+are selected to be the same in this case, but this is not a
+requirement of the algorithm.
+VI. L1 ADAPTIVE AUGMENTATION
+TheL1 augmentation implements a nonlinear reference
+model [28], with estimations of both matched and un-
+matched uncertainties [29]. The unmatched uncertainty arises
+in the translational dynamics, since a multirotor (with rotors
+aligned in a single plane) can only provide linear acceleration
+along the body z-axis. Because the uncertainties ζ,ξ, appear
+purely in the vehicle dynamics, the kinematic equations can
+be omitted and consideration given only to the dynamic
+equations (4) and (6), which are rewritten as
+˙v =−ge3 + TδT
+m b3(δTBL +δTL1
++ζm)
++ TδT
+m
+[b1 b2
+]
+ζum (19)
+˙ω = J−1MδM(δMBL +δML1
++ξm), (20)
+
+===== PAGE 4/6 =====
+
+where substitutions have been made for
+ζ =
+[ζum
+ζm
+]
+, δ T =δTBL +δTL1
+, δM =δMBL +δML1
+.
+In a more general form, the dynamics can be written as
+˙z = f
+(
+RI
+B
+)
++ g
+(
+RI
+B
+)
+(uL1 +σm) +g⊥(
+RI
+B
+)
+σum (21)
+where
+z =
+[
+vT ωT]T
+uL1 =
+[
+δTL1
+δT
+ML1
+]T
+σm =
+[
+ζm ξT]T
+σum =ζum
+f(RI
+B) =
+[−ge3 +m−1b3TδTδTBL
+J−1MδMδMBL
+]
+g(RI
+B) =
+[m−1b3TδT 03×3
+03×1 J−1MδM
+]
+g⊥(RI
+B) =
+[m−1b1TδT m−1b2TδT
+03×1 03×1
+]
+Then theL1 state predictor is deﬁned as
+˙ˆz = f + g (uL1 + ˆσm) + g⊥ ˆσum + As ˜z, (22)
+where ˜z = ˆz− z and As is a Hurwitz matrix. For
+simplicity, we assume ˆz(0) =z(0) and note that a non-zero
+state predictor initialization error results in an exponentially
+decaying term [30]. Deﬁne Φ ≜ A−1
+s (exp(AsTs)− I). The
+piecewise-constant adaption law is
+[ ˆσm(iTs)
+ˆσum(iTs)
+]
+=−
+[I4×4 04×2
+02×4 I2×2
+]
+G(iTs)−1Φ−1µ(iTs)
+(23)
+where Ts is the time step and where G(iTs) =[
+g
+(
+RI
+B
+)
+g⊥(
+RI
+B
+)]
+and µ(iTs) = exp( AsTs)˜z(iTs) are
+evaluated at the i-th time step. The L1 control law compen-
+sates only for the matched components of the uncertainty
+within the bandwidth of the strictly proper stable ﬁlter C(s):
+uL1 =−C(s)ˆσm. (24)
+The effects of the unmatched component are estimated to
+improve the performance of the state predictor but, for this
+application, it is not necessary to compensate for the un-
+matched components directly; they can be indirectly canceled
+by the baseline control law. Proofs regarding stability and
+bounds on states and controls can be found in [28].
+Remark 1. Deﬁne the (invertible) elementary column oper-
+ator
+E =
+
+
+0 0 1 0 0 0
+0 0 0 1 0 0
+0 0 0 0 1 0
+0 0 0 0 0 1
+1 0 0 0 0 0
+0 1 0 0 0 0
+
+
+(25)
+and let H = GE. Then
+H =
+[
+m−1RI
+BTδT 03×3
+03×3 J−1MδM
+]
+(26)
+The inverse of H is trivially calculated as
+H−1 =
+[mRB
+I T−1
+δT
+03×3
+03×3 JM−1
+δM
+]
+, (27)
+from which we can directly obtain
+G−1 = EH−1 =
+
+
+mbT
+1T−1
+δT
+01×3
+03×3 JM−1
+δM
+mbT
+2T−1
+δT
+01×3
+mbT
+3T−1
+δT
+01×3
+
+ (28)
+SinceTδT and MδM are known and the rotation matrix RI
+B
+is obtained from sensor/estimator feedback, the nullspace
+component g⊥ can be directly obtained as well. Therefore,
+even though the span of g and the span of its nullspace are
+changing in time, no matrix inversion operations are needed
+to compute either g⊥ or G−1.
+Since the L1 adaptive augmentation is intended to be
+implemented in a discrete-time environment, we formulate
+the discrete version of the adaptation law as
+[ ˆσm,k
+ˆσum,k
+]
+=−
+[I4×4 04×2
+02×4 I2×2
+]
+G−1
+k Φ−1µk (29)
+Here, (·)k is equivalent to (·)(kTs). The discrete version of
+the control law can be written as
+xf,k+1 = Afxf,k + Bf ˆσm,k uL1,k =−Cfxf,k
+where{Af, Bf, Cf} are the discrete-time state space ma-
+trices deﬁning the low-pass ﬁlter C(s) and xf is the ﬁlter
+state. The discrete-time state predictor is propagated via
+ˆzk+1 = ˆzk + [fk + gk (uL1,k + ˆσm,k)
++ g⊥
+k ˆσum,k + As ˜zk
+]
+Ts, (30)
+where ˜zk = ˆzk−zk.
+VII. R ESULTS
+The control architecture is evaluated in FlightGoggles, a
+photorealistic quadrotor racing simulation environment based
+on Unity and ROS [31]. The objective is to ﬂy through the
+designated gates in the correct sequence and ﬁnish the course
+as fast as possible. We assume that the gate locations are
+known a priori and that the state estimation is perfect. A
+screenshot of FlightGoggles is shown in Fig. 3.
+Fig. 3. FlightGoggles Racing Environment
+
+===== PAGE 5/6 =====
+
+A. Cost Function and Parameters
+The MPPI cost function is designed to aggregate the
+following objectives:
+• maintain the (3-dimensional) air corridor’s centerline;
+• point the front of the multirotor toward the next gate;
+• maintain the commanded speed;
+• heavily penalize trajectories that violate the air corridor;
+• give a bonus to trajectories that passes through gates.
+The expression of the cost function is
+Q(s) = 450M(x) + 250|mod(ψcmd−ψ)|
++150
+⏐⏐⏐Vcmd−
+√
+v2x +v2y
+⏐⏐⏐+100001out(x)−150
+∑
+1gate(x),
+(31)
+where M(x) is the air corridor cost map look-up as shown
+in Fig. 4. We select the planning horizon to be 1.5 s. Since
+the units of δT and δM are arbitrary, we can conveniently
+select TδT = 1.0 and MδM = I3×3 so that δT is in the unit
+of Newtons and δM is in the unit of Newton-meters. This
+can be done without loss of generality. The derivation of
+the lumped uncertainties is still valid with the scaled values
+of ¯TδT and ¯MδM . The rest of the parameters are shown in
+Table I.
+Fig. 4. Top view of the air corridor cost map
+B. Results
+We test our algorithm with and without L1 augmentation
+for the following cases:
+1) known dynamics model (since aerodynamic drag is not
+modeled in the nominal dynamics, some drag compen-
+sation is expected with L1 augmentation);
+2) mass increase by 50%;
+3) moment of inertia increase by 100% in all axes;
+4) constant nose-up pitching moment disturbance of
+0.1 Nm (equivalent to center of gravity offset);
+5) reduction in motor thrust control power by 40% (reduc-
+tion in both ¯TδT and ¯MδM ).
+Figure 5 shows a visualization for one of the runs. For each
+case, we run the race 15 times. The average lap time is
+shown in Fig 6. The bar graph is shown only if all 15 runs
+are successfully completed. (The vehicle neither crashes nor
+diverges.) The fact that not all cases are successful is also
+shown in Table II. Figure 6 and Table II show that L1
+augmentation successfully reduces lap time. For the cases of
+extreme disturbances,L1 augmentation successfully “saves”
+the vehicle that would have crashed if only the baseline
+controller was employed.
+Fig. 5. Ground station visualization
+TABLE I
+PARAMETERS
+Nominal Plant
+m 1.0 kg
+J diag(4.9, 4.9, 4.9)× 10−3 kg m2
+MPPI
+Σ diag( 1.5 , 0.4 , 0.4 , 0.4 ) N,rps
+M 7,200
+λ 1.4
+τω1, τω2, τω3 0.25 s
+Baseline Controller
+KP diag(6.0, 6.0, 6.0)
+KD diag(4.0, 4.0, 4.0)
+Kq diag(1.0, 1.0, 1.0)
+Kω diag(0.15, 0.15, 0.15)
+amax 15.0 m/s2
+ωmax 2.0 rps
+L1 Controller
+Ts 2.5 ms
+C(s) 15
+(s+15) I4×4
+As −5.0I6×6
+Fig. 6. Average lap time
+TABLE II
+SUCCESS AND FAILURE FOR EACH CASE
+Case L1 off L1 on
+1)  
+2)  
+3)  
+4)  
+5)  
+
+===== PAGE 6/6 =====
+
+VIII. C ONCLUSION
+In this paper, we proposed a multirotor control architecture
+where MPPI acts as a nonlinear MPC controller while
+model uncertainty is compensated through an L1 adaptive
+controller. It was shown in the quadrotor racing scenario
+that inclusion ofL1 augmentation improves performance and
+in many cases is imperative to the success of the mission.
+Potential future work includes ﬂight testing, detailed analysis
+of robustness, and incorporation of the control limits.
+ACKNOWLEDGMENT
+The authors would like to thank the members of the
+Georgia Tech AlphaPilot team who initiated the implementa-
+tion of MPPI with FlightGoggles, including Grady Williams,
+Sam Yi Ting, Jason Gibson, Manan Gandhi, Keuntaek Lee,
+Camilo Duarte, Akash Patel, and Matthew Houghton. The
+authors would also like to thank Aditya Gahlawat from UIUC
+for the fruitful discussion.
+This work is funded by NASA LaRC.
+REFERENCES
+[1] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
+“Aggressive driving with model predictive path integral control,” in
+IEEE International Conference on Robotics and Automation (ICRA) ,
+2016, pp. 1433–1440.
+[2] G. Williams, N. Wagener, B. Goldfain, P. Drews, J. M. Rehg, B. Boots,
+and E. A. Theodorou, “Information theoretic mpc for model-based
+reinforcement learning,” inIEEE International Conference on Robotics
+and Automation (ICRA) , 2017, pp. 1714–1721.
+[3] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
+“Information-theoretic model predictive control: Theory and applica-
+tions to autonomous driving,” IEEE Transactions on Robotics, vol. 34,
+no. 6, pp. 1603–1622, 2018.
+[4] G. Williams, B. Goldfain, P. Drews, K. Saigol, J. M. Rehg, and
+E. Theodorou, “Robust sampling based model predictive control with
+sparse objective information.” in Robotics: Science and Systems, 2018.
+[5] N. Hovakimyan and C. Cao, L1 Adaptive Control Theory: Guaranteed
+Robustness with Fast Adaptation . SIAM, 2010.
+[6] N. Hovakimyan, C. Cao, E. Kharisov, E. Xargay, and I. M. Gregory,
+“L1 adaptive control for safety-critical systems,” IEEE Control Sys-
+tems Magazine, vol. 31, no. 5, pp. 54–104, 2011.
+[7] K. A. Ackerman, E. Xargay, R. Choe, N. Hovakimyan, M. C. Cotting,
+R. B. Jeffrey, M. P. Blackstun, T. P. Fulkerson, T. R. Lau, and
+S. S. Stephens, “ L1 stability augmentation system for Calspan’s
+variable-stability Learjet,” in AIAA Guidance, Navigation, and Control
+Conference, 2016, AIAA-2016-0631.
+[8] M. C. Cotting, R. B. Jeffrey, M. P. Blackstun, T. P. Fulkerson, T. R.
+Lau, S. S. Stephens, K. A. Ackerman, E. Xargay, R. Choe, and
+N. Hovakimyan, “’can i get L1 on?!’ Providing consistent handling
+qualities on Calspan’s variable-stability Learjet,” in AIAA Guidance,
+Navigation, and Control Conference , 2016, AIAA-2016-0632.
+[9] J. Puig-Navarro, K. A. Ackerman, N. Hovakimyan, M. C. Cotting,
+D. J. Duke, M. J. Carrera, N. C. McCaskey, D. Esposito, J. M.
+Peterson, and J. R. Tellefsen, “AnL1 adaptive stability augmentation
+system designed for MIL-HDBK-1797 level 1 ﬂying qualities,” in
+AIAA SciTech Forum, 2019, AIAA-2019-1083.
+[10] K. A. Ackerman, J. Puig-Navarro, N. Hovakimyan, M. C. Cotting,
+D. J. Duke, M. J. Carrera, N. C. McCaskey, D. Esposito, J. M. Pe-
+terson, and J. R. Tellefsen, “Recovery of desired ﬂying characteristics
+with anL1 adaptive control law: Flight test results on Calspan’s VSS
+Learjet,” in AIAA SciTech Forum, 2019, AIAA-2019-1084.
+[11] E. Xargay, N. Hovakimyan, V . Dobrokhodov, I. Kaminer, C. Cao, and
+I. Gregory, “L1 adaptive control in ﬂight,” Advances in Intelligent and
+Autonomous Aerospace Systems , vol. 241, pp. 129–172, 2012.
+[12] T. Leman, E. Xargay, G. Dullerud, N. Hovakimyan, and T. Wendel,
+“L1 adaptive control augmentation system for the X-48B aircraft,” in
+AIAA Guidance, Navigation and Control Conference , 2009, AIAA-
+2009-5619.
+[13] R. Choe, O. Stroosma, E. Xargay, H. Damveld, N. Hovakimyan,
+J. Mulder, and H. Damveld, “A handling qualities assessment of a
+business jet augmented with an L1 adaptive controller,” in AIAA
+Guidance, Navigation and Control Conference , 2011, AIAA-2011-
+6610.
+[14] S. Mallikarjunan, B. Nesbitt, E. Kharisov, E. Xargay, N. Hovakimyan,
+and C. Cao, “L1 adaptive controller for attitude control of multirotors,”
+in AIAA Guidance, Navigation, and Control Conference, 2012, AIAA-
+2012-4831.
+[15] S. Mallikarjunan, Z. Zuo, B. Nesbitt, and N. Hovakimyan, “ L1 back-
+stepping for robust trajectory tracking,” IFAC Proceedings Volumes,
+vol. 46, no. 30, pp. 1–6, 2013.
+[16] J. Wang, F. Holzapfel, E. Xargay, and N. Hovakimyan, “Non-cascaded
+dynamic inversion design for quadrotor position control with L1
+augmentation,” in Proc. of the CEAS Specialist Conf. on Guidance,
+Navigation & Control, Delft, Netherlands , 2013.
+[17] M. Bichlmeier, “Certiﬁable L1 adaptive control for helicopters,” Ph.D.
+dissertation, Technische Universit ¨at M ¨unchen, 2016.
+[18] F. Peter, F. Holzapfel, E. Xargay, and N. Hovakimyan, “ L1 adaptive
+augmentation of a missile autopilot,” in AIAA Guidance, Navigation,
+and Control Conference, 2012, AIAA-2012-4832.
+[19] K. Pereida and A. P. Schoellig, “Adaptive model predictive control for
+high-accuracy trajectory tracking in changing conditions,” inIEEE/RSJ
+International Conference on Intelligent Robots and Systems (IROS) ,
+2018, pp. 7831–7837.
+[20] ——, “All models are wrong: Robust adaptive model predictive control
+for safe and high accuracy trajectory tracking in the presence of model
+errors.”
+[21] G. Williams, A. Aldrich, and E. A. Theodorou, “Model predictive
+path integral control: From theory to parallel computation,” Journal
+of Guidance, Control, and Dynamics , vol. 40, no. 2, pp. 344–357,
+2017.
+[22] Z. Wang, G. Williams, and E. A. Theodorou, “Information theoretic
+model predictive control on jump diffusion processes,” in 2019 Amer-
+ican Control Conference (ACC) . IEEE, 2019, pp. 1663–1670.
+[23] G. I. Boutselis, Z. Wang, and E. A. Theodorou, “Constrained
+sampling-based trajectory optimization using stochastic approxima-
+tion,” arXiv preprint arXiv:1911.04621 , 2019.
+[24] D. Mellinger and V . Kumar, “Minimum snap trajectory generation and
+control for quadrotors,” in IEEE International Conference on Robotics
+and Automation, 2011, pp. 2520–2525.
+[25] M. Faessler, F. Fontana, C. Forster, and D. Scaramuzza, “Automatic
+re-initialization and failure recovery for aggressive ﬂight with a
+monocular vision-based quadrotor,” in IEEE International Conference
+on Robotics and Automation (ICRA) , 2015, pp. 1722–1729.
+[26] T. Lee, M. Leok, and N. H. McClamroch, “Geometric tracking control
+of a quadrotor uav on se (3),” in 49th IEEE conference on decision
+and control (CDC) , 2010, pp. 5420–5425.
+[27] E. N. Johnson, “Limited authority adaptive ﬂight control,” Ph.D.
+dissertation, School of Aerospace Engineering, Georgia Institute of
+Technology Atlanta, GA, 2000.
+[28] X. Wang and N. Hovakimyan, “ L1 adaptive controller for nonlinear
+time-varying reference systems,” Systems & Control Letters , vol. 61,
+no. 4, pp. 455–463, 2012.
+[29] E. Xargay, N. Hovakimyan, and C. Cao, “ L1 adaptive controller for
+multi-input multi-output systems in the presence of nonlinear un-
+matched uncertainties,” in Proceedings of the 2010 American Control
+Conference. IEEE, 2010, pp. 874–879.
+[30] C. Cao and N. Hovakimyan, “Effect of non-zero initialization error on
+the performance bounds inL1 adaptive control architecture,” in AIAA
+Guidance, Navigation and Control Conference and Exhibit , 2007,
+AIAA-2007-6645.
+[31] W. Guerra, E. Tal, V . Murali, G. Ryou, and S. Karaman, “FlightGog-
+gles: Photorealistic sensor simulation for perception-driven robotics
+using photogrammetry and virtual reality,” 2019.

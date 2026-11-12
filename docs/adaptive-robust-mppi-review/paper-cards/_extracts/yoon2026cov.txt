@@ -1,0 +1,2995 @@
+=== PAGE 1 ===
+Adaptive MPPI with Online Disturbance Covariance Estimation: Provable
+Stability Tightening via Spatial Smoothing
+Hyung-Jin Yoon† and Hunmin Kim‡
+Abstract— We address Model Predictive Path Integral
+(MPPI) control for systems subject to additive process
+disturbances whose covariance is unknown and spatially
+varying. An incorrect disturbance covariance induces a
+persistent mismatch penalty in the closed-loop stability
+certificate, whereas online covariance estimation can reduce this
+penalty over time. We propose an online cell-wise disturbance-
+covariance estimator with spatial diffusion and prove that it
+converges to a smoothed fixed point, with an error bound
+separating three effects: a stochastic-approximation term that
+decreases as more closed-loop data are collected, a spatial-
+smoothing bias caused by diffusion across neighboring cells,
+and a drift term caused by slow temporal variation of the
+disturbance field. Choosing the diffusion kernel proportional
+to the stationary visitation measure makes the spatial diffusion
+term dissipative in the weighted norm used in the Lyapunov
+analysis. Substituting the resulting covariance estimate into the
+MPPI sampling distribution yields a time-varying adaptation
+penalty that quantifies the transient cost of learning in the
+closed-loop bound; this penalty decreases with the stochastic-
+approximation component and, over any prescribed finite
+horizon, is bounded by the sum of a residual smoothing bias
+and an accumulated drift allowance. The main result is a
+payoff theorem: although the adaptive controller may initially
+pay a larger transient penalty while learning, for any fixed
+mismatched disturbance covariance whose mismatch exceeds
+this residual smoothing-bias-plus-drift-allowance bound, there
+exists a finite, computable crossover time, within the prescribed
+horizon, after which the adaptive stability certificate is strictly
+tighter. In contrast to heuristic covariance adaptation, the
+proposed estimator treats the disturbance covariance as a
+statistical estimand and updates the MPPI sampling covariance
+and corresponding control penalty together, preserving the
+path-integral structure throughout adaptation.
+I. INTRODUCTION
+Model Predictive Path Integral (MPPI) control [1] solves
+finite-horizon stochastic optimal control by drawingM
+parallel sample trajectories and returning an importance-
+weighted control update. Because it requires no gradient of
+the dynamics or cost, MPPI has been applied to off-road
+navigation [1], legged locomotion, and aerial vehicles.
+Companion work has begun to develop formal closed-
+loop stability guarantees for MPPI. For linear time-invariant
+systems, one companion paper [2] establishes exponential
+stability in expectation up to residual floors caused by
+process noise, finite-sample MPPI approximation error, and
+†H.-J. Yoon is with the Department of Mechanical and Nuclear
+Engineering, Tennessee Technological University, Cookeville, TN, USA.
+‡H. Kim is with the School of Engineering, Department of Electrical and
+Computer Engineering, Mercer University, Macon, GA, USA.
+This work was supported by internal funding at Tennessee Technological
+University.
+sampling-confidence effects, via a finite-sample MPPI–LQR
+approximation bound and a Lyapunov perturbation argument.
+A second companion paper extends the analysis to nonlinear
+systems using contraction theory and Control Lyapunov
+Functions (CLFs), yielding a finite-horizon, high-probability
+localized mean practical stability bound with the same
+qualitative structure [3].
+Both certified bounds share a common shape: an
+exponentially decaying nominal term plus additive residual
+terms. Among these residuals, the process-noise contribution
+depends explicitly on the covarianceΣ w, whereas increasing
+the MPPI sample count mainly reduces the Monte Carlo
+approximation error and does not remove the disturbance
+floor. So once the finite-sample MPPI error is controlled,
+inaccurate knowledge ofΣ w becomes a direct limitation on
+the tightness of the stability certificate. The present paper
+closes this gap by introducing an online adaptive covariance
+estimator together with finite-sample convergence guarantees
+and a plug-in stability analysis.
+In practiceΣ w is rarely known and rarely uniform:
+terrain variation, wind gusts, and actuator wear produce
+spatially heterogeneous, slowly time-varying noise. The
+consequences of a wrong noise estimate are structural, not
+merely quantitative. Because MPPI enforces the coupling
+constraintσσ ⊤ =λ 0(R⊤R)−1 [4], the sampling covariance
+and control cost weight are not independent: any mismatch
+between the nominalˆσand the trueσpropagates through
+both simultaneously. As derived in [4] (eqs. (12)–(13)),
+overestimatingˆσ > σdecreases the effective control
+cost weight∥(RR ⊤)(ˆσ)∥and the risk sensitivityα(ˆσ)at
+the same time, weakening the controller against the true
+disturbance; underestimation reverses both effects, producing
+over-aggressive control.
+Our prior work [4] addressed this by modeling the
+selection of(ˆσ,λ α)as a Markov Decision Process and
+training an actor-critic agent to choose these parameters
+online. The MDP formulation was rigorous: it proved that
+the state transition is Markov (Proposition 3 of [4]) and
+demonstrated performance improvements over static risk-
+sensitive MPPI on double integrator and bicycle model
+environments. However, the RL policy treatsˆσas a control
+parameter rather than a statistical estimand, so it provides no
+convergence rate, no characterization of steady-state error,
+and no connection to the closed-loop stability bound.
+This paper provides that connection. Under slow time
+variation (Assumption 1), spatial Lipschitz continuity
+(Assumption 2), and the stability and regularity conditions
+stated below, we prove that a cell-wise recursive estimator
+arXiv:2607.08942v1  [eess.SY]  9 Jul 2026
+=== PAGE 2 ===
+with stationary-measure-weighted spatial diffusion converges
+to a smoothed covariance field with an explicit bias–
+variance–drift decomposition, and we show how the resulting
+estimation error enters the companion nonlinear MPPI
+stability certificate as an additive adaptation penalty. This
+yields a precise payoff statement: after a computable
+crossover time within any prescribed finite horizon, the
+adaptive covariance estimate gives a strictly tighter certified
+stability bound than any fixed covariance whose mismatch
+exceeds the estimator’s residual smoothing bias and finite-
+horizon drift allowance. We make four formal contributions.
+1)Fixed-point characterization (Lemma 1).We
+characterize the unique fixed point of the expected
+estimator dynamics under stationary-measure-weighted
+spatial diffusion. The fixed point is a smoothed
+version of the true covariance field, with cell-
+wise bias bounded bymax s∥Σ∗
+s−Σw(s)∥F ≤
+βdκLσrN/pmin.
+2)Estimator convergence (Theorem 1).We prove that
+the online estimator converges toward this smoothed
+fixed point with an explicit three-term error bound
+consisting of anO(1/
+√
+k)stochastic-approximation
+term, a spatial-smoothing bias, and a finite-horizon
+accumulated-drift term. The proof uses ap s-weighted
+Lyapunov function and the dissipativity of the diffusion
+operator (Lemma 2), avoiding two-timescale stochastic
+approximation machinery.
+3)Plug-in stability analysis (Proposition 1).We
+show that substituting the online estimate ˆΣ(k)
+s(xk) for
+the unknown process covariance in the companion
+nonlinear MPPI stability bound introduces an additive
+adaptation penaltyψ (k). The stochastic-approximation
+component of this penalty decays asO(1/
+√
+k), while
+the remaining terms are explicitly controlled by the
+spatial-smoothing bias and the time-variation rate.
+4)Payoff theorem (Theorem 2).We prove that, for
+any fixed horizonTand any fixed mismatched
+covariance ¯Σw whose mismatch exceeds the
+estimator’s smoothing bias plus its accumulated
+drift allowance over[0,T], there exists a finite
+crossover timek ∗
+T ≤Tafter which the adaptive
+controller achieves a strictly tighter certified stability
+bound. The crossover time is given in closed form.
+II. RELATEDWORK
+MPPI and path-integral control.MPPI builds on the
+path-integral formulation of stochastic optimal control, in
+which the control update is computed from importance-
+weighted sampled trajectories rather than from gradients
+of the dynamics or cost [1]. This structure has made
+MPPI attractive for robotic systems with nonlinear dynamics,
+nonconvex costs, and real-time parallel rollout requirements.
+Most existing theoretical work on MPPI focuses on open-
+loop sampling accuracy, optimizer convergence, or the
+performance of a single planning update. The closed-
+loop stability question is more delicate because finite-
+sample approximation errors are injected repeatedly through
+receding-horizon execution.
+Covariance adaptation in path-integral control.Stulp
+and Sigaud [5] introduced PI 2, which adapts the sampling
+covarianceΣ ϵ during policy improvement. In standard path-
+integral control, however, the sampling covariance and the
+control-cost weight are not independent: the path-integral
+matching condition tiesΣ ϵ to the control weighting matrix
+through the coupling constraint (3), so adaptingΣ ϵ while
+holdingRfixed implicitly changes the effective control
+penalty and risk sensitivity at every update. Our prior risk-
+sensitive MPPI work [4] exploited this coupling as an
+adaptive design mechanism. In contrast, the present paper
+treats the process covarianceΣw as a statistical estimand: the
+estimator targetsΣw directly and then updates bothΣϵ andR
+consistently so that (3) is maintained throughout adaptation.
+Noise covariance estimation in MPC.Noise covariance
+estimation has a long history in model predictive control and
+filtering. Odelson et al. [6] proposed an autocovariance least-
+squares method for estimating process and measurement
+noise covariances in linear MPC settings. Such methods are
+typically offline or batch procedures designed for fixed linear
+models. The present setting differs in three respects: the
+covariance is spatially varying, it may drift slowly over time,
+and the estimate is used online inside a nonlinear sampling-
+based controller. These differences require a recursive
+estimator whose error can be propagated into a closed-loop
+MPPI stability certificate.
+Unknown noise in control sample complexity.Dean
+et al. [7] studied the sample complexity of LQR under
+unknown dynamics and noise statistics, showing how
+statistical uncertainty in system quantities affects controller
+synthesis and performance. Our objective is narrower but
+complementary: we do not identify the full dynamics and
+assume the nominal model used by MPPI is available, instead
+estimating the process-noise covariance field online. In the
+single-cell, time-invariant limit, the stochastic-approximation
+component of our estimator has the standardO(1/
+√
+k)
+statistical rate, consistent with the usualO(ϵ −2)sample
+complexity scaling for estimating second moments.
+Stochastic approximation and spatial diffusion.
+Classical stochastic approximation provides convergence
+guarantees for recursive estimators with diminishing step
+sizes. Coupled stochastic approximation schemes are often
+analyzed using two-timescale methods, as in Borkar [8],
+where one recursion evolves sufficiently slowly relative to
+another. Our estimator instead combines a diminishing data-
+driven covariance update with a fixed spatial diffusion term:
+choosing the diffusion kernel from the stationary visitation
+measure makes the diffusion operator dissipative in thep s-
+weighted norm, so the stochastic approximation and diffusion
+terms can be handled by a single Lyapunov argument rather
+than a two-timescale separation.
+Closed-loop stability of MPPI.Companion work
+established the closed-loop stability foundation used here.
+The linear companion paper [2] proves exponential mean
+stability for LTI systems up to residual floors caused by
+=== PAGE 3 ===
+process noise, finite-sample MPPI error, and sampling-
+confidence effects. The nonlinear companion paper [3]
+extends the argument using contraction theory and Control
+Lyapunov Functions, yielding a finite-horizon, high-
+probability localized mean practical stability bound. Both
+certificates contain a process-noise contribution that depends
+explicitly onΣ w. The present paper builds on this interface:
+by estimatingΣ w online, we convert covariance mismatch
+into an explicit adaptation penalty and prove when this
+penalty becomes smaller than the permanent mismatch
+penalty of any fixed, non-adaptive covariance choice.
+Paper Organization
+Section III defines the system, discretization, and
+constrained MPPI law. Section IV presents the main results:
+the estimator and its fixed-point analysis (Sec. IV-A), its
+convergence guarantee (Sec. IV-B), the resulting adaptive
+stability bound (Sec. IV-C), and the payoff theorem (Sec. IV-
+D). Section V validates on two environments. Section VI
+discusses limitations.
+III. PROBLEMSETUP ANDNOTATION
+We consider the nonlinear stochastic discrete-time system
+xk+1 =f(x k,uk) +wk,(1)
+wherex k ∈R n,u k ∈R m, andf:R n×R m →R n is
+continuously differentiable withf(0,0) = 0. The process
+disturbance is conditionally Gaussian with state-dependent
+covariance:
+wk|x k =x∼N
+
+0,Σ (k)
+w (x)
+
+,
+whereΣ (k)
+w :R n →S n
+++ is an unknown, spatially
+smooth, slowly time-varying positive-definite covariance
+field. When the covariance is constant in both space and
+time, this recovers the additive-noise setting considered in
+the companion nonlinear stability analysis [3]. For notational
+simplicity, we writeΣw(x)when the time index is clear from
+context.
+A. State Space Discretization
+LetX ⊂Rn be a compact operating region. PartitionX
+intoSnon-overlapping cells{C s}S
+s=1 with diameter
+r:= max
+1≤s≤S
+diam(Cs).
+Lets(x)denote the index of the cell containingx, and
+letc s denote a representative point ofC s, such as its
+centroid. Within each cell, we approximate the spatially
+varying covariance by the cell representative
+Σ(k)
+w (x)≈Σ (k)
+w s := Σ(k)
+w (cs), x∈C s.
+By the spatial Lipschitz condition in Assumption 2,
+Σ(k)
+w (x)−Σ (k)
+w s
+
+F
+≤L σ diam(Cs)≤L σr, x∈C s,
+so the cell-discretization error isO(L σr)and vanishes as
+r→0.
+B. MPPI Control Law and theσ-RConstraint
+At each stepk, MPPI drawsMi.i.d. perturbation
+sequences withϵ (j)
+i ∼N(0,Σ ϵ)and returns:
+w(j) = exp
+ 
+−J(xk,U (j))/λ
+
+,
+uMPPI
+k =
+PM
+j=1w(j)v(j)
+k
+PM
+j=1w(j)
+.
+(2)
+For the path integral HJB to admit a forward-sampling
+solution, the coupling constraint must hold [4]:
+Σϵ =λ 0 (R⊤R)−1.(3)
+WhenΣ w is unknown we setΣ ϵ = ˆΣ(k)
+s(xk) and update
+R(k) =λ 1/2
+0 (ˆΣ(k)
+s(xk))−1/2 at each step, maintaining (3)
+throughout adaptation. This is the key structural departure
+from PI 2-CMA [5]: there, covariance adaptation is used
+to tune exploration in policy improvement, whereas here
+the covariance is treated as an estimate of the process
+disturbance and is coupled with the corresponding control
+penalty through (3).
+C. Notation
+Throughout the paper,∥·∥denotes the Euclidean norm for
+vectors, and∥·∥ F denotes the Frobenius norm for matrices.
+The setS n
+++ denotes the cone ofn×nsymmetric positive-
+definite matrices. The notationN(s)denotes the neighbor
+set of cells, andF k denotes the sigma-algebra generated by
+all information available up to timek.
+D. Assumptions
+Assumption 1(Slow Time Variation).For all cellssand
+allk≥0,
+Σ(k+1)
+w (s)−Σ (k)
+w (s)
+
+F
+≤ϵ v,
+whereϵv≥0. Whenϵ v = 0, the noise field is time-invariant.
+Assumption 2(Spatial Smoothness).For any two cellss,s ′
+and allk≥0,
+Σ(k)
+w (s)−Σ (k)
+w (s′)
+
+F
+≤L σd(s,s′),
+whered(s,s ′)is the Euclidean distance between the
+centroids ofC s andC s′, andL σ≥0.
+Assumption 3(Geometric Ergodicity).The closed-loop
+process generated by(1)under MPPI, restricted to the
+compact operating regionX, is geometrically ergodic
+over the cells{C s}S
+s=1: there exist stationary visitation
+probabilities{p s}S
+s=1 with
+pmin := min
+1≤s≤S
+ps >0,
+and constantsC erg <∞andρ∈(0,1)such that
+Pr[xk∈C s|x 0 =x]−p s
+≤C ergρk,∀x∈X,∀s,∀k≥0.
+This bound is taken to hold uniformly over the (slowly
+varying) closed-loop policy induced by any admissible
+estimator value ˆΣ∈Θ S: since ˆΣ(k) changes by onlyO(α (k))
+=== PAGE 4 ===
+per step (Sec. IV-A), the cell process is approximately time-
+homogeneous over any window of lengthτ=O(logk), and
+Lemma 3 below uses the assumption only over such short
+windows.
+Remark 1(Role of the Ergodicity Assumption).
+Assumption 3 is a persistent-excitation condition, as
+in classical adaptive control: a parameter can only
+be identified along directions the closed-loop trajectory
+actually visits. Here the “direction” is a cell of the operating
+region, so no estimator can recoverΣ w(s)in a cell with
+ps = 0.p min >0ensures every cell is visited infinitely often,
+whileρcontrols how fast empirical visitation converges to
+{ps}. This is the standard regime for robotic tasks with
+recurrent coverage – patrolling, lawnmower inspection,
+and repeated docking routes all revisit a bounded region
+by design, as in the lawnmower trajectory of Section V.
+For non-recurrent tasks,Xcan instead denote a corridor
+revisited across episodes, or an initial calibration phase
+can seed the estimate before deployment.
+Design Requirement 1(Reversible Diffusion Kernel).
+Let{p s}S
+s=1 be the stationary visitation probabilities of
+Assumption 3. The cell-neighbor graph is undirected: if
+s′∈N(s), thens∈N(s ′). We require the diffusion kernel
+κ(s,s′)to be nonnegative and to satisfy the detailed-balance
+identity
+psκ(s,s′) =p s′κ(s′,s), s ′∈N(s).
+Equivalently, we choose symmetric edge weightsa ss′ =
+as′s≥0and set
+κ(s,s′) = ass′
+ps
+, s ′∈N(s).
+Moreover,
+dκ := max
+1≤s≤S
+X
+s′∈N(s)
+κ(s,s′)<∞.
+Remark 2(Design Nature of Requirement 1).Unlike
+Assumptions 1–3, which constrain the unknown, physical
+disturbance field, Requirement 1 constrains only the diffusion
+kernelκ, which is chosen by the algorithm designer and
+never touches the true process noise. The kernel governs
+only how theestimatorshares information across cells; it
+induces no smoothing of the environment itself, and the
+true fieldΣ (k)
+w (·)is never altered by it. Becauseκ(s,s ′)is
+under our control, the detailed-balance identity is enforced
+by construction: any symmetric edge weightsa ss′ =a s′s
+and the choiceκ(s,s ′) =a ss′/ps satisfy it automatically,
+with no constraint onΣ (k)
+w (·)required.
+Assumption 4(Observed Process Residuals: Unbiasedness
+and Bounded Fourth Moment).At each timek, after
+applyingu k, the next statex k+1 is observed and the nominal
+modelfis available, so the realized process residual
+ˆwk :=x k+1−f(x k,uk)
+can be computed. Conditional onx k ∈C s (equivalently
+sk =s), this residual satisfies:
+(i)Conditional unbiasedness.
+E
+
+ˆwk ˆw⊤
+k |x k∈C s
+
+= Σ(k)
+w (s).
+(ii)Bounded fourth moment.There existsσ 2
+ξ <∞,
+independent ofkands, such that
+E
+h ˆwk ˆw⊤
+k−Σ (k)
+w (s)
+
+2
+F
+xk∈C s
+i
+≤σ 2
+ξ.
+This is a bound on a fourth moment ofˆwk: sinceˆwk ˆw⊤
+k
+is already quadratic inˆwk, its squared Frobenius norm
+is degree four in the entries ofˆw k, analogous to the
+fourth-moment conditions that control the variance of
+a sample covariance estimator.
+Assumption 5(Bounded Disturbance Covariance).There
+exist constants0<µ lo≤µ hi <∞such that
+µloI⪯Σ (k)
+w (s)⪯µ hiI,∀s,∀k≥0.
+Let
+Θ :={Σ∈S n
+++ :µ loI⪯Σ⪯µ hiI},
+a closed convex subset ofS n
+++, and letΠ Θ :S n→Θdenote
+the metric projection ontoΘin Frobenius norm.
+Assumption 6(Companion Nonlinear Stability Certificate).
+The companion nonlinear MPPI stability certificate [3]
+applies on the operating region under consideration. In
+particular, the nominal MPC closed loop is contracting in a
+Riemannian metricM(x)satisfying
+µI⪯M(x)⪯¯µI,
+and the MPPI approximation satisfies the corresponding
+small-gain condition, yielding an effective contraction rate
+˜β∈(0,1). The associated constants are
+c=
+p
+¯µ/µ, γ=
+√¯µ
+(1− ˜β)√µ
+.
+Assumption 7(MPPI Weight Regularity).On the compact
+operating regionX, the hypotheses of Lemma 1 in the
+companion nonlinear MPPI stability analysis [3] hold for the
+chosen MPPI sampling distribution, temperature, horizon,
+and compact set of nominal control sequences. Equivalently,
+the unnormalized MPPI weights
+ω(j) := exp(−J(j)/λ)
+satisfy the finite weighted-moment and denominator bounds
+used in that lemma: there exist constantsZ >0andC ϵ <∞
+such that
+0<ω (j)≤1,E[ω (j)]≥Z ,
+and
+E
+h
+∥ω(j)ϵ(j)
+0 ∥2
+i
+≤C ϵ.
+These bounds holduniformlyoverΣ∈Θ(Assumption 5):
+the same constantsZ ,Cϵ apply regardless of which
+admissible sampling covariance generates{ω (j),ϵ (j)
+0 },
+paralleling the uniformity overX ×U N in Lemma 1
+of [3]. Consequently, by the same Hoeffding-concentration
+argument used in [3, Lemma 2] applied to the bounded i.i.d.
+=== PAGE 5 ===
+summandsω (j)∈(0,1], there existsM 1(η)<∞such that,
+for allM≥M 1(η)and allΣ∈Θ,
+D(Σ) :=
+MX
+j=1
+ω(j)(Σ)≥Z M/2(4)
+with conditional probability at least1−ηgivenF k.
+Throughout,η∈(0,1)denotes the allowable failure
+probability for the high-probability MPPI approximation
+guarantees inherited from [3]; we condition on the good
+event(4)when invoking Lemma 4 below.
+Assumption 8(Clipped Admissible Controls).Each
+sampled controlv (j)(Σ) := ¯u+ϵ (j)(Σ)used in the MPPI
+rollout(2)is projected onto a fixed compact admissible set
+Uadm⊂R m withsup v∈Uadm∥v∥=U max <∞before being
+applied to the dynamics or evaluated in the costJ, e.g. by
+actuator saturation as in Assumption 6 of [3]. Consequently
+∥v(j)(Σ)∥≤U max for every individual samplej, not merely
+for the resulting weighted average.
+1) Diffusion Kernel Design:The covariance field
+is estimated cell-wise from realized process residuals.
+Spatial diffusion is used to share information among
+neighboring cells. The statistical justification for sharing
+information comes from the spatial smoothness condition
+in Assumption 2: nearby cells are assumed to have similar
+disturbance covariance. Given this modeling assumption, the
+diffusion kernel is a design choice. We choose it so that the
+resulting diffusion operator is dissipative in thep s-weighted
+Frobenius norm used in the convergence proof.
+Specifically, the kernel is designed to satisfy the detailed-
+balance identity
+psκ(s,s′) =p s′κ(s′,s), s ′∈N(s).(5)
+This identity is a structural condition on the diffusion
+operator, not an additional assumption on the unknown
+covariance field. To enforce (5), leta ss′ =a s′s ≥0be
+symmetric edge weights on the undirected cell-neighbor
+graph and define
+κ(s,s′) = ass′
+ps
+, s ′∈N(s),(6)
+withκ(s,s ′) = 0fors ′ /∈N(s). Then
+psκ(s,s′) =a ss′ =a s′s =p s′κ(s′,s),
+so (5) holds by construction.
+The symmetric edge weightsa ss′ determine how strongly
+covariance information is shared between neighboring cells.
+A simple default choice is
+ass′ =
+(
+a0, s′∈N(s),
+0, s ′ /∈N(s),
+witha 0 >0. This gives uniform diffusion over the neighbor
+graph. Alternatively, one may use distance-decaying weights
+such as
+ass′ =a 0 exp
+
+−d(s,s′)2
+ℓ2
+
+, s ′∈N(s),
+whereℓ >0is a length-scale parameter. In all cases,
+the requirement for the dissipativity proof is the symmetry
+ass′ =a s′s. The scalar diffusion weightβ >0controls the
+overall strength of spatial smoothing.
+Define
+dκ := max
+1≤s≤S
+X
+s′∈N(s)
+κ(s,s′).(7)
+Since the number of cells is finite andp min >0by
+Assumption 3,d κ <∞for bounded edge weightsa ss′.
+IV. MAINRESULTS
+A. Online Noise Covariance Estimator
+1) Estimator Update:For each cells∈ {1,...,S},
+maintain ˆΣ(k)
+s ∈S n
+++. At timek, after applyingu k, the
+next statex k+1 is observed and the realized process residual
+is computed from the nominal model as
+ˆwk :=x k+1−f(x k,uk).(8)
+Thus, ifx k ∈C s, the matrixˆw k ˆw⊤
+k provides one local
+second-moment sample for cellC s.
+The covariance estimate is updated as
+ˆΣ(k+1)
+s = ΠΘ
+ 
+ˆΣ(k)
+s +α (k)
+"
+1[xk∈Cs]
+ 
+ˆwk ˆw⊤
+k− ˆΣ(k)
+s
+
++β
+X
+s′∈N(s)
+κ(s,s′)
+ ˆΣ(k)
+s′ − ˆΣ(k)
+s
+
+#!
+,
+(9)
+whereκ(s,s ′)is given by (6),α (k) =α 0/(k+k 0)is a
+diminishing stochastic approximation step size,β >0is
+the spatial diffusion weight, andΠ Θ is the projection of
+Assumption 5.
+We chooseα 0 andk 0 so that
+α(k) 
+1 +βdκ
+
+≤1,∀k≥0.(10)
+Condition (10) simply caps the total outgoing weight applied
+to cellsat each step: the own-cell update weightα (k)
+and the total diffusion outflow weightα (k)βdκ together
+never exceed1. This is exactly the requirement needed for
+the next sentence’s convex-combination argument: with the
+total outgoing weight bounded by1, the remaining weight
+1−α (k)(1+βd κ)≥0stays with the previous estimate ˆΣ(k)
+s ,
+so the entire update is a genuine convex combination rather
+than an extrapolation that could leaveS n
+++. Under (10),
+the unprojected update is a convex combination of the
+previous estimate in cells, neighboring cell estimates, and
+the observed second-moment sample, hence remains inS n
+++
+whenever ˆΣ(k)
+s ∈S n
+++ for alls; the subsequent projection
+ΠΘ additionally enforces ˆΣ(k+1)
+s ∈Θfor allk≥0, which
+is used below to establish almost-sure boundedness of the
+estimation error.
+Interpretation.The estimator does not assume prior
+knowledge ofΣ (k)
+w (s). Instead, whenever the closed-loop
+trajectory visits cellC s, the realized residual (8) provides
+=== PAGE 6 ===
+a sample of the local disturbance second moment. Under the
+conditional moment model,
+E
+
+ˆwk ˆw⊤
+k |x k =x
+
+= Σ(k)
+w (x).
+Therefore, whenx k∈C s, the matrixˆwk ˆw⊤
+k is an empirical
+sample of the covariance in that cell, up to the cell-
+discretization error controlled by Assumption 2. The first
+term in (9) is therefore a recursive local covariance update.
+The second term diffuses covariance information across
+neighboring cells and is designed to be dissipative in thep s-
+weighted Frobenius norm. Both terms are multiplied by the
+same diminishing step sizeα (k), so the expected estimator
+dynamics have a well-defined stochastic approximation
+structure. The projectionΠ Θ is a standard device in
+stochastic approximation (see, e.g., [9]) and reflects the
+physical fact that any real disturbance covariance is bounded;
+it does not affect the location of the fixed point analyzed
+below, since by Assumption 5 the true fieldΣ (k)
+w (s)already
+lies inΘ, and (as shown in Corollary 1) the smoothed fixed
+point lies inΘas well.
+2) Fixed-Point Analysis:The mean-field dynamics of
+the estimator (9) have a unique fixed point{Σ ∗
+s}S
+s=1
+toward which the estimates converge as data accumulate.
+Because the diffusion term continuously smooths covariance
+information across neighboring cells, this fixed point is not
+the true fieldΣ w(s)but a spatially smoothed version of
+it. The central result of this subsection is a closed-form
+bound on the bias∥Σ ∗
+s−Σw(s)∥F , which will serve as the
+irreducible estimation floor in the convergence theorem and
+the payoff condition.
+Define the diffusion operator
+(LκX)s :=
+X
+s′∈N(s)
+κ(s,s′)
+ 
+Xs−Xs′
+
+,(11)
+for any cell-indexed matrix fieldX={X s}S
+s=1. Also define
+the maximum neighbor distance
+rN := max
+1≤s≤S
+s′∈N(s)
+d(s,s′).
+Lemma 1(Fixed Point of the Smoothed Estimator).Under
+Assumptions 2 and 3, and the kernel design requirement 1,
+the mean-field form of the estimator update(9)has a unique
+fixed point{Σ ∗
+s}S
+s=1 satisfying
+ps
+ 
+Σ∗
+s−Σw(s)
+
++β
+X
+s′∈N(s)
+κ(s,s′)
+ 
+Σ∗
+s−Σ∗
+s′
+
+= 0,∀s.
+(12)
+Equivalently,
+ps
+ 
+Σ∗
+s−Σw(s)
+
++β(L κΣ∗)s = 0.
+Moreover, the fixed point satisfies the bias bound
+max
+1≤s≤S
+∥Σ∗
+s−Σw(s)∥F≤ βdκ
+pmin
+LσrN,(13)
+where
+dκ := max
+1≤s≤S
+X
+s′∈N(s)
+κ(s,s′).
+Proof.Taking conditional expectation on the estimator
+equation in (9) with the covariance field frozen gives
+E[ˆΣ(k+1)
+s − ˆΣ(k)
+s |F k]
+=α (k)
+"
+ps
+ 
+Σw(s)− ˆΣ(k)
+s
+
++β
+X
+s′∈N(s)
+κ(s,s′)
+ ˆΣ(k)
+s′ − ˆΣ(k)
+s
+
+#
+.
+Therefore any fixed point satisfies (12).
+Uniqueness.SupposeΣ a andΣ b are two fixed points
+and defineE s := Σa
+s−Σb
+s. Subtracting the two fixed-point
+equations, using (12), gives
+psEs +β(L κE)s = 0,∀s.
+Taking thep s-weighted Frobenius inner product withE s
+yields
+0 =
+SX
+s=1
+p2
+s∥Es∥2
+F +β
+SX
+s=1
+ps⟨Es,(LκE)s⟩F.
+We now show that the second sum is nonnegative. Write
+w(s,s′) :=p sκ(s,s′); by the detailed-balance condition
+in the kernel design requirement 1,w(s,s ′) =w(s ′,s).
+Expanding the definition ofL κ,
+SX
+s=1
+ps⟨Es,(LκE)s⟩F
+=
+SX
+s=1
+X
+s′∈N(s)
+w(s,s′)⟨Es, Es−Es′⟩F
+=
+X
+s,s′
+w(s,s′)∥Es∥2
+F−
+X
+s,s′
+w(s,s′)⟨Es,Es′⟩F.
+On the other hand, the polarization identity∥E s−Es′∥2
+F =
+∥Es∥2
+F +∥Es′∥2
+F−2⟨Es,Es′⟩F , multiplied byw(s,s ′)and
+summed over all ordered pairs(s,s ′), gives
+X
+s,s′
+w(s,s′)∥Es−Es′∥2
+F
+=
+X
+s,s′
+w(s,s′)∥Es∥2
+F +
+X
+s,s′
+w(s,s′)∥Es′∥2
+F
+−2
+X
+s,s′
+w(s,s′)⟨Es,Es′⟩F.
+Becausew(s,s ′) =w(s ′,s), relabeling indices in the
+second term on the right gives
+X
+s,s′
+w(s,s′)∥Es′∥2
+F
+=
+X
+s,s′
+w(s′,s)∥E s∥2
+F =
+X
+s,s′
+w(s,s′)∥Es∥2
+F,
+so the twodiagonalsums coincide. Substituting back and
+dividing by2,
+1
+2
+X
+s,s′
+w(s,s′)∥Es−Es′∥2
+F
+=
+X
+s,s′
+w(s,s′)∥Es∥2
+F−
+X
+s,s′
+w(s,s′)⟨Es,Es′⟩F.
+=== PAGE 7 ===
+The right-hand side is exactly the expression obtained above
+forP
+sps⟨Es,(LκE)s⟩F . Hence
+SX
+s=1
+ps⟨Es,(LκE)s⟩F
+= 1
+2
+SX
+s=1
+X
+s′∈N(s)
+psκ(s,s′)∥Es−Es′∥2
+F≥0,
+where the inequality holds because every summand is a
+nonnegative weight times a squared norm.
+Hence
+SX
+s=1
+p2
+s∥Es∥2
+F = 0,
+and sincep s >0for alls, we haveE s = 0for alls.
+Thus the fixed point is unique. Existence follows because the
+corresponding finite-dimensional linear operator is injective
+and therefore invertible.
+Bias bound.Let
+Bs := Σ∗
+s−Σw(s), B max := max
+s
+∥Bs∥F.
+Using the fixed point equation (12), we obtain
+(ps +βds)Bs =β
+X
+s′∈N(s)
+κ(s,s′)
+
+Bs′−(Σw(s)−Σ w(s′))
+
+,
+where
+ds :=
+X
+s′∈N(s)
+κ(s,s′).
+Taking Frobenius norms and using Assumption 2 gives
+∥Bs∥F≤ βds
+ps +βd s
+Bmax + βds
+ps +βd s
+LσrN.
+Taking the maximum oversand usingd s≤d κ andp s≥
+pmin gives
+Bmax≤ βdκ
+pmin +βd κ
+Bmax + βdκ
+pmin +βd κ
+LσrN.
+Rearranging yields
+Bmax≤ βdκ
+pmin
+LσrN,
+which proves (13).
+Remark 3.The bias bound increases with the diffusion
+strengthβ, the maximum diffusion degreed κ, and the
+spatial variationL σrN . It also worsens whenp min is small,
+reflecting the difficulty of estimating covariance in rarely
+visited regions. WhenL σ = 0, the covariance field is
+spatially uniform and the smoothing bias vanishes.
+Corollary 1(Fixed Point Lies inΘ).Under Assumption 5,
+the fixed point{Σ∗
+s}S
+s=1 of Lemma 1 satisfiesΣ ∗
+s∈Θfor all
+s.
+Proof.The fixed-point equation (12) can be rewritten, using
+ds :=P
+s′∈N(s)κ(s,s′), as
+Σ∗
+s = ps
+ps +βd s
+Σw(s) +
+X
+s′∈N(s)
+βκ(s,s′)
+ps +βd s
+Σ∗
+s′,
+which expressesΣ∗
+s as a convex combination (the coefficients
+are nonnegative and sum to1) ofΣ w(s)∈Θand the
+neighboring fixed-point values{Σ ∗
+s′}s′∈N(s) . SinceΘis
+convex andΣw(s)∈Θfor allsby Assumption 5, the unique
+fixed point of this convex-combination system (existence and
+uniqueness from Lemma 1) must itself lie inΘ:Θis closed
+under all convex combinations appearing in the system, so
+the fixed point of the induced linear map restricted toΘ S
+exists inΘ S, and by uniqueness this is{Σ ∗
+s}S
+s=1.
+B. Estimator Convergence
+Define the error relative to the smoothed fixed pointe (k)
+s =
+ˆΣ(k)
+s −Σ∗
+s, and the zero-mean data noiseξ (k)
+s = ˆwk ˆw⊤
+k −
+Σ(k)
+w (s). By Assumption 4, conditional onF k andx k∈C s,
+E
+
+ξ(k)
+s |F k
+
+= 0,E
+ξ(k)
+s
+
+2
+F
+Fk
+
+≤σ 2
+ξ.
+Define thep s-weighted candidate Lyapunov function:
+V (k)
+e =
+SX
+s=1
+ps
+e(k)
+s
+
+2
+F
+.(14)
+The key analytical step, carried out in the proof of Theorem 1
+below, is showing that the diffusion operator is dissipative
+with respect toV (k)
+e in thep s-weighted inner product, so that
+it contributes a non-positive term to the decrease ofV (k)
+e and
+does not interfere with the SA convergence argument.
+Lemma 2(Dissipativity of the Diffusion Operator).Under
+kernel(6)and the kernel design requirement 1, the diffusion
+operatorLκ defined in(11)satisfies, for any collection{e s},
+SX
+s=1
+ps
+D
+e(k)
+s ,(L κe(k))s
+E
+F
+≥0,(15)
+with equality if and only ife (k)
+s is constant on each connected
+component of the cell-neighbor graph (in particular, constant
+across all cells if the graph is connected).
+Proof.Substitutingκ(s,s ′) =a ss′/ps from (6):
+X
+s
+ps⟨es,(Lκe)s⟩F =
+X
+s
+X
+s′∈N(s)
+psκ(s,s′)⟨es,es−es′⟩F
+=
+X
+s
+X
+s′∈N(s)
+ass′⟨es,es−es′⟩F.
+For each undirected edge{s,s ′}, collect the contributions
+from both directed edges(s,s ′)and(s ′,s), usinga ss′ =
+as′s:
+ass′⟨es,es−es′⟩F +ass′⟨es′,es′−es⟩F
+=a ss′⟨es−es′, es−es′⟩F =a ss′∥es−es′∥2
+F≥0.
+Summing over all edges gives
+X
+s
+ps⟨es,(Lκe)s⟩F = 1
+2
+X
+{s,s′}∈E
+ass′∥es−es′∥2
+F≥0.
+Equality holds if and only if∥e s−es′∥2
+F = 0for every
+edge{s,s ′}witha ss′ >0, i.e.,e s is constant on each
+=== PAGE 8 ===
+connected component of the cell-neighbor graph. If the graph
+is connected, this meanse s is constant across all cells.
+Corollary 2(Non-Expansiveness of the Fixed-Point Map).
+LetΣ ∗ ={Σ ∗
+s}S
+s=1 andΣ ∗′ ={Σ ∗′
+s}S
+s=1 denote the fixed
+points of(12)corresponding to two disturbance fieldsΣ w(·)
+andΣ′
+w(·), respectively. Then
+max
+1≤s≤S
+∥Σ∗
+s−Σ∗′
+s∥F ≤max
+1≤s≤S
+∥Σw(s)−Σ ′
+w(s)∥F.(16)
+Proof.LetD s := Σ∗
+s−Σ∗′
+s andF s := Σw(s)−Σ ′
+w(s).
+Subtracting the two instances of the fixed-point equation (12)
+givespsDs +β(LκD)s =p sFs for alls. Writing(L κD)s =
+dsDs−P
+s′∈N(s)κ(s,s′)Ds′ withd s :=P
+s′∈N(s)κ(s,s′),
+this rearranges to
+(ps +βd s)Ds =p sFs +β
+X
+s′∈N(s)
+κ(s,s′)Ds′.
+LetD max := maxs∥Ds∥F andF max := maxs∥Fs∥F , and
+lets∗ attainD max. Taking Frobenius norms ats=s ∗ and
+bounding∥D s′∥F≤D max for alls ′∈N(s ∗):
+(ps∗ +βd s∗)Dmax≤p s∗Fmax +βd s∗Dmax,
+sop s∗Dmax≤p s∗Fmax, and sincep s∗ >0,D max≤F max,
+which is (16).
+Lemma 3(Decorrelation via Geometric Ergodicity).Let
+{Z(k)}k≥0 be a real-valued sequence adapted to{F k},
+satisfying, for constants ¯Z,LZ <∞:
+(i)|Z (k)|≤ ¯Za.s. for allk;
+(ii)E[|Z (j+1)−Z (j)|]≤α (j)LZ for allj≥0.
+Then under Assumption 3, for every cells, everyk≥1, and
+every integerτwith1≤τ≤k,
+E
+
+(1(k)
+s −ps)Z (k) ≤C erg ¯Zρτ +τα (k−τ)LZ.(17)
+Proof.Write
+E[(1(k)
+s −ps)Z(k)] =E[(1 (k)
+s −ps)Z(k−τ) ]
++E[(1 (k)
+s −ps)(Z(k)−Z (k−τ) )].
+First term.SinceZ (k−τ) isF k−τ -measurable and{x k}is
+Markov,
+E[(1(k)
+s −ps)Z(k−τ) ] =E
+
+Z(k−τ) 
+Pr[xk∈C s|x k−τ ]−ps
+
+.
+By Assumption 3, applied withx k−τ in the role of the initial
+condition and horizonτ,|Pr[x k∈C s|x k−τ =x]−p s|≤
+Cergρτ for everyx∈X; combined with|Z (k−τ)|≤ ¯Za.s.,
+the first term is bounded in absolute value byC erg ¯Zρτ .
+Second term.By the triangle inequality overτone-step
+increments and hypothesis (ii),
+E[|Z(k)−Z(k−τ)|]≤
+k−1X
+j=k−τ
+E[|Z(j+1)−Z(j)|]≤τα (k−τ)LZ,
+using thatα (·) is nonincreasing. Since|1 (k)
+s −ps|≤1, the
+second term is bounded in absolute value byτα (k−τ)LZ.
+Combining the two bounds proves (17).
+Theorem 1(Estimator Convergence, Finite Horizon).Fix
+a finite operating horizonT≥1. Under Assumptions 1–5,
+with kernel(6),α (k) =α 0/(k+k 0),α 0 >1/(2p min), and
+q:= 2α 0βdκ <1,(18)
+the estimator(9)satisfies, for allsand all1≤k≤T:
+E
+ˆΣ(k)
+s −Σ (k)
+w (s)
+
+F
+
+≤ C1,T√
+k|{z}
+SA error
++βdκLσrN
+pmin| {z }
+smoothing bias
++C vϵvT| {z }
+accumulated drift
+,
+(19)
+whereC 1,T >0depends onα 0,σ ξ,p min,C erg,ρ,µ hi−µ lo,
+β,d κ,
+e(0)
+s
+
+F
+, and – as the subscript indicates – on the
+horizonT: mildly, through a factor
+√
+1 + lnT, whenϵ v =
+0; additionally, through the linear termϵ vTentering via
+¯Ein(26)whenϵ v >0– see Remark 4 – andC v >0
+depends onα 0,β,d κ,k 0, andp min – the last only through
+the generic per-cell conversion of Step 3 below, not through
+the drift dynamics itself (see Remark 7).
+Remark 4(Origin and Harmlessness of the
+√
+lnTFactor).
+The decorrelation argument used in Step 2 of the proof
+(Lemma 3) controls the Markovian correlation between1 (k)
+s
+and˜e(k)
+s by waitingτ k =O(logk)steps for the chain to
+mix, at the cost of anO(logk)rather thanO(1)constant in
+the SA-noise floor. Since Theorem 1 fixes the horizonTin
+advance and only claims the bound fork≤T,logk≤logT
+throughout, so the factor is absorbed intoC 1,T once and
+for all and the bound(19)keeps itsC 1,T/
+√
+kform, with
+the horizon dependence made explicit in the subscript rather
+than hidden. Whenϵ v = 0(the regime used for Figures 1–
+3), this is the only placeTentersC 1,T at all, and it
+enters at most logarithmically – negligible in practice, e.g.p
+1 + ln(8000)≈3.06for the horizons used in Section V.
+Remark 5(Condition (18) is a Genuine New Requirement).
+Condition(18)bounds how much the diffusion strength
+βmay compound with a large step-size constantα 0;
+it is independent of, and in addition to, the step-size
+condition(10)and the Chung–Robbins conditionα 0 >
+1/(2pmin). It is needed only for the elementary, pathwise
+treatment of the drift term in Step 2 below (Remark 7);
+it plays no role elsewhere in the proof. In the simulation
+parameters of Section V, the deployment regime (α 0 =
+60,β= 0.001,d κ = 4) givesq= 0.48<1and satisfies
+(18)comfortably, but the calibration regime (α 0 = 30,000)
+givesq= 240, far outside this range. This is immaterial for
+Figures 1–3, which use the calibration regime only withϵv =
+0(the drift term vanishes identically regardless ofq), but it
+means Theorem 1 as stated does not, strictly, cover Scenario
+B (Figure 5), which uses the calibration regime withϵ v >0.
+A super-linear (but still finite, elementary) version of the
+bound holds forq≥1by the same calculation (Remark 7),
+and the qualitative observation already reported there –
+that the drift effect is small relative to the still-decaying SA
+term – is consistent with either bound; reconciling the exact
+constant for that regime is left as a cleanup item.
+=== PAGE 9 ===
+Remark 6(Why the Bound is Finite-Horizon).Assumption 1
+bounds the per-step change of the true field by a fixed
+ϵv that does not shrink with the step sizeα (k). Because
+α(k) →0, the estimator’s SA-contraction rateα (k)pmin
+also vanishes, so it eventually corrects for the per-step drift
+more slowly than the drift accumulates: no diminishing-
+step-size estimator can maintain a fixed asymptotic tracking
+floor against a target that keeps moving by a constant
+amount each step. The drift term in(19)is therefore stated
+over a finite, pre-specified horizonT, with a bound that
+grows (conservatively, linearly) inT, rather than as an
+asymptotick→∞floor. This is the honest price of keeping
+Assumption 1 in its original, step-size-independent form; an
+asymptotic floor of the formϵ v/pmin would only be valid if
+ϵv were instead required to shrink at rateα (k).
+Proof.Step 1: Error recursion.LetΣ ∗(k)
+s denote the fixed
+point of (12) corresponding to the fieldΣ (k)
+w (·)at timek,
+lete (k)
+s := ˆΣ(k)
+s −Σ∗(k)
+s , and letB (k)
+s := Σ∗(k)
+s −Σ (k)
+w (s)
+be the corresponding bias, bounded by (13) for everyk.
+WriteΣ (k+1)
+w (s) = Σ (k)
+w (s) +δ (k)
+s with
+δ(k)
+s
+
+F
+≤ϵ v by
+Assumption 1. SubtractingΣ ∗(k)
+s from both sides of the
+update (9) and substitutingˆw k ˆw⊤
+k − ˆΣ(k)
+s =ξ (k)
+s −e (k)
+s −
+B(k)
+s (adding and subtractingΣ (k)
+w (s)) and−β(L κ ˆΣ(k))s =
+−β(Lκe(k))s +p sB(k)
+s (linearity ofL κ together with the
+fixed-point equation (12), since the diffusion term in (9)
+equals−(L κ ˆΣ(k))s by (11)) gives
+ˆΣ(k+1)
+s −Σ∗(k)
+s
+= (1−α (k)1s)e(k)
+s +α (k)1sξ(k)
+s
+−α (k)β(Lκe(k))s +α (k)(ps−1s)B(k)
+s ,
+where1 s :=1[x k∈C s]. (For brevity, this step elides the
+effect of the projectionΠ Θ in (9). The argument is two-
+step: first analyze the unprojected update as above; then,
+sinceΣ∗(k)
+s ∈Θby Corollary 1, the projectionΠ Θ is non-
+expansive toward any point ofΘ– in particular towardΣ ∗(k)
+s ,
+i.e.
+ΠΘ(X)−Σ ∗(k)
+s
+
+F
+≤
+X−Σ ∗(k)
+s
+
+F
+for anyXsince
+Σ∗(k)
+s ∈ΘandΘis closed and convex – so applying
+ΠΘ cannot increase
+ˆΣ(k+1)
+s −Σ∗(k)
+s
+
+F
+. The unprojected
+expression above therefore remains a valid upper bound
+on the projected update throughout.) SubtractingΣ ∗(k+1)
+s −
+Σ∗(k)
+s =: ∆∗(k)
+s from both sides converts the left side to
+e(k+1)
+s , giving the error recursion
+e(k+1)
+s = (1−α (k)1s)e (k)
+s −α (k)β(Lκe(k))s +α (k)1sξ(k)
+s
++α (k)(ps−1s)B (k)
+s −∆∗(k)
+s .(20)
+This recursion is exact. The two correction terms have
+distinct roles. The term∆∗(k)
+s is the genuine drift of the fixed
+point itself: by Corollary 2 applied to the fieldsΣ (k+1)
+w (·)and
+Σ(k)
+w (·),
+∆∗(k)
+s
+
+F
+≤max
+s′
+Σ(k+1)
+w (s′)−Σ (k)
+w (s′)
+
+F
+≤ϵ v,
+and, as discussed in Remark 6, this term is responsible for the
+finite-horizon accumulated-drift contribution in Theorem 1.
+The termα (k)(ps −1 s)B(k)
+s satisfies the crude boundα(k)(ps−1s)B(k)
+s
+
+F
+≤α (k)βdκLσrN/pmin pointwise
+at eachk, since|p s−1 s| ≤1andB (k)
+s satisfies the
+deterministic bias bound (13)at everyk, independently ofϵ v.
+Both correction terms, together with the residual Markovian
+correlation in the leading SA-contraction term, are handled
+together in Step 2 below via the decomposition ofe (k) into
+two auxiliary sequences and the decorrelation estimate of
+Lemma 3.
+Step 2: Lyapunov decrease under Markovian noise.
+By Assumption 5 and Corollary 1, both ˆΣ(k)
+s ∈Θ(by
+construction of the projected update (9)) andΣ ∗
+s ∈Θfor
+alls,k, so
+e(k)
+s
+
+F
+=
+ˆΣ(k)
+s −Σ∗
+s
+
+F
+≤E max :=√n(µ hi−µ lo)
+almost surely, for allsandk.
+Decomposition.Write the recursion (20) ase (k+1)
+s =
+T (k)(e(k))s +F (k)
+s −∆ ∗(k)
+s , whereT (k)(X)s := (1−
+α(k)1s)Xs−α (k)β(LκX)s is linear inX, andF (k)
+s :=
+α(k)1sξ(k)
+s +α (k)(ps−1 s)B(k)
+s collects the noise and
+smoothing-bias forcing. The two forcing terms,F (k)
+s
+and∆ ∗(k)
+s , are analyzed separately:∆ ∗(k)
+s is a purely
+deterministic, uniformly bounded sequence, controlled
+pathwise;F (k)
+s contains the martingale noiseξ (k)
+s together
+with the Markovian visitation correction, both controlled
+through the decorrelation estimate of Lemma 3. Exploiting
+the linearity ofT (k), define two auxiliary sequences, each
+obeying the same linear recursion ase (k) but driven by only
+one of the two additive forcings, so that each can be analyzed
+with the tool suited to it and the results recombined at the
+end.
+˜e(k+1)
+s =T (k)(˜e(k))s +F (k)
+s ,˜e (0)
+s =e (0)
+s ,
+δ(k+1)
+s =T (k)(δ(k))s−∆∗(k)
+s , δ (0)
+s = 0.
+BecauseT (k) is linear,˜e (k) +δ (k) satisfies the same
+recursion ase (k), with the same initial condition; since the
+recursion (given the realized{1 (k)
+s ,ξ (k)
+s ,B (k)
+s ,∆∗(k)
+s }) has
+a unique solution,e (k)
+s = ˜e(k)
+s +δ (k)
+s for everyk. This is
+an exact identity, not an approximation:˜eandδare two
+bookkeeping sequences computed from the same realized
+data that producede (k) in Step 1, just grouped by forcing
+term.
+Remark 7(An Elementary Pathwise Drift Bound forδ (k)).
+The sequenceδ (k) has no martingale-noise term – it is
+forced only by the deterministic, uniformly bounded sequence
+∆∗(k)
+s , with
+∆∗(k)
+s
+
+F
+≤ϵ v for everys(Corollary 2). This
+makes it possible to boundδ (k) pathwise(almost surely,
+for every trajectory realization), using only the triangle
+inequality and the degree boundd κ of the diffusion kernel –
+no ergodicity, mixing, or Markov-chain argument is needed
+at all. We boundδ (k) first, since the bound obtained below
+is needed as an input to the decorrelation argument for˜e (k)
+that follows it.
+=== PAGE 10 ===
+Boundingδ (k): an elementary, pathwise drift bound.Let
+D(k) := max1≤s≤S
+δ(k)
+s
+
+F
+. Sinceα (k) <1by (10),|1−
+α(k)1s| ≤1always, and the diffusion term satisfies, for
+everys,
+(Lκδ(k))s
+
+F
+≤
+X
+s′∈N(s)
+κ(s,s′)
+ δ(k)
+s
+
+F
++
+δ(k)
+s′
+
+F
+
+≤2d κD(k),
+using P
+s′∈N(s)κ(s,s′) =d s ≤d κ andδ(k)
+s
+
+F
+,
+δ(k)
+s′
+
+F
+≤D (k). Applying the triangle inequality
+toδ (k+1)
+s =T (k)(δ(k))s−∆∗(k)
+s and maximizing overs
+gives the deterministic recursion
+D(k+1)≤
+ 
+1 + 2α(k)βdκ
+
+D(k) +ϵv, D (0) = 0,(21)
+which holds almost surely, for every sample path, with no
+expectation or ergodicity argument anywhere.
+Majorizing sequence.Define ¯D(k) by theequalityversion
+of (21),
+¯D(k+1) :=
+ 
+1 + 2α(k)βdκ
+ ¯D(k) +ϵv, ¯D(0) = 0.(22)
+Since both sequences start at0and the mapx7→(1 +
+2α(k)βdκ)x+ϵv is nondecreasing inx, induction on (21) and
+(22) together giveD (k)≤ ¯D(k) for everyk: the base case
+D(0) = ¯D(0) = 0holds trivially, and ifD (k)≤ ¯D(k) then
+monotonicity of the map applied to (21) givesD (k+1)≤(1+
+2α(k)βdκ)D(k)+ϵv≤(1+2α (k)βdκ) ¯D(k)+ϵv = ¯D(k+1). It
+therefore suffices to bound ¯D(k), for which equality unrolling
+is legitimate since (22) is itself an equality recursion with
+¯D(0) = 0:
+¯D(k) =ϵ v
+k−1X
+j=0
+k−1Y
+i=j+1
+ 
+1 + 2α(i)βdκ
+
+.
+Using1 +x≤e x andα (i) =α 0/(i+k 0),
+k−1Y
+i=j+1
+ 
+1+2α(i)βdκ
+
+≤exp
+
+2α0βdκ
+k−1X
+i=j+1
+1
+i+k0
+
+≤
+
+k+k0
+j+k0
+q
+,
+whereq:= 2α 0βdκ, using the standard integral comparisonPk−1
+i=j+1 1/(i+k 0)≤ln
+ 
+(k+k 0)/(j+k 0)
+
+. By
+hypothesis (18),q <1, so
+¯D(k)≤ϵ v(k+k 0)q
+k−1X
+j=0
+(j+k 0)−q
+≤ϵ v(k+k 0)q
+h
+k−q
+0 + (k+k 0)1−q
+1−q
+i
+,
+where the bracketed bound uses that(j+k 0)−q is decreasing
+inj(sum≤first term plus the integral
+Rk−1
+0 (x+k 0)−qdx).
+Sinceq∈(0,1)and(k+k 0)/k0≥1,((k+k 0)/k0)q≤
+(k+k 0)/k0, giving
+¯D(k)≤ϵ v(k+k 0)
+h 1
+k0
++ 1
+1−q
+i
+≤C′′
+v ϵvk, k≥1,
+C′′
+v := (1 +k 0)
+h 1
+k0
++ 1
+1−q
+i
+, q= 2α 0βdκ,(23)
+usingk+k 0≤(1 +k 0)kfork≥1. Combined withD (k)≤
+¯D(k) established above, this gives the almost-sure pathwise
+boundD (k)≤C′′
+vϵvkfor everyk, and in particular, for the
+fixed horizonT,
+D(k)≤C′′
+v ϵvTa.s.,0≤k≤T.(24)
+Define thep s-weighted squared error
+V (k)
+δ :=
+SX
+s=1
+ps
+δ(k)
+s
+
+2
+F
+,(25)
+in direct analogy withV (k)
+e in (14). Sincep s≤1for alls,
+V (k)
+δ ≤(D (k))2≤(C ′′
+vϵvk)2, hence
+q
+E[V (k)
+δ ]≤D (k)≤
+C′′
+vϵvk– in fact analmost-sure, not merely in-expectation,
+bound. Notably,C ′′
+v does not depend onp min at all: this
+bound never credits the data-correction term(1−α (k)1s)
+with any contraction (it is bounded crudely by1regardless
+of whether cellsis visited), so it carries no information
+about visitation frequency; the only damping mechanism it
+uses is the diffusion’s bounded spread, and the requirement
+q <1is exactly the condition under which that damping
+keeps the accumulated drift from growing faster than linearly
+ink. Forq≥1the same calculation, applied to ¯D(k) and
+transferred toD (k) viaD (k)≤ ¯D(k) as before, gives a super-
+linear but still finite, still elementary bound,D (k)≤ϵ v(k+
+k0)qZq(k0)for an explicit constantZ q(k0)depending on the
+(now convergent, sinceq >1) tail sum P
+j≥0(j+k 0)−q; see
+Remark 5 for where this matters.
+Bounding˜e (k): a uniform pathwise bound, then
+decorrelation.Sincee (k)
+s = ˜e (k)
+s +δ (k)
+s exactly, the
+triangle inequality together with
+e(k)
+s
+
+F
+≤E max and (24)
+gives, for every0≤k≤T,
+˜e(k)
+s
+
+F
+≤
+e(k)
+s
+
+F
++
+δ(k)
+s
+
+F
+≤ ¯E:=E max+C′′
+v ϵvTa.s.
+(26)
+(Whenϵ v = 0, ¯E=E max exactly, with no loosening.)
+Evaluate the one-step change ofV (k)
+˜e =P
+sps
+˜e(k)
+s
+
+2
+F
+by
+expanding
+˜e(k+1)
+s
+
+2
+F
+and collecting terms by source. Four
+distinct contributions appear.
+(a) SA contraction:
+−2α(k)X
+s
+ps1s
+˜e(k)
+s
+
+2
+F
+.(27)
+(b) SA noise:
+(α(k))2X
+s
+ps1s
+ξ(k)
+s
+
+2
+F
+.(28)
+(c) Diffusion cross term:
+−2α(k)β
+X
+s
+ps⟨˜e(k)
+s ,(Lκ˜e(k))s⟩F.(29)
+(d) Smoothing-bias forcing:
+2α(k)X
+s
+ps(ps−1s)⟨˜e(k)
+s ,B (k)
+s ⟩F.(30)
+=== PAGE 11 ===
+Term (b) is bounded by(α (k))2σ2
+ξ directly from
+Assumption 4(ii). Term (c) is non-positive by Lemma 2: the
+term carries the sign−α (k)β(Lκ˜e(k))s inside the recursion,
+and Lemma 2 shows P
+sps⟨˜e(k)
+s ,(Lκ˜e(k))s⟩F ≥0,
+so (29)≤0. Terms (a) and (d) both involve the random
+indicator1 (k)
+s correlated with˜e (k)
+s , and are controlled
+together via Lemma 3, as follows.
+Rewrite (27) as
+−2α(k)X
+s
+p2
+s
+˜e(k)
+s
+
+2
+F
+−2α (k)X
+s
+ps(1(k)
+s −ps)
+˜e(k)
+s
+
+2
+F
+,
+where the first piece equals−2α (k)pminV (k)
+˜e whenp s ≥
+pmin (the mean-field contraction). For the second piece,
+apply Lemma 3 cell-by-cell withZ (k) :=
+˜e(k)
+s
+
+2
+F
+. By (26),
+¯Z= ¯E2. Writing the one-step increment of˜e (k)
+s as∆ (k)
+s :=
+˜e(k+1)
+s −˜e(k)
+s =α (k)
+−1s˜e(k)
+s −β(L κ˜e(k))s +1 sξ(k)
+s +
+(ps−1 s)B(k)
+s
+
+, the triangle inequality (using ¯E,β,d κ,
+and Assumption 4’s second-moment bound via Jensen’s
+inequality,E[
+ξ(k)
+s
+
+F
+|F k]≤σ ξ) gives
+E
+∆(k)
+s
+
+F
+
+≤α (k)LZ, L Z := ¯E(1+2βdκ)+Ymax+σξ,
+withY max =βd κLσrN/pmin as in (13). Since|Z (j+1)−
+Z(j)| ≤2 ¯E
+∆(j)
+s
+
+F
++
+∆(j)
+s
+
+2
+F
+andα (j) ≤α (0) for all
+j,E[|Z (j+1)−Z (j)|]≤α (j)L(a)
+Z withL (a)
+Z := 2 ¯ELZ +
+2α(0)L2
+Z, satisfying hypothesis (ii) of Lemma 3. Hence, for
+any1≤τ≤k,
+
+X
+s
+psE
+
+(1(k)
+s −ps)
+˜e(k)
+s
+
+2
+F
+≤C erg ¯E2ρτ +τα (k−τ)L(a)
+Z .
+(31)
+An identical argument applied toZ (k) :=⟨˜e(k)
+s ,B (k)
+s ⟩F (now
+¯Z= ¯EYmax by Cauchy–Schwarz, and|Z (j+1)−Z (j)|≤
+Ymax
+∆(j)
+s
+
+F
+sinceZis linear in˜e s, givingL (d)
+Z :=
+YmaxLZ) controls term (30):
+
+X
+s
+psE
+
+(1(k)
+s −ps)⟨˜e(k)
+s ,B (k)
+s ⟩F
+
+≤C erg ¯EYmaxρτ +τα (k−τ)L(d)
+Z .
+(32)
+Choosingτ.Setτ k := max
+ 
+1,⌈lnk/ln(1/ρ)⌉
+
+, soτk≥1
+andρ τk ≤1/kfork≥1(the latter holding trivially at
+k= 1sinceρ 1 <1). Sinceτ k =O(logk) =o(k), there
+is aρ-dependent thresholdk † such thatτ k ≤k/2for all
+k≥k †, hencek−τ k≥k/2and, by monotonicity ofα (·),
+α(k−τk) ≤2α (k). Substitutingτ=τ k into (31)–(32) and
+combining with terms (b) and (c), the full one-step Lyapunov
+recursion satisfies, for allk≥k †,
+E[V (k+1)
+˜e ]≤(1−2α (k)pmin)E[V (k)
+˜e ] + (α(k))2σ2
+ξ
++ 2α(k)Cerg ¯E( ¯E+Y max)
+k
++ 8(α(k))2τk
+ 
+L(a)
+Z +L (d)
+Z
+
+.
+(33)
+The third term isO(α (k)/k) =O(1/k 2), no larger than
+the other forcing terms; the fourth isO((α (k))2 logk). Since
+α0pmin >1/2by hypothesis, the standard Chung–Robbins
+comparison argument (unrolling (33) exactly as ¯D(k) was
+unrolled above, replacing the constant forcingϵ v by the
+nowk-dependent forcingO((α (k))2 logk)) gives an explicit
+constantC ′′
+1 , depending onα 0,σ ξ,p min,C erg,ρ, ¯E,β,d κ,
+Ymax, and
+e(0)
+s
+
+F
+, such that
+E[V (k)
+˜e ]≤ (C′′
+1 )2(1 + lnk)
+k , k≥1,(34)
+where the finitely many terms1≤k < k † are covered by
+enlargingC ′′
+1 to dominate the a.s. boundV (k)
+˜e ≤ ¯E2 on
+that finite range. Restricting tok≤Tas in Theorem 1,
+1 + lnk≤1 + lnTthroughout, so
+q
+E[V (k)
+˜e ]≤ C′
+1√
+k
+, C ′
+1 :=C′′
+1
+√
+1 + lnT,1≤k≤T,
+(35)
+recovering exactly the form claimed in Theorem 1 and
+Remark 4, withC ′
+1 depending onTonly through the
+harmless factor
+√
+1 + lnT.
+Combining the two pieces.Sincee (k)
+s = ˜e(k)
+s +δ (k)
+s
+exactly, a further application of Minkowski’s inequality (the
+L2 triangle inequality holds regardless of any correlation
+between˜e(k) andδ (k)) gives
+q
+E[V (k)
+e ]≤
+q
+E[V (k)
+˜e ] +
+q
+E[V (k)
+δ ]≤ C′
+1√
+k
++C′
+vϵvk
+≤ C′
+1√
+k
++C′
+vϵvT,1≤k≤T,
+(36)
+whereC ′
+v :=C ′′
+v as in (23), which depends onα 0,β,d κ,
+andk 0 – not onp min, per Remark 7. Thep min-dependence
+claimed forCv in the theorem statement enters only in Step 3
+below, through the generic1/ √pmin conversion fromV e to
+a per-cell bound, which applies identically to theC ′
+1 andC′
+v
+terms alike.
+Step 3: Per-cell bound.Fromp s
+e(k)
+s
+
+2
+F
+≤V (k)
+e :
+E[
+e(k)
+s
+
+2
+F
+]≤E[V (k)
+e ]/ps ≤E[V (k)
+e ]/pmin. By Jensen’s
+inequality and (36):
+E[
+e(k)
+s
+
+F
+]≤
+q
+E[V (k)
+e ]/pmin
+≤ C1,T√
+k
++CvϵvT,1≤k≤T,
+whereC 1,T =C ′
+1/√pmin andC v =C ′
+v/√pmin absorb
+the dependence onp min, using
+√
+a2 +b 2 ≤a+bfor
+a,b≥0. Applying the triangle inequality with the bias boundΣ∗(k)
+s −Σ (k)
+w (s)
+
+F
+≤βd κLσrN/pmin from Lemma 1,
+applied to the fieldΣ (k)
+w (·)frozen at timek, gives (19).
+Remark 8(Why Lemma 2 is essential).Without the
+dissipativity result, the diffusion cross term in Step 2’s
+analysis of˜e (k) has unknown sign and could be positive
+for an arbitrary kernel, adding a term proportional toV (k)
+˜e
+and destroying the contraction needed for(36). Lemma 2
+shows this term is non-positive because the edge weights
+ass′ are symmetric by the kernel design requirement 1: each
+=== PAGE 12 ===
+undirected edge contributes exactly−a ss′∥es−es′∥2
+F to the
+Dirichlet form. This symmetry fails for a uniform kernel
+κ(s,s′) = 1/|N(s)|, sincep s/|N(s)| ̸=p s′/|N(s′)|in
+general, and the edge-wise cancellation no longer holds.
+(The elementary bound onδ (k) in Remark 7 does not use this
+dissipativity fact at all – it bounds the diffusion operator’s
+spread crudely via the degreedκ, at the cost of the additional
+condition(18).)
+Corollary 3(Time-Invariant Noise).Whenϵ v = 0, the drift
+term in(19)vanishes for every horizonT, so the bound holds
+withT=kat everyk. Recall from Theorem 1 thatC 1,T
+itself depends mildly on the horizon via the factor
+√
+1 + lnT
+(Remark 4); takingT=ktherefore gives a vanishing
+stochastic-approximation term of orderO(
+p
+lnk/k)rather
+than a constant times1/
+√
+k, so
+lim sup
+k→∞
+E
+ˆΣ(k)
+s −Σw(s)
+
+F
+
+≤ βdκLσrN
+pmin
+still follows, since
+p
+lnk/k→0. This is stated as an upper
+bound rather than exact convergence, since the theorem
+only certifies that the SA error vanishes, not that the
+estimator’s limiting error equals the smoothing-bias floor
+exactly. When additionallyβ→0, the floor itself vanishes,
+solim supk→∞ E[
+ˆΣ(k)
+s −Σw(s)
+
+F
+] = 0for all cells.
+C. Plug-In Stability Analysis
+The nonlinear MPPI stability bound established in the
+companion paper [3] (Theorem 1, eq. (60)) is, in full,
+E
+
+∥xk−x∗∥1{τR>T}
+
+≤c ˜βk∥x0−x∗∥+γ MeM(η) +γ
+p
+tr(Σw) +γη
+√η,
+whereγ MeM(η)is the MPPI approximation floor andγ η
+√η
+is the bad-event confidence floor (in the notation of [3],γ
+here isγw there). We work throughout in the idealized regime
+M→∞,η→0of [3, Corollary 3], in whiche M(η)→0
+and√η→0and the localization event holds with probability
+1, leaving the two-term bound used in this paper:
+E[∥xk−x∗∥]≤c ˜βk∥x0−x∗∥+γ
+p
+tr(Σw),(37)
+withc=
+p
+¯µ/µ,˜β∈(0,1), andγ= √¯µ/
+ 
+(1− ˜β)√µ
+
+,
+as in Assumption 6. When MPPI uses ˆΣ(k)
+s(xk) in place of
+Σ(k)
+w (s(xk)), two modifications enter: the realized control
+itself shifts because the covariance enters the closed loop
+through both the sampling distribution and the coupling
+constraint (3), and the explicit noise-floor term in (37) is
+evaluated at the wrong covariance. We treat each in turn.
+1) Sampling Perturbation: A Constructive Sensitivity
+Bound:The quantity needed is a Lipschitz bound on the
+realizedMPPI control output as a function of the sampling
+covariance, not merely on the intermediate mapΣ7→
+R(Σ)that the coupling constraint induces. We establish this
+directly.
+Lemma 4(MPPI Control Sensitivity to Sampling
+Covariance).Couple the MPPI samples acrossΣ,Σ ′∈Θ
+(Assumption 5) via a shared seedζ (j) ∼N(0,I), setting
+ϵ(j)(Σ) = Σ 1/2ζ(j) andR(Σ) =λ 1/2
+0 Σ−1/2 as in(3).
+Under Assumption 8, every individual samplev (j)(Σ)is
+bounded byU max, and hence so is the realized control
+uMPPI(x; Σ), uniformly onX×Θ. Suppose the path-integral
+costJ(x,U)is Lipschitz inRwith constantC J (immediate
+sinceJdepends onRonly through the quadratic term
+1
+2∥Ru∥2 withuranging over the compact admissible set
+Uadm). Then, under Assumptions 5, 7, and 8, conditional
+on the denominator-concentration event(4)(probability≥
+1−η, forM≥M 1(η)), the realized MPPI control map
+Σ7→u MPPI(x; Σ)is locally Lipschitz onΘ, uniformly in
+x∈X:
+uMPPI(x; Σ)−u MPPI(x; Σ′)
+≤L w∥Σ−Σ ′∥F,(38)
+∀x∈X,Σ,Σ ′∈Θ, with
+Lw = 1
+Z
+
+1 +UmaxCJ
+λ
+
+L1/2 E∥ζ∥+ UmaxCJ
+λ LR
+
+,
+(39)
+whereL 1/2 = 1/(2√µlo)andL R =λ 1/2
+0 /(2µ3/2
+lo )are
+the Lipschitz constants onΘof the matrix square root and
+inverse square root, respectively, andZ is the denominator
+lower bound of Assumption 7.
+Proof.ForΣ,Σ ′ ⪰µ loI, standard matrix perturbation
+bounds for the square root and inverse square root giveL 1/2
+andLR as stated. Under the shared-seed coupling, the sample
+positions satisfy
+∥v(j)(Σ)−v (j)(Σ′)∥≤L 1/2∥Σ−Σ ′∥F∥ζ(j)∥,(40)
+wherev (j)(Σ) := ¯u+ Σ 1/2ζ(j). Sincew (j) =
+exp(−J(x,U (j))/λ)∈(0,1]by Assumption 7, the
+elementary inequality|e −a−e−b| ≤ |a−b|fora,b≥
+0, together with the Lipschitz dependence ofJonR(Σ)
+(constantC J) and on the sample trajectories via (40), gives
+|w(j)(Σ)−w (j)(Σ′)|≤ CJ
+λ
+ 
+LR +L 1/2∥ζ(j)∥
+
+∥Σ−Σ ′∥F.
+(41)
+Writeu(Σ) =N(Σ)/D(Σ)for the numerator and
+denominator of the MPPI update (2), withD(Σ) =P
+jω(j)(Σ). The quotient identity
+u(Σ)−u(Σ ′) = N(Σ)−N(Σ ′)
+D(Σ) −u(Σ′)D(Σ)−D(Σ ′)
+D(Σ)
+(42)
+holds for any two nonzero denominators. On the event (4),
+D(Σ)≥Z M/2pathwise (not merely in expectation), and
+∥u(Σ′)∥≤U max by Assumption 8, sinceu(Σ ′)is a convex
+combination of clipped samplesv ′(j) ∈ Uadm. Expanding
+w(j)v(j)−w′(j)v′(j) =w (j)(v(j)−v′(j))+v′(j)(w(j)−w′(j)),
+usingw (j) ≤1and∥v ′(j)∥ ≤Umax for every individual
+jby Assumption 8 directly – this no longer relies on the
+weighted average being bounded – and applying (40)–(41)
+termwise, then taking expectations over{ζ (j)}conditional
+on the good event (4), and substituting into (42) gives (39),
+withMin place of1absorbed into the definition ofZ via
+theM≥M 1(η)scaling.
+=== PAGE 13 ===
+Remark 9.The Lipschitz constantL w in(39)reduces,
+when the sample-position term is negligible relative to the
+weight-sensitivity term (e.g. for smallλ, where the weights
+are sharply peaked and dominate the sensitivity), toL w≈
+UmaxCJLR/(λZ) =O(λ 1/2
+0 µ−3/2
+lo ), recovering the scaling
+originally asserted forL w from the coupling constraint
+alone. The present derivation shows this scaling is correct as
+the dominant term, while making explicit the additional1/Z ,
+Umax, and sample-position contributions previously omitted.
+Under Lemma 4, forM≥M 1(η)and conditional on the
+good event (4), the triangle inequality
+∥uadapt
+k −π∗(xk)∥≤ ∥uadapt
+k −u true Σ
+k ∥| {z }
+≤L w
+ˆΣ(k)
+s −Σ(k)
+w (s)
+
+F
++∥u true Σ
+k −π∗(xk)∥| {z }
+δ(M)∥x k∥+δ0(M)
+gives the adapted MPPI approximation error
+δ(k)
+adapt(M) =δ(M)∥x k∥+δ0(M)+Lw
+ˆΣ(k)
+s −Σ (k)
+w (s)
+
+F
+,
+(43)
+where the second term above is the finite-sample MPPI error
+from [3] evaluated at thetruecovariance, and the first is the
+control-sensitivity term bounded by Lemma 4.
+2) Noise Floor Perturbation:The term
+p
+tr(Σw)in (37)
+becomes
+q
+tr(ˆΣ(k)
+s ), with mismatch:
+
+q
+tr(ˆΣ(k)
+s )−
+q
+tr(Σ(k)
+w (s))
+≤
+√n
+ˆΣ(k)
+s −Σ (k)
+w (s)
+
+F
+2
+q
+min
+ 
+tr(ˆΣ(k)
+s ),tr(Σ (k)
+w (s))
+,
+(44)
+which follows from| √a−
+√
+b| ≤ |a−b|/(2
+p
+min(a,b))
+together with|tr( ˆΣ(k)
+s )−tr(Σ (k)
+w (s))| ≤√n
+ˆΣ(k)
+s −Σ (k)
+w (s)
+
+F
+(Cauchy–Schwarz on the
+eigenvalues of the symmetric difference). By Assumption 5,
+tr(Σ(k)
+w (s))≥nµ lo uniformly inkands, so once the
+estimator has converged sufficiently thattr( ˆΣ(k)
+s )≥nµ lo/2,
+the denominator above is bounded below by
+p
+nµlo/2, a
+fixed constant independent ofk, recovering the simpler
+form used inΨbelow up to a constant factor. We takeΨ’s
+reference trace to be this uniform floor,tr(Σ w) :=nµ lo/2,
+so thatΨitself is a constant rather than a time-varying
+quantity.
+Proposition 1(Adaptive Stability Bound).Under
+Assumptions 1–7 and Lemma 4, withMlarge enough
+that
+δ:= sup
+k≥0
+δ(k)
+adapt(M)<δ ∗,(45)
+whereδ ∗ is the contraction-robustness threshold of
+Proposition 2 in [3], the closed-loop system(1)under
+adaptive MPPI satisfies:
+E[∥xk−x∗∥]≤c ˜βk∥x0−x∗∥+γ
+p
+tr(Σw) +ψ (k),(46)
+where the adaptation penalty is:
+ψ(k) = ΨE
+ˆΣ(k)
+s(xk)−Σ (k)
+w (s(xk))
+
+F
+
+,(47)
+withΨ =γ √n/(2
+p
+tr(Σw)) +γL w andtr(Σ w)the fixed
+reference trace of Section IV-C.
+Remark 10(Threshold, Not Graceful Degradation).The
+hypothesis(45)is not a minor technical convenience:
+Proposition 2 of [3] shows the perturbed contraction
+rate satisfies ˜β=β+ ¯µ
+µLuδsup∥∂ 2f/∂u∂x∥, which is
+finite and well-defined foranyδ≥0, but only certifies
+acontractingclosed loop – and hence only yields the
+stability bound(46)at all – when ˜β <1, equivalently
+δ < δ ∗. Below this threshold, the bound degrades
+gracefully and continuously inδvia ˜β. At or above it,
+the contraction argument simply does not apply: this is
+not evidence that the closed loop is unstable, only that
+this particular Lyapunov-perturbation technique no longer
+certifies stability. Consequently,δ (k)
+adapt(M)< δ∗ for every
+kis a strict precondition for Proposition 1 to hold at
+all, not merely a convenience that sharpens the resulting
+bound. In particular, early in estimation – before∥ ˆΣ(k)
+s −
+Σ(k)
+w (s)∥has decreased enough, per Theorem 1 – the
+combined perturbationδ (k)
+adapt(M)may exceedδ ∗ even
+when the corresponding non-adaptive (fixed-¯Σw) controller’s
+perturbation stays comfortably below it; in this regime the
+adaptive controller carries no certified stability guarantee
+until the estimate improves sufficiently, even though the
+non-adaptive one does. Verifying(45)– e.g. via the initial
+estimation error
+ˆΣ(0)
+s −Σ (0)
+w (s)
+
+F
+and the convergence
+rate of Theorem 1 – is therefore a necessary deployment
+check, not an afterthought.
+Proof.By hypothesis (45), thesingleworst-case quantity
+δ= sup k≥0δ(k)
+adapt(M)satisfiesδ < δ∗. The robustness-of-
+contraction result of the companion paper [3] (Proposition 2)
+is therefore appliedonce, with this fixedδ, yielding a
+single degraded contraction rate ˜β– the same ˜βappearing
+in the nominal bound (37) – rather than a separately re-
+derived, time-varying rate at eachk. With ˜βso fixed,
+the proof of Theorem 1 in [3] goes through verbatim,
+with the only change being that the noise-floor term
+γ
+p
+tr(Σw)is evaluated at theusedcovariance ˆΣ(k)
+s(xk) rather
+than the currentΣ (k)
+w (s(xk)). Writingγ
+q
+tr(ˆΣ(k)
+s(xk)) =
+γ
+q
+tr(Σ(k)
+w (s(xk))) +γ
+ q
+tr(ˆΣ(k)
+s(xk))−
+q
+tr(Σ(k)
+w (s(xk)))
+
+and bounding the second term by (44), together with
+the additionalγL w
+ˆΣ(k)
+s −Σ (k)
+w (s)
+
+F
+contribution from
+the sampling perturbation (43) propagating through the
+same Lyapunov perturbation argument used in the proof of
+Theorem 1 in [3] (now valid since ˜βis fixed throughout, by
+the preceding remark), gives (46) withΨas stated.
+Remark 11(Conservatism of the Fixed- ˜βBound).Using
+the single worst-caseδ= sup k≥0δ(k)
+adapt(M)rather than
+the actual, typically decreasing, time-varyingδ (k)
+adapt(M)
+is conservative: as the estimator converges (Theorem 1),
+δ(k)
+adapt(M)shrinks towardδ(M)∥x k∥+δ 0(M) +L wBsm,
+so the true effective contraction rate at largekis, if
+anything, better than the fixed ˜βused here. Proposition 2
+=== PAGE 14 ===
+of [3] is stated for a time-invariant bound on∥u k −
+π∗(xk)∥; extending it to certify an improving, time-varying
+rate as the estimator converges is left as a direction for
+tightening the present bound, and is not needed for either
+the qualitative conclusions of Proposition 1 or the payoff
+theorem (Theorem 2) that follows.
+Substituting the finite-horizon Theorem 1 into (47): for
+any fixed horizonT≥1and all1≤k≤T,
+ψ(k)≤Ψ
+C1,T√
+k
++ βdκLσrN
+pmin
++CvϵvT
+
+.(48)
+D. Payoff Theorem
+Because the true fieldΣ (k)
+w (·)may vary over time, a non-
+adaptive controller using a fixed ¯Σw incurs atime-varying
+mismatch penalty
+¯ψ(k) := Ψ max
+s
+¯Σw−Σ (k)
+w (s)
+
+F
+.(49)
+For a fixed horizonT, define the worst-case-best-case
+mismatch floor the fixed controller is guaranteed to incur
+somewhere on[0,T],
+∆fix,T := min
+0≤k≤T
+max
+s
+¯Σw−Σ (k)
+w (s)
+
+F
+,(50)
+so that ¯ψ(k) ≥Ψ∆ fix,T for every0≤k≤T, and write
+Bsm :=βd κLσrN/pmin for the smoothing-bias floor of
+Theorem 1.
+Bothψ (k) and ¯ψ(k) are penalty terms appended to the
+nominal stability bound (37)only when the underlying
+contraction-robustness certificate of Proposition 1 actually
+holds– which, per Remark 10, requires the corresponding
+sampling perturbation to stay strictly belowδ ∗ at every
+k. The adaptive controller’s perturbation isδ (k)
+adapt(M)as
+in (43); analogously, the fixed controller’s perturbation is
+δ(k)
+fix (M) =δ(M)∥x k∥+δ0(M)+Lw
+¯Σw−Σ (k)
+w (s(xk))
+
+F
+,
+(51)
+obtained from the same Lemma 4 sensitivity bound, with
+¯Σw in place of ˆΣ(k)
+s . A comparison betweenψ (k) and ¯ψ(k)
+is only meaningful at timeskwherebothcertificates hold;
+Theorem 2 below makes this an explicit hypothesis rather
+than an implicit one.
+Theorem 2(Payoff Theorem, Finite Horizon).Fix a horizon
+T≥1. Under Assumptions 1–7, supposeMis large enough
+that
+sup
+0≤k≤T
+δ(k)
+adapt(M)<δ ∗ andsup
+0≤k≤T
+δ(k)
+fix (M)<δ ∗,
+(52)
+so that both(46)and its fixed-covariance analogue hold
+throughout[0,T], and suppose
+Bsm +CvϵvT <∆fix,T.(53)
+Then there exists a crossover time
+k∗
+T =
+&
+C2
+1,T
+ 
+∆fix,T−B sm−CvϵvT
+2
+’
+(54)
+such that, ifk ∗
+T≤T, thenψ (k) < ¯ψ(k) for allk ∗
+T≤k≤T.
+Proof.By (52), both stability certificates hold for everyk∈
+[0,T], soψ (k) and ¯ψ(k) are both well-defined, valid penalty
+terms throughout this range. By (48), for every1≤k≤T,
+ψ(k)≤Ψ
+
+C1,T√
+k +B sm +CvϵvT
+
+.
+By (50), ¯ψ(k) ≥Ψ∆ fix,T for every0≤k≤T. Hence
+ψ(k) < ¯ψ(k) holds whenever
+Ψ
+
+C1,T√
+k +B sm +CvϵvT
+
+≤Ψ ∆ fix,T,
+i.e., wheneverC 1,T/
+√
+k≤∆ fix,T −B sm −C vϵvT.
+Condition (53) ensures the right-hand side is strictly positive,
+so this inequality can be inverted fork, giving exactly (54):
+k≥k ∗
+T suffices. Restricting tok≤T(the only horizon
+over which the bound (48) was established) gives the stated
+rangek ∗
+T ≤k≤T, which is nonempty precisely when
+k∗
+T≤T.
+Remark 12(Why the Dual Threshold Cannot Be
+Dropped).Hypothesis(52)is not redundant with(53):
+the two conditions guard against different failure modes.
+Condition(53)ensures theasymptotic floorsare correctly
+ordered (adaptive eventually beats fixed, given enough time);
+condition(52)ensures that the underlying contraction
+certificates – whichψ (k) and ¯ψ(k) are only meaningful
+correctionsto– actually hold throughout[0,T]in the
+first place. As noted in Remark 10, early in estimation
+the adaptive controller’s perturbationδ (k)
+adapt(M), which
+includes the (initially large) estimation error, can exceed
+δ(k)
+fix (M), whose mismatch termL w∥¯Σw −Σ (k)
+w (s)∥is
+bounded by construction. It is therefore possible for the fixed
+controller’s certificate to hold throughout[0,T]while the
+adaptive controller’s does not, in which case the comparison
+ψ(k) < ¯ψ(k) asserted by Theorem 2 is vacuous, sinceψ (k)
+is not itself a valid stability-bound penalty over that range.
+(52)should be checked explicitly, e.g. via the estimator’s
+initial error
+ˆΣ(0)
+s −Σ (0)
+w (s)
+
+F
+and the convergence rate
+of Theorem 1, before invoking the crossover time(54)in
+deployment.
+Remark 13.Unlike the asymptotic crossover statement
+that would follow from an unbounded horizon,k ∗
+T here
+is only useful if it falls within the chosen horizon,k ∗
+T ≤
+T: condition(53)guarantees the numerator/denominator
+relationship is well-posed, but does not by itself guarantee
+k∗
+T≤T, sinceTappears on both sides (a largerTweakens
+the drift margin∆ fix,T−B sm−CvϵvTbut also relaxes the
+requirementk∗
+T≤T). In practiceTshould be chosen as the
+actual deployment horizon, and(53)together withk ∗
+T≤T
+checked numerically for thatT; this replaces the earlier
+asymptotic statement “adaptive is better for allk≥k ∗”
+with the more honest, horizon-bounded statement “adaptive
+is better fromk∗
+T through the end of the prescribed operating
+windowT. ”
+Corollary 4(Adaptive Sample Threshold).For a fixed
+horizonT, the minimum sample count for the finite-horizon
+=== PAGE 15 ===
+localized stability certificate under the adaptive estimator is,
+for1≤k≤T,
+M∗
+adapt(k) =O
+ log(2m/η)
+(δ∗−LwΦ(k))2
+
+,(55)
+whereΦ (k) =C 1,T/
+√
+k+B sm +C vϵvTandL w is the
+constant of Lemma 4. Whenϵ v = 0, the drift term vanishes
+for everyT, so takingT=k→∞as in Corollary 3 gives
+M∗
+adapt→M∗ from the companion paper [3] (Corollary 3).
+Remark 14(Stability Bound Tightening Does Not Imply
+Task-Reward Optimality).Theorem 2 guarantees thatΣ ϵ =
+ˆΣ(k)
+s(xk) tightens the upper bound(46)onE[∥x k−x∗∥]
+relative to any fixed mismatched ¯Σw, at timeskwhere
+both certificates of(52)hold. It does not guarantee
+that ˆΣ(k)
+s(xk) →Σ (k)
+w (s(xk))maximizes task reward under
+a finite-horizon, finite-sample MPPI implementation. The
+coupling constraint(3)forcesΣ ϵ to serve two distinct
+roles simultaneously: a statistical noise model entering
+ψ(k) through Proposition 1, and a proposal covariance
+that determines how far each MPPI iteration’s importance-
+weighted update(2)can move the nominal control sequence
+toward a lower-cost trajectory. The second role depends
+on the curvature of the costJ(x k,U), not onΣ w, and
+the two roles need not favor the sameΣ ϵ. Numerically
+(Section V), we found this gap does not close as the number
+of rolloutsMgrows, ruling out a finite-sample explanation;
+the discrepancy is structural to the coupling constraint(3)
+itself. Establishing a stability bound that accounts for both
+roles ofΣ ϵ jointly is left to future work; Section VI reports
+a controlled experiment quantifying the gap in one setting.
+V. SIMULATIONRESULTS
+A. Setup
+We validate on two environments from [4]: a double
+integrator (UA V) and a bicycle model (UGV), both with
+spatially varying, unknown noise. This extends the MED
+experimental setting by replacing the RL-adapted(ˆσ,λ α)
+with estimator (9), using the same terminal-cost protocol
+(+100collision,−100goal arrival,20episodes) for Table I.
+Double integrator (UA V).State space[−5,5] 2 m,S=
+100cells (10×10,r= 1m). Noise standard deviation
+by quadrant:σ∈ {0.1,0.3,0.5,0.8}m/s 2, unknown to
+the controller. Wind-gust disturbance in the goal quadrant
+(x1 >0,x 2 >0) as in [4].
+Bicycle model (UGV).Same state space. True noiseσ=
+0.6m/s 2 inside the narrow passage[0,3]×[−1,1],σ= 0.1
+m/s2 elsewhere, matching the narrow-passage environment
+of [4].
+Spatial Lipschitz constants.EvaluatingL σ directly from
+its definition in Assumption 2 (the maximum, over actual grid
+edges, of∥Σ w(s)−Σw(s′)∥F/d(s,s′)) givesLσ = 0.778for
+the double integrator andL σ = 0.495for the bicycle model.
+The double integrator’s quadrant field has a largeradjacent-
+celljump (fromσ= 0.3toσ= 0.8directly at a quadrant
+boundary) than the bicycle’s single narrow-passage boundary
+(σ= 0.1toσ= 0.6), so by this measure the double
+Fig. 1: Estimator convergence (Theorem 1). Mean
+E[
+ˆΣ(k)
+s −Σw(s)
+
+F
+]across all cells,10Monte Carlo
+trials, lawnmower trajectory (≈86visits/cell). The dashed
+curve is the fittedC 1,T/
+√
+kstochastic-approximation rate
+alone; the dotted line is the bias floor (13), computed from
+the literal kernel constantd κ = 4and the adjacent-cellL σ.
+Shading is±1standard deviation.
+integrator is the more spatially demanding environment, even
+though its noise field looks visually smoother.
+Estimator parameters.β= 0.001,4-connected
+kernel (6) withp s estimated from a burn-in trajectory, giving
+dκ = 4under uniform visitation. Two step-size regimes
+are used, both satisfying Assumption 3’s Chung–Robbins
+conditionα 0 >1/(2p min)and the step-size condition (10):
+acalibrationregime (α 0 = 30,000,k 0 = 30,121) for
+Figures 1–3, where the estimator runs over a long exploration
+trajectory and we want its full asymptotic behavior to be
+visible, and adeploymentregime (α 0 = 60,k 0 = 62) for
+Table I, where each episode is only500steps and a largeα 0
+would keepα (k) ≈1for the entire episode, overwriting
+the estimate at nearly every visit. Both regimes use the
+same structural conditions with different floors; using the
+calibration regime inside a500-step episode degrades closed-
+loop performance, since asymptotic validity at largekdoes
+not imply good behavior in a short, finite horizon. Figures 1–
+3 use initial estimate4Ito make the transient convergence
+visible; Table I uses0.0625I, matching the fixed controller’s
+assumption, so adaptive and fixed start identically. MPPI:
+M= 128rollouts,N= 15,λ= 1.0,∆t= 0.1s. Three
+controllers: (A) adaptive MPPI (proposed), (B) fixed ¯Σw,
+(C) oracle MPPI (trueΣ w known).
+The simulation code used to generate the numerical
+experiments is available online [10].
+B. Results
+Estimator convergence (Figure 1):Figure 1 shows the
+mean estimation errorE[
+ˆΣ(k)
+s −Σw(s)
+
+F
+]averaged over
+allScells and10Monte Carlo trials on a lawnmower
+trajectory (≈86visits per cell). The error decays from
+5.25(DI) and5.56(BK), an11.5×and24.5×reduction
+respectively, then levels near the theoretical bias floor
+βdκLσrN/pmin (eq. (13)):0.311for DI and0.198for BK,
+confirming Corollary 3.
+Stability penalty and the payoff theorem (Figure 2):The
+stability bound (46) has three additive terms: the transient
+=== PAGE 16 ===
+Fig. 2: Payoff theorem (Theorem 2), double integrator.ψ (k)
+(blue) crosses below ¯ψ(red) atk ∗
+emp = 4,198(dash-dot);
+the theoretical boundk ∗
+theory = 12,856is conservative, as
+required.This characterises the mismatch penalty only; ˜β
+andγ
+p
+tr(Σw)are identical for all controllers.
+c ˜βk∥x0−x∗∥, the irreducible noise floorγ
+p
+tr(Σw), and
+the mismatch penaltyψ (k). The payoff theorem concerns
+only the third term: ˜βandγ
+p
+tr(Σw)are identical for all
+controllers, so the adaptive estimator does not make the state
+converge faster, nor reduce the fundamental noise floor. It
+reduces the additional error incurred by not knowingΣ w
+exactly. A fixed mismatched controller pays the permanent
+penalty ¯ψ= Ψ max s
+¯Σw−Σw(s)
+
+F forever; the adaptive
+controller paysψ (k), which decays to the bias floor.
+Atβ= 0.001, the payoff condition (53) is comfortably
+satisfied forbothenvironments: the smoothing bias is
+0.311< ¯ψ/Ψ = 0.817for DI (a62%margin) and
+0.198< ¯ψ/Ψ = 0.421for BK (a53%margin). Both
+environments use a static (time-invariant) noise field for these
+figures, i.e.ϵ v = 0, so the finite-horizon condition (53)
+and crossover formula (54) of Theorem 2 reduce exactly
+to theirT-independent form (C vϵvT= 0and∆ fix,T =
+maxs
+¯Σw−Σw(s)
+
+F for everyT), so the crossover time
+k∗ reported below applies uniformly for every horizonT≥
+k∗, recovering the original asymptotic-style statement as a
+special case. Figure 2 plotsψ (k) and ¯ψfor the double
+integrator. The adaptive penalty begins atψ (0) = 11.86,
+crosses below ¯ψ= 1.84atk ∗
+emp = 4,198empirically,
+after which the adaptive certificate is strictly tighter. The
+theoretical bound from (54) givesk ∗
+theory = 12,856,
+a conservative upper bound as expected from Jensen’s
+inequality in Step 3 of the proof of Theorem 1. The bicycle
+model crosses similarly, atk ∗
+emp = 6,018.
+When the payoff condition fails: Design Rule R2:The
+payoff condition (53) is a real constraint, not a formality:
+at a50×larger diffusion weight (β= 0.05), the double
+integrator’s smoothing bias grows to15.6, exceeding its
+tolerance ¯ψ/Ψ = 0.817by roughly19×. This happens
+specifically because the double integrator has the larger
+adjacent-cellL σ (Sec. V, Setup); a designer who setsβ
+without checking condition (53) against the realized noise
+field’s local Lipschitz constant – rather than a global range
+estimate – would be misled about which environment is
+Fig. 3: Cell-wise error
+ˆΣ(k)
+s −Σw(s)
+
+F
+(Lemma 2). Left:
+kernel (6). Right: uniform kernel. The stationary-measure
+kernel reduces mean error by1.1×(DI) and1.3×(BK) at
+thisβ.
+more forgiving. Design Rule R2 (Section VII) requires
+verifying this condition with the literal, adjacent-cellL σ
+before deployment.
+Spatial smoothing benefit (Figure 3):Figure 3 plots cell-
+wise error
+ˆΣ(k)
+s −Σw(s)
+
+F
+after a goal-directed trajectory
+creating non-uniform visitation. The stationary-measure
+kernel (6) reduces mean error by1.1×(DI) and1.3×(BK)
+relative to a uniform kernel with matched diffusion weight
+β, confirming the qualitative prediction of Lemma 2: well-
+visited neighbors are weighted byp s′, giving them influence
+over rarely visited cells, whereas the uniform kernel spreads
+diffusion without regard to visitation. The effect is modest
+at thisβ; it grows withβat the cost of a larger smoothing
+bias (Sec. V, Design Rule R2), illustrating the bias–benefit
+trade-off inherent in the kernel design.
+Terminal cost replication (Table I):Table I replicates
+the MED evaluation protocol [4]. For the double integrator,
+the qualitative ordering oracle>adaptive>fixed holds
+in both goal-arrival rate and collision rate. For the bicycle
+model, the adaptive controller in this run exceeds even
+the oracle controller – a direct illustration of Remark 14:
+exact knowledge ofΣ w does not guarantee reward-optimal
+closed-loop behavior, since the coupling constraint (3) forces
+Σϵ to simultaneously act as the MPPI exploration radius.
+Table I’s individual entries are sensitive to the floating-
+point execution path (CPU vs. GPU): because each MPPI
+importance weight is a sharply peaked function of rollout
+cost, machine-precision differences in reduction order across
+hardware can occasionally select a different best rollout
+early in an episode, propagating through the closed loop
+to a different terminal outcome. The estimator convergence
+results (Figs. 1–3), which use smooth proportional control
+=== PAGE 17 ===
+TABLE I: Terminal cost over 20 episodes (+100collision
+/−100goal /0timeout). Lower average is better.
+Environments match [4].
+Env Controller Avg Std Goals Coll
+DI (UA V)
+Adaptive40.0 91.7 6 14
+Fixed60.0 80.0 4 16
+Oracle−30.0 95.4 13 7
+BK (UGV)
+Adaptive−60.0 80.0 16 4
+Fixed−50.0 86.6 15 5
+Oracle−10.0 99.5 11 9
+rather than MPPI’s weighted rollout selection, do not exhibit
+this sensitivity and reproduce identically across hardware.
+Calibration learning across episodes (Figures 4–5):The
+preceding figures validate the estimator and stability bound
+in isolation or over a single episode. Figures 4 and 5
+test whether the same convergence persists under realistic
+deployment: the estimator carries its state across sequential
+episodes (it is never reset, using the calibration step-size
+regime), and we report a reward combining task performance
+with an explicit calibration regularizer,
+rewardep =−E k[∥xk−x∗∥]
+−λΨE k
+hΣused
+ϵ (xk)−Σ (k)
+w (s(xk))
+
+F
+i
+,
+(56)
+withλ= 5. As Remark 14 explains, the raw performance
+term alone (itsλ=0special case) does not favor the
+trueΣ w in our finite-horizon MPPI implementation; the
+regularization term is what restores the correct incentive.
+In a pure target-tracking environment (no obstacles; double
+integrator), the oracle controller (Σused
+ϵ = Σw exactly, paying
+zero regularization penalty) attains a stable reward near−6.
+The fixed controller, never updating ¯Σw = 4I, remains flat
+near−63. The adaptive controller starts near−30and rises
+to approximately−9by episode50, converging toward, but
+not fully closing, the gap to oracle – the residual reflects the
+estimator’s bias floor from Theorem 1.
+Figure 5 introduces a noise field change: the trueΣ w
+is ramped linearly to a new field (per-step changeϵ v ≈
+2.2×10 −4, well within Assumption 1), then held fixed. At
+thisβ, the estimator’s overall convergence trend dominates
+the small perturbation from the ramp: the bottom panel of
+Figure 5 shows mean estimator error decreasing through the
+ramp window, with at most a brief slowdown rather than
+a pronounced transient bump, since the finite-horizon drift
+contributionCvϵvTin Theorem 1 is small relative to the still-
+decaying stochastic-approximation term at this stage. The
+fixed controller, whose assumption is now further from the
+new field, visibly degrades after the ramp.
+VI. DISCUSSION
+Connection to [4].The MED paper established
+(1) the Markov property of the adaptive RSPI framework
+(Proposition 3), (2) a qualitative analysis showing that noise
+mismatch distorts control strength and risk sensitivity in
+coupled ways (eqs. (12)–(13)), and (3) empirical validation
+Fig. 4: Scenario A: calibration learning curve, eq. (56) with
+λ= 5. The estimator persists across all episodes, using
+the calibration step-size regime. Oracle and fixed are flat
+by construction (no learning mechanism for either); adaptive
+rises monotonically as the estimator converges. Thin lines
+are raw per-episode means; thick lines are 5-episode moving
+averages.
+on double integrator and bicycle model environments. The
+present paper preserves all three as foundations: the RL
+policy for selecting(ˆσ,λ α)is replaced by estimator (9),
+which targetsΣ w(s)as a statistical estimand and provides a
+convergence rate and a bias-variance decomposition, while
+theσ-Rconstraint (3) is enforced at every step.
+Kernel choice and its role.The stationary-measure
+kernel (6) is not merely a convenient choice: via symmetric
+edge weightsa ss′ =a s′s, givingκ(s,s ′) =a ss′/ps, it is the
+minimal condition that makes the diffusion dissipative in the
+ps-weighted norm and thereby closes the Lyapunov argument
+of Theorem 1. A uniform kernelκ(s,s′) = 1/|N(s)|satisfies
+dissipativity only when the stationary distribution is uniform,
+which is rarely the case in goal-directed navigation tasks.
+In practice,p s can be estimated from a short warm-up
+phase before the estimator (9) is activated, or replaced by
+any consistent estimator without changing the asymptotic
+analysis.
+Distinction from two-timescale SA.Borkar’s two-
+timescale theorem [8] would provide an alternative proof
+path ifβwere allowed to vanish. The advantage of our
+fixed-βapproach is that diffusion remains active throughout
+operation, propagating information to rarely visited cells
+even asymptotically, at the cost of a nonzero bias floor
+βdκLσrN/pmin that is characterizable and controlled by the
+payoff condition (53).
+Series context.The linear companion paper [2]
+established the LTI special case, and the nonlinear
+companion paper [3] extended it to nonlinear systems, with
+Corollary 3 of that paper providing the formal interface used
+here. Together the three papers form a complete theoretical
+foundation for MPPI as a certifiably stable sampling-based
+controller across LTI, nonlinear, and noise-adaptive settings.
+Calibration accuracy versus task performance.
+=== PAGE 18 ===
+Fig. 5: Scenario B: recovery after a noise field change (gray
+band), eq. (56) withλ= 5. Adaptive’s reward continues
+improving through the transition; fixed degrades afterward
+since its assumption is increasingly wrong relative to the
+new field. Bottom panel: mean estimator error, continuing to
+decrease through the ramp with at most a brief slowdown.
+Remark 14 states the gap formally: the payoff theorem
+(Theorem 2) guarantees a tighterstability boundas
+calibration error
+ˆΣ(k)
+s −Σw(s)
+
+F
+decreases, but does
+not guarantee improvedtask reward, because the coupling
+constraint (3) forcesΣ ϵ to act both as a noise model and
+as the proposal covariance driving each MPPI iteration’s
+optimization step. This gap does not shrink with more
+samples: in a pure target-tracking task (no obstacles) with
+true noiseσ= 0.1, the reward-maximizing covariance
+remained nearσ≈1.5acrossM∈ {32,128,512,2048}
+rollouts, ruling out a finite-sample explanation and
+confirming that the discrepancy is structural to the
+constraint itself rather than a Monte Carlo artifact. In a
+separate obstacle-dense test, the true covariance (σ= 0.1)
+produced a15/15collision rate over15trials, while
+σ≈0.5–0.8(five to eight times larger) reduced collisions to
+13/15. Both findings point to the same mechanism:Σ ϵ also
+sets the exploration radius of MPPI’s sampled trajectories,
+and a larger radius can improve optimization progress or
+obstacle avoidance independently of whether it matchesΣ w.
+This is consistent with established practice in path-integral
+control, where injecting sampling noise larger than the true
+process noise is known to improve exploration [1], and with
+the risk-sensitive framework of [4], where the noise strength
+and risk-sensitivity parameters are tuned for behavior rather
+than statistical accuracy. Figure 4 illustrates the consequence
+directly: under a reward combining tracking performance
+with a calibration regularizer, the oracle controller (zero
+calibration error by construction) does not attain the best
+possible tracking performance alone, yet still attains the
+best combined reward once the regularization weight is
+set high enough to penalize miscalibration appropriately.
+The bicycle-model result in Table I – where the adaptive
+controller’s raw task performance exceeded even the
+oracle’s – is a further, independent illustration of the same
+gap. Reconciling provably accurate noise estimation with
+reward-optimal exploration under constraint (3) is outside
+the scope of the stability guarantee proved here and is a
+natural direction for future work, for instance by learning
+arisk-adjustedcovariance that combines the statistical
+estimate ˆΣ(k)
+s with an exploration bonus calibrated to local
+obstacle density or cost curvature.
+Limitations.Assumption 3 requiresp min >0. For highly
+goal-directed trajectories in large spaces some cells may
+be rarely visited; thed κ/pmin factor in (13) quantifies this
+degradation. The kernel (6) requiresp s to be known or
+estimated; estimation error inp s introduces a secondary
+bias not analyzed here. Future work will address directed
+exploration policies that actively probe high-uncertainty
+cells.
+VII. CONCLUSION
+We have presented an online noise covariance estimator
+for MPPI with stationary-measure-weighted spatial diffusion
+and proved four results: (1) the diffusion operator with
+kernel (6) is dissipative in thep s-weighted norm (Lemma 2),
+which closes the Lyapunov decrease argument without two-
+timescale SA; (2) the estimator converges to a smoothed
+fixed point with SA errorO(1/
+√
+k), smoothing bias
+O(βdκLσrN/pmin), and a finite-horizon accumulated drift
+errorO(ϵ vT)(Theorem 1); (3) the estimation error enters
+the companion nonlinear stability bound [3] additively, via
+the adaptive bound (46), through a computable penaltyψ (k)
+that decays to a computable bias floor (Proposition 1); (4) the
+adaptive system achieves a strictly tighter stability bound
+than any fixed mismatched controller after a crossover time
+k∗ given explicitly in (54) (Theorem 2).
+Three design rules follow. (R1) Choose kernel (6) using
+estimated or measuredp s; uniform weights are only correct
+when the state space is visited uniformly. (R2) Verify
+condition (53): the smoothing biasβd κLσrN/pmin plus the
+finite-horizon drift allowanceC vϵvTmust be smaller than
+the ignorance errormax s
+¯Σw−Σw(s)
+
+F . As Section V
+illustrates, this is a real constraint, not a formality:
+atβ= 0.05the double integrator’s bias exceeds its
+tolerance by roughly19×, despite its noise field appearing
+visually smoother than the bicycle model’s narrow-passage
+discontinuity –L σ must be evaluated from Assumption 2’s
+literal, adjacent-cell definition, not a global range estimate,
+or the wrong environment will be flagged as the fragile one.
+(R3) Use Corollary 4 to verifyM≥M ∗
+adapt at deployment.
+REFERENCES
+[1] G. Williams, A. Aldrich, and E. A. Theodorou, “Model predictive
+path integral control: From theory to parallel computation,”Journal
+=== PAGE 19 ===
+of Guidance, Control, and Dynamics, vol. 40, no. 2, pp. 344–357,
+2017.
+[2] H.-J. Yoon and H. Kim, “Finite-sample closed-loop stability
+of model predictive path integral control for linear time-invariant
+systems,” arXiv preprint arXiv:2607.04006, 2026. [Online]. Available:
+https://arxiv.org/abs/2607.04006
+[3] ——, “Stochastic stability of nonlinear mppi via contraction theory
+and control lyapunov functions,” arXiv preprint arXiv:2607.06945,
+2026. [Online]. Available: https://arxiv.org/abs/2607.06945
+[4] H. J. Yoon, C. Tao, H. Kim, N. Hovakimyan, and P. V oulgaris,
+“Adaptive risk sensitive path integral for model predictive control via
+reinforcement learning,” inProceedings of the 31st Mediterranean
+Conference on Control and Automation (MED), 2023, pp. 926–931.
+[5] F. Stulp and O. Sigaud, “Path integral policy improvement with
+covariance matrix adaptation,” inProceedings of the 29th International
+Conference on Machine Learning (ICML), 2012.
+[6] B. J. Odelson, M. R. Rajamani, and J. B. Rawlings, “A new
+autocovariance least-squares method for estimating noise covariances,”
+Automatica, vol. 42, no. 2, pp. 303–308, 2006.
+[7] S. Dean, H. Mania, N. Matni, B. Recht, and S. Tu, “On the
+sample complexity of the linear quadratic regulator,”Foundations of
+Computational Mathematics, vol. 20, pp. 633–679, 2020.
+[8] V . S. Borkar,Stochastic Approximation: A Dynamical Systems
+Viewpoint. Cambridge, UK: Cambridge University Press, 2008.
+[9] H. J. Kushner and G. G. Yin,Stochastic Approximation and Recursive
+Algorithms and Applications, 2nd ed. Springer-Verlag, 2003.
+[10] H.-J. Yoon and H. Kim, “Simulation code for adaptive mppi
+with online disturbance covariance estimation,” GitHub repository,
+2026, accessed: 2026-07-09. [Online]. Available: https://github.com/
+LCAS-Lab/mppi-noise-covariance-estimation

@@ -1,0 +1,463 @@
+
+
+===== PAGE 1/5 =====
+
+VIMPPI: Enhancing Model Predictive Path Integral Control with
+Variational Integration for Underactuated Systems
+Igor Alentev† 1, Lev Kozlov† 1, Ivan Domrachev† 1,2, Simeon Nedelchev 2, Jee-Hwan Ryu 1
+Abstract— This paper presents VIMPPI, a novel control
+approach for underactuated double pendulum systems de-
+veloped for the AI Olympics competition. We enhance the
+Model Predictive Path Integral framework by incorporating
+variational integration techniques, enabling longer planning
+horizons without additional computational cost. Operating at
+500-700 Hz with control interpolation and disturbance detection
+mechanisms, VIMPPI substantially outperforms both baseline
+methods and alternative MPPI implementations.
+I. I NTRODUCTION
+The AI Olympics with RealAIGym [1] competition chal-
+lenges participants to develop controllers for complex robotic
+systems. This year’s task focused on designing controllers
+for underactuated double pendulum systems — the pendubot
+and acrobot — with emphasis on maintaining the upper
+equilibrium position from various initial states [2].
+Underactuated systems, characterized by fewer control
+inputs than degrees of freedom, present significant challenges
+in control engineering. The double pendulum, with its highly
+nonlinear and chaotic dynamics, serves as an excellent
+benchmark for evaluating control strategies. Controlling such
+systems requires balancing computational efficiency with
+planning accuracy, particularly when dealing with the com-
+plex dynamics that emerge from their underactuated nature.
+Previous competitions [3][4] featured diverse learning-
+based approaches, including model-free reinforcement learn-
+ing (AR-EAPO) [5], Monte Carlo Probabilistic Inference
+for Learning Control (MC-PILCO) [6], and soft actor-critic
+(SAC) models with evolutionary fine-tuning [7]. While ef-
+fective, these methods typically require extensive training
+data and carefully designed reward functions, limiting their
+practical applicability in scenarios where training resources
+are constrained or system dynamics change frequently.
+Given these limitations, we explored sampling-based
+methods as an alternative approach. These methods operate
+directly on system dynamics without pre-training, making
+them particularly suitable for systems with well-understood
+physics. Recent advances in algorithms and parallel comput-
+ing have made sampling-based methods increasingly viable
+for planning in highly dynamic environments and controlling
+systems with many degrees of freedom [8]. The double
+†Equal contribution. Alphabetic ordering.
+*This research has been financially supported by The Analytical Center
+for the Government of the Russian Federation (Agreement No. 70-2021-
+00143 dd. 01.11.2021, IGK 000000D730321P5Q0002)
+1 Interactive Robotic Systems Laboratory, Korea Advanced Institute of
+Science and Technology (KAIST)
+2 Institute of Robotics and Computer Vision, Innopolis University,
+Innopolis, Russia.
+pendulum’s chaotic yet well-modeled nature makes it an
+ideal candidate for such approaches.
+Among sampling-based methods, Model Predictive Path
+Integral (MPPI) control has emerged as a powerful technique,
+with successful applications ranging from aggressive vehicle
+control [9] to various robotic systems. However, computa-
+tional constraints typically limit the planning horizon in tra-
+ditional MPPI implementations. Our approach addresses this
+fundamental limitation by incorporating a variational inte-
+grator into the rollout computations, enabling a substantially
+longer planning horizon without additional computational
+cost. To our knowledge, this is the first application of such
+an approach, and our controller significantly outperforms
+established benchmarks.
+II. B ACKGROUND
+Before presenting our approach, we first review the key
+concepts underlying our work: Model Predictive Path Inte-
+gral control and variational integration techniques.
+A. Model Predictive Path Integral
+We model the double pendulum as a stochastic dynamical
+system:
+xi+1 =f(xi,ui +δui) (1)
+wherexi∈ R4 represents the state vector of the pendulum at
+stepi,ui∈ R denotes the control input (applied to either the
+first or second joint, depending on the configuration), andδui
+is a zero-mean Gaussian noise vector with variance Σu, i.e.,
+δui∼N (0, Σu), representing control input perturbations.
+Given a time horizont∈{ 0, 1, 2,...,T −1}, the objective
+of the stochastic optimal control problem is to find a control
+sequence u = (u0,u 1,...,u T −1)∈ Rm×T that minimizes
+the expected value of a scalar cost-to-go function:
+J = min
+u
+E[S(x,u )], (2)
+In our formulation, the cost-to-go function is defined as:
+S(x,u ) =ϕ(xT ) +
+T −1X
+i=0
+
+q(xi,ui,δui) +uT
+i Rui
+
+(3)
+where q(xi,ui,δui) is the stage cost:
+q(xi,ui,δui) = ˜xT
+i Q˜xi +γ(ui +δui)T Σ−1
+u ui (4)
+Here, ˜x =x−xgoal represents the error between the current
+and desired state (which is always the upper equilibrium
+position), and the term γ(ui+δui)T Σ−1
+u ui penalizes outliers
+based on the distribution variance.
+arXiv:2505.05507v2  [eess.SY]  14 May 2025
+
+===== PAGE 2/5 =====
+
+To solve this optimization problem (2), [10] proposes the
+following update law:
+ui←ui +
+PK
+k=1 exp
+
+− 1
+λ
+˜S(τt,k)
+
+δut,k
+PK
+k=1 exp
+
+− 1
+λ
+˜S(τt,k)
+ (5)
+where K is the number of random samples (rollouts), and
+λ∈ R+ is a hyperparameter (the inverse temperature). The
+control rollout is preserved between iterations with added
+noise, enabling precise convergence to optimal trajectories.
+A key component is the rollout process which integrates
+the pendulum dynamics forward in time. Traditional Euler
+methods accumulate energy errors and require tiny timesteps
+(0.001s), severely limiting the planning horizon. While im-
+plicit integration and Runge-Kutta methods improve on this,
+they still have computational costs or energy drift issues.
+These limitations motivated our use of variational integrators
+for accurate simulation of underactuated system dynamics.
+B. Variational Integrator
+Variational integrators represent a fundamentally different
+approach to numerical integration compared to traditional
+methods. Rather than discretizing the equations of motion di-
+rectly, these specialized symplectic integrators discretize the
+underlying variational principle (Hamilton’s principle). This
+approach preserves the system’s physical properties—such
+as energy and momentum—over long time periods, making
+it particularly valuable for simulating chaotic systems like
+the double pendulum.
+In our implementation, we employ the Discrete Euler-
+Lagrange residual in Momentum form. This formulation
+allows us to work with momentum equations and accurately
+estimate the next configuration step in MPPI rollouts. Instead
+of solving a computationally expensive rootfinding problem
+at each integration step, we take an initial configuration guess
+and refine it using the discrepancies between estimated and
+ground truth momentum. The foundations of this approach
+were established by West [11].
+The core of the variational integrator is the Discrete
+LagrangianLd, which approximates the action integral of
+the continuous Lagrangian L over a small time interval:
+Ld(qn,qn+1)≈
+Z tn+1
+tn
+L(q(t), ˙q(t))dt (6)
+For mechanical systems like our double pendulum, the
+Lagrangian is typically the difference between kinetic and
+potential energy: L(q, ˙q) = T ( ˙q)−V (q). We implement a
+midpoint approximation of the Discrete Lagrangian:
+Ld(qn,qn+1) =L
+qn +qn+1
+2 ,qn+1−qn
+∆t
+
+∆t (7)
+This discretization preserves the symplectic structure of
+the system, ensuring that energy and momentum are con-
+served over long time periods—a crucial property for accu-
+rate simulation of the double pendulum dynamics.
+The integration process begins with an initial guess for the
+next configuration, derived from an explicit Euler step:
+ˆqn+1 =qn +vn∆t (8)
+We then refine this guess through an iterative process
+based on momentum matching. Since the true velocity is
+known, we can calculate the momentum as:
+pk =M (qk)vk (9)
+Alternatively, momentum can be estimated from two con-
+secutive configurations using the discrete Lagrangian:
+ˆpk =−∇qn+1Ld (qn,qn+1) (10)
+The difference between these two momentum values
+guides our refinement process. We calculate the scaling
+factor for the configuration adjustment as the Jacobian of
+the gradient of the discrete Lagrangian with respect to the
+arguments:
+A =∇qk+1 (∇qkLd) (11)
+The required configuration adjustment is then computed as
+the inverse of the scaling matrix multiplied by the momentum
+error:
+∆ˆqi =A−1· (pk− ˆpk) (12)
+Finally, we refine the next configuration approximation by
+subtracting this error:
+ˆqi+1
+n+1 = ˆqi
+n+1− ∆ˆqi (13)
+By iterating this process, the initial configuration guess
+converges to an accurate solution that preserves the system’s
+conservative properties. For our double pendulum system,
+we found that a single error correction iteration is typically
+sufficient, as subsequent error magnitudes become negligibly
+small. This makes the computational overhead of the varia-
+tional integrator minimal compared to the benefits it provides
+in simulation accuracy and stability.
+The key advantage of this approach is that it maintains
+the physical consistency of the simulation even with larger
+timesteps, which is crucial for extending the planning horizon
+in MPPI. This property forms the foundation of our Varia-
+tional MPPI (VIMPPI) approach, which we describe in the
+following section.
+III. M ETHOD
+Building on the theoretical foundations described above,
+we now present our VIMPPI approach and its key compo-
+nents. Our method combines the sampling-based optimiza-
+tion of MPPI with the enhanced numerical stability of varia-
+tional integration, supplemented by additional mechanisms to
+improve performance in practical scenarios. Together, these
+elements create a robust control framework capable of han-
+dling the challenging dynamics of underactuated pendulum
+systems.
+
+===== PAGE 3/5 =====
+
+A. VIMPPI: Variational Integrator + MPPI
+The core innovation of our approach lies in replacing
+the standard explicit Euler integrator with a variational
+integrator in the MPPI rollout process. This enables us to use
+much larger timesteps without compromising stability. While
+traditional MPPI implementations are limited to timesteps
+of 0.001-0.005 seconds, our variational integrator allows
+timesteps of 0.02 seconds or larger while maintaining accu-
+racy. This 4-20x increase in timestep size directly translates
+to a proportional extension of the planning horizon with the
+same computational budget.
+This enhancement transformed our controller implementa-
+tion. Rather than requiring a separate tracking controller as
+is common in MPPI applications, we implemented MPPI as
+a direct controller operating at 500-700 Hz. The resulting
+controller exhibits exceptional responsiveness, speed, and
+precision in both planning and execution, outperforming
+baseline controllers even before additional optimizations.
+The ability to extend the planning horizon without in-
+creasing computational cost makes this approach valuable
+for resource-constrained platforms like small drones or em-
+bedded systems. By preserving the physical properties of
+the system even with larger timesteps, the variational inte-
+grator enables more accurate long-term predictions crucial
+for swing-up maneuvers and disturbance recovery.
+B. Control Interpolation
+While the variational integrator improved our planning
+capabilities, we encountered a challenge with high-frequency
+operation due to misalignment between the controller execu-
+tion frequency and rollout timesteps. For example, with a
+500 Hz controller (2ms period) but 20ms rollout timesteps,
+the remaining control sequence would become misaligned
+with the system state after applying the first control.
+To address this, we implemented linear interpolation be-
+tween control points to align the sequence with new timestep
+boundaries. This enhancement proved crucial in practice,
+significantly improving control precision and success rates in
+maintaining the pendulum at unstable equilibrium positions.
+C. Disturbance Detection and Warm Start
+To handle severe disturbances that could destabilize the
+pendulum, we developed a disturbance detection mechanism
+that monitors the system by comparing expected and actual
+state changes. When differences exceed a threshold, the
+system triggers a recovery process.
+For efficient recovery, we implemented a warm-start mech-
+anism using the AR-EAPO baseline controller to calculate
+an initial control sequence, which our MPPI algorithm then
+refines. This hybrid approach enables quick recovery from
+disturbances while maintaining the advantages of our varia-
+tional integrator-based planning. Despite relying on another
+controller for initialization, our implementation significantly
+improved upon its results.
+TABLE I: MPPI hyperparameters.
+Parameter Value
+Horizon 20
+Samples 4096
+λ 50.0
+α 1.0
+σ 0.2·I2
+Q diag(10.0, 1.0, 0.10, 0.10)
+R diag(0.10, 0.10)
+P 106· diag(5.0, 5.0, 2.0, 2.0)
+Rollout ∆t 0.02 s
+IV. R ESULTS
+To evaluate the performance of our VIMPPI controller,
+we conducted extensive experiments comparing it against
+various baseline methods. We implemented our controller
+using JAX [12], which enabled efficient parallelization across
+available hardware resources—a critical factor in achieving
+the computational performance needed for real-time control.
+The hyperparameters for the VIMPPI controller are shown
+in Table I.
+We compared our approach against several algorithms,
+including baselines from previous competitions (evolsac,
+History SAC, AR-EAPO, mcpilco, TVLQR). Moreover, to
+prove the unfeasibility of the approach using classical in-
+tegration techniques, we implemented different integrators
+and tested against our proposed with the same setup horizon
+conditions: implicit (I), implicitfast (IF), explicit (E), and
+our Variational Integrator (VI). Testing was conducted on an
+NVIDIA RTX 4070 Ti Super with 20 test runs per controller
+using randomized disturbance patterns. This comprehensive
+evaluation framework allowed us to isolate the specific ben-
+efits of our variational integration approach while ensuring
+fair comparisons across methods.
+A. Pendubot
+For the pendubot configuration, where actuation is applied
+to the first joint, VIMPPI achieved 48 seconds of uptime,
+outperforming the next-best controller by approximately 8
+seconds with half the standard deviation (Table II). The
+time series data (Fig. 1) shows VIMPPI maintaining stability
+even after disturbances. Interestingly, adding a warm-start
+mechanism primarily reduced variance rather than improving
+mean uptime, suggesting that the base controller already han-
+dles disturbances effectively through its extended planning
+horizon.
+B. Acrobot
+The acrobot configuration presents a more challenging
+control problem due to actuation at the second joint rather
+than the first, which reduces direct control authority. Nev-
+ertheless, the performance gap between VIMPPI and the
+next-best controller is even more pronounced, reaching ap-
+proximately 11 seconds (Table III). This demonstrates that
+the extended planning horizon is particularly beneficial for
+systems with limited control authority, where accurate long-
+term prediction becomes even more critical for successful
+control.
+
+===== PAGE 4/5 =====
+
+Fig. 1: Time series results for VIMPPI-AR-EAPO controller
+on the pendubot.
+TABLE II: Pendubot controller performance.
+Controller Swingups Uptime [s]
+VIMPPI-AR-EAPO 16.05± 0.22 48.03± 0.9
+VIMPPI 15.95± 0.22 47.63± 1.12
+AR-EAPO 17.3± 1.31 39 .54± 2.46
+EMPPI 15.25± 3.74 36 .35± 11.33
+evolsac 24.4± 1.77 31 .17± 3.56
+History SAC 24.2± 3.22 28 .07± 1.8
+IMPPI-AR-EAPO 26.8± 5.62 23 .9± 9.68
+IMPPI 30.65± 6.11 21 .61± 9.38
+IFMPPI 13.5± 7.92 9 .21± 6.86
+mcpilco 11.7± 13.06 4 .08± 1.7
+TVLQR 15.0± 19.92 2 .34± 3.45
+Interestingly, the warm-started version performed slightly
+worse than the standard implementation for the acrobot. We
+hypothesize that AR-EAPO occasionally suggests subopti-
+mal initial trajectories that require additional iterations for
+MPPI to correct, slightly reducing overall performance. This
+highlights the importance of carefully considering initializa-
+tion strategies when dealing with highly dynamic systems.
+V. C ONCLUSION
+Our VIMPPI controller demonstrated significant perfor-
+mance improvements in the AI Olympics competition. By in-
+corporating a variational integrator into the MPPI framework,
+we achieved a 4-20x increase in effective planning horizon
+without additional computational cost. This approach consis-
+tently outperformed both alternative MPPI implementations
+and baseline controllers for both the acrobot and pendubot
+configurations.
+The key innovation — replacing standard numerical inte-
+gration with variational integration in the MPPI rollout —
+offers an efficient solution for controlling highly dynamic
+systems without requiring complex reward engineering or
+system identification. The results highlight the importance
+of numerical integration methods in sampling-based control
+approaches, an aspect that has received relatively little atten-
+tion in the literature.
+Future work will focus on applying this technique to
+more complex robotic systems such as humanoid robots,
+quadrupeds, and multi-link manipulators, and exploring hy-
+brid approaches that combine our method with learning-
+Fig. 2: Time series results for VIMPPI-AR-EAPO controller
+on the acrobot.
+TABLE III: Acrobot controller performance.
+Controller Swingups Uptime [s]
+VIMPPI 19.9± 1.76 38.6± 2.51
+VIMPPI-AR-EAPO 21.0± 2.76 37.69± 2.3
+EMPPI 24.0± 2.35 27 .24± 3.35
+IFMPPI 29.3± 2.63 21 .96± 3.25
+AR-EAPO 18.65± 2.46 21 .4± 2.12
+IMPPI-AR-EAPO 32.95± 5.9 19 .49± 6.8
+evolsac 29.0± 4.02 18 .79± 3.84
+IMPPI 34.1± 4.92 17 .68± 7.05
+History SAC 27.55± 4.425 8 .9± 1.43
+TVLQR 7.45± 6.16 1 .09± 1.75
+based techniques. We believe that the principles demon-
+strated in this work have broad applicability across robotics
+and control, particularly for systems where accurate long-
+term prediction is essential for effective control.
+REFERENCES
+[1] F. Wiebe, S. Vyas, L. J. Maywald, S. Kumar, and F. Kirchner,
+“Realaigym: Education and research platform for studying athletic
+intelligence,” in Proceedings of Robotics Science and Systems Work-
+shop Mind the Gap: Opportunities and Challenges in the Transition
+Between Research and Industry, New York , 2022.
+[2] F. Wiebe, S. Kumar, L. J. Shala, S. Vyas, M. Javadi, and F. Kirchner,
+“Open source dual-purpose acrobot and pendubot platform: Bench-
+marking control algorithms for underactuated robotics,” IEEE Robotics
+& Automation Magazine , vol. 31, no. 2, pp. 113–124, 2024.
+[3] F. Wiebe, N. Turcato, A. D. Libera, C. Zhang, T. Vincent,
+S. Vyas, G. Giacomuzzo, R. Carli, D. Romeres, A. Sathuluri,
+M. Zimmermann, B. Belousov, J. Peters, F. Kirchner, and
+S. Kumar, “Reinforcement learning for athletic intelligence: lessons
+from the 1st ”ai olympics with realaigym” competition,” in
+Proceedings of the Thirty-Third International Joint Conference on
+Artificial Intelligence , ser. IJCAI ’24, 2024. [Online]. Available:
+https://doi.org/10.24963/ijcai.2024/1043
+[4] F. Wiebe, N. Turcato, A. D. Libera, J. S. B. Choe, B. Choi,
+T. L. Faust, H. Maraqten, E. Aghadavoodi, M. Cali, A. Sinigaglia,
+G. Giacomuzzo, D. Romeres, J. kook Kim, G. A. Susto, S. Vyas,
+D. Mronga, B. Belousov, J. Peters, F. Kirchner, and S. Kumar,
+“Reinforcement learning for robust athletic intelligence: Lessons from
+the 2nd ’ai olympics with realaigym’ competition,” 2025. [Online].
+Available: https://arxiv.org/abs/2503.15290
+[5] J. S. B. Choe, B. Choi, and J. kook Kim, “Average-reward maximum
+entropy reinforcement learning for underactuated double pendulum
+tasks,” 2024. [Online]. Available: https://arxiv.org/abs/2409.08938
+[6] N. Turcato, A. D. Libera, G. Giacomuzzo, R. Carli, and
+D. Romeres, “Learning control of underactuated double pendulum
+with model-based reinforcement learning,” 2024. [Online]. Available:
+https://arxiv.org/abs/2409.05811
+
+===== PAGE 5/5 =====
+
+[7] M. Cal `ı, A. Sinigaglia, N. Turcato, R. Carli, and G. A. Susto,
+“Ai olympics challenge with evolutionary soft actor critic,” 2024.
+[Online]. Available: https://arxiv.org/abs/2409.01104
+[8] A. Orthey, C. Chamzas, and L. E. Kavraki, “Sampling-based
+motion planning: A comparative review,” 2023. [Online]. Available:
+https://arxiv.org/abs/2309.13119
+[9] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
+“Aggressive driving with model predictive path integral control,”
+in 2016 IEEE international conference on robotics and automation
+(ICRA). IEEE, 2016, pp. 1433–1440.
+[10] G. Williams, A. Aldrich, and E. A. Theodorou, “Model Predictive
+Path Integral Control: From Theory to Parallel Computation,” Journal
+of Guidance, Control, and Dynamics, vol. 40, no. 2, pp. 344–357, Feb.
+2017, publisher: American Institute of Aeronautics and Astronautics.
+[Online]. Available: https://arc.aiaa.org/doi/10.2514/1.G001921
+[11] M. West, “Variational integrators,” Ph.D. dissertation, California
+Institute of Technology, 2003. [Online]. Available: https://thesis.
+library.caltech.edu/2492/
+[12] J. Bradbury, R. Frostig, P. Hawkins, M. J. Johnson, C. Leary,
+D. Maclaurin, G. Necula, A. Paszke, J. VanderPlas, S. Wanderman-
+Milne, and Q. Zhang, “JAX: composable transformations of
+Python+NumPy programs,” 2018. [Online]. Available: http://github.
+com/jax-ml/jax
