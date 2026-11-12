@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "paper-search-mcp": {
+      "command": "uvx",
+      "args": [
+        "--with",
+        "mcp>=1.6,<2",
+        "paper-search-mcp"
+      ]
+    },
+    "zotero": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "zotero-mcp-server[all]",
+        "zotero-mcp",
+        "serve"
+      ],
+      "env": {
+        "ZOTERO_LOCAL": "${ZOTERO_LOCAL:-true}",
+        "ZOTERO_LIBRARY_ID": "${ZOTERO_LIBRARY_ID:-}",
+        "ZOTERO_LIBRARY_TYPE": "${ZOTERO_LIBRARY_TYPE:-user}",
+        "ZOTERO_API_KEY": "${ZOTERO_API_KEY:-injected-by-cloud-proxy}",
+        "ZOTERO_MCP_TOOLSETS": "scite,discovery"
+      }
+    }
+  }
+}
