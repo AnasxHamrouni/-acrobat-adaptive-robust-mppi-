@@ -29,6 +29,7 @@ plots/
 *.pdf
 !docs/platform-validation-report.pdf
 !docs/research-proposal.pdf
+!docs/adaptive-robust-mppi-review/robust_adaptive_mppi_for_hardware.pdf
 *.svg
 *.csv
 !notebooks/figures/
@@ -52,6 +53,17 @@ docs/vendor/
 # OS / editor
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/extensions.json
 *.swp
 *~
+
+# Thesis (LaTeX): keep sources, figures, and the title pages; build output and exports stay ignored
+# (build/ and dist/ are covered by the Python section above).
+!thesis/title.pdf
+!thesis-annotation/title.pdf
+!thesis/figs/**
+!thesis-annotation/figs/**
+!docs/thesis-templates/**

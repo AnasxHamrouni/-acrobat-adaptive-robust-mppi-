@@ -1,0 +1,564 @@
+=== PAGE 1 ===
+Learning global control of underactuated systems with Model-Based
+Reinforcement Learning
+Niccol`o Turcato1, Marco Cal `ı1, Alberto Dalla Libera 1, Giulio Giacomuzzo 1, Ruggero Carli 1 and Diego Romeres 2
+Abstract— This short paper describes our proposed solution
+for the third edition of the ”AI Olympics with RealAIGym”
+competition, held at ICRA 2025. We employed Monte-Carlo
+Probabilistic Inference for Learning Control (MC-PILCO), an
+MBRL algorithm recognized for its exceptional data efficiency
+across various low-dimensional robotic tasks, including cart-
+pole, ball & plate, and Furuta pendulum systems. MC-PILCO
+optimizes a system dynamics model using interaction data,
+enabling policy refinement through simulation rather than
+direct system data optimization. This approach has proven
+highly effective in physical systems, offering greater data
+efficiency than Model-Free (MF) alternatives. Notably, MC-
+PILCO has previously won the first two editions of this
+competition, demonstrating its robustness in both simulated
+and real-world environments. Besides briefly reviewing the
+algorithm, we discuss the most critical aspects of the MC-
+PILCO implementation in the tasks at hand: learning a global
+policy for the pendubot and acrobot systems.
+I. I NTRODUCTION
+This report outlines our team’s implementation of a Rein-
+forcement Learning (RL) approach to address the third ”AI
+Olympics with RealAIGym” competition at ICRA 2025 1,
+based on the RealAIGym project [1]. Specifically, we em-
+ployed Monte-Carlo Probabilistic Inference for Learning
+Control (MC-PILCO) [2], a Model-Based (MB) RL algo-
+rithm known for its exceptional data efficiency in various
+low-dimensional benchmarks, including cart-pole, ball &
+plate, and Furuta pendulum systems, both in simulation and
+real-world environments. Notably, MC-PILCO also secured
+victory in the first two editions of this competition [3],
+[4], [5]. MC-PILCO leverages interaction data to optimize
+a system dynamics model. Instead of directly optimizing the
+policy using system data, it refines the policy by simulating
+the system, enhancing data efficiency. Considering physical
+systems, this approach can be highly performing and more
+data-efficient than Model-Free (MF) solutions. Examples of
+MC-PILCO applications and derivations have been reported
+in [6], [7], [8], [9].
+This paper is organized as follows: Section II introduces
+the goal and the settings of the competition. Section III
+presents the MC-PILCO algorithm for global policy training.
+Section IV reports the experiments that have been performed,
+finally Section V concludes the paper.
+1Department of Information Engineering, University of Padova, Italy.
+2Mitsubishi Electric Research Laboratories, Cambridge, MA, USA
+Correspondence to turcatonic@dei.unipd.it
+1https://ai-olympics.dfki-bremen.de/
+Compared to the solutions proposed in the first two
+editions, the solution proposed for this competition integrates
+a new type of incremental training (Section III-B), which
+aims at developing a global controller for the system.
+II. C OMPETITION OVERVIEW
+This challenge focuses on a two-degrees-of-freedom (2-
+DoF) underactuated pendulum system, as described in [10],
+which can be set in two configurations. In the first con-
+figuration—known as the Pendubot—the joint connected to
+the base is actuated, while the second joint is passive. In
+the second configuration—referred to as the Acrobot—the
+first joint is passive, and the second is actuated. For both
+configurations, the objective is to design a controller capable
+of performing swing-up and stabilizing the pendulum at
+its unstable equilibrium point. Due to the underactuated
+nature of both systems, this task presents significant control
+challenges.
+The systems are simulated using a fourth-order Runge-
+Kutta integrator at a rate of 500 Hz over a time horizon of
+T = 60 s. The competition is structured in two stages. The
+first stage—the simulation stage—evaluates the controllers in
+a simulated environment. In the second stage—the hardware
+stage—teams test their controllers on the physical system,
+with the option to retrain learning-based approaches.
+Since the ultimate goal is to develop a global policy,
+controllers are tested by randomly initializing the system
+from various points in the state space at random times.
+The competition winners are determined based on both the
+performance and reliability of their submitted controllers.
+III. L EARNING A GLOBAL POLICY WITH MC-PILCO
+This section first reviews MC-PILCO, secondly it dis-
+cusses its application to learn a global policy for the un-
+deractuated double pendulum.
+A. MC-PILCO
+MC-PILCO is a Model-Based policy gradient algorithm.
+Gaussian Processes (GPs) are used to estimate system dy-
+namics and long-term state distributions are approximated
+with a particle-based method.
+Consider a system with evolution described by the
+discrete-time unknown transition function f : Rdx× Rdu→
+Rdx:
+xt+1 =f(xt,ut) +wt, (1)
+arXiv:2504.06721v1  [cs.RO]  9 Apr 2025
+=== PAGE 2 ===
+wherext∈ Rdx andut∈ Rdu are respectively the state and
+input of the system at step t, while wt is an independent
+white noise describing uncertainty influencing the system
+evolution. As usual in RL, a cost function c(xt) encodes the
+task to be accomplished. A policy πθ :x→u that depends
+on the parameters θ selects the inputs applied to the system.
+The objective is to find policy parameters θ∗ that minimize
+the cumulative expected cost, defined as follows,
+J(θ) =
+TX
+t=0
+E[c(xt)], (2)
+where the initial state x0 is sampled according to a given
+probability p(x0).
+MC-PILCO consists of a series of attempts, known as
+trials, to solve the desired task. Each trial consists of three
+main phases: (i) model learning, (ii) policy update, and (iii)
+policy execution. In the first trial, the GP model is derived
+from data collected with an exploration policy, for instance,
+a random exploration policy.
+In the model learning step, previous experience is used to
+build or update a model of the system dynamics. The policy
+update step formulates an optimization problem whose ob-
+jective is to minimize the cost in eq. (2) w.r.t. the parameters
+of the policyθ. Finally, in the last step, the current optimized
+policy is applied to the system and the collected samples are
+stored to update the model in the next trials.
+In the rest of this section, we give a brief overview of the
+main components of the algorithm and highlight their most
+relevant features.
+1) Model Learning: MC-PILCO relies on GP Regression
+(GPR) to learn the system dynamics [11]. For the use of GPs
+in system identification and control we refer the interested
+reader to [12]. In our previous work, [2], we presented
+a framework specifically designed for mechanical systems,
+named speed-integration model. Given a mechanical system
+with d degrees of freedom, the state is defined as xt =
+[qT
+t , ˙qT
+t ]T whereqt∈ Rd and ˙qt∈ Rd are, respectively, the
+generalized positions and velocities of the system at time t.
+Let Ts be the sampling time and assume that accelerations
+between successive time steps are constant. The following
+equations describe the one-step-ahead evolution of the i-th
+degree of freedom,
+˙q(i)
+t+1 = ˙q(i)
+t + ∆(i)
+t (3a)
+q(i)
+t+1 =q(i)
+t +Ts ˙q(i)
+t + Ts
+2 ∆(i)
+t (3b)
+where ∆(i)
+t is the change in velocity. MC-PILCO estimates
+the unknown function ∆(i)
+t from collected data by GPR. Each
+∆(i)
+t is modeled as an independent GP, denotedfi, with input
+vector ˜xt = [xT
+t ,uT
+t ]T , hereafter referred as GP input.
+The posterior distributions of each ∆(i)
+t given Di are
+Gaussian distributed, with mean and variance expressed as
+follows:
+E[ ˆ∆(i)
+t ] =m(i)
+∆ (˜xt) +K˜xt ˜XΓ−1
+i (y(i)−m(i)
+∆ ( ˜X)),
+var[ ˆ∆(i)
+t ] =ki(˜xt, ˜xt)−K˜xt ˜XΓ−1
+i K ˜X ˜xt
+,
+Γi =K ˜X ˜X +σ2
+iI,
+(4)
+refer to [11] for the derivation of Equation (4). Then, also the
+posterior distribution of the one-step ahead transition model
+in (3) is Gaussian, namely,
+p(xt+1|xt,ut,D)∼N (µt+1, Σt+1) (5)
+with meanµt+1 and covariance Σt+1 derived combining (3)
+and (4).
+2) Policy Update: In the policy update phase, the policy
+is trained to minimize the expected cumulative cost in eq. (2)
+with the expectation computed w.r.t. the one-step ahead
+probabilistic model in eq. (5). This requires the computation
+of long-term distributions starting from the initial distribution
+p(x0) and eq. (5), which is not possible in closed form. MC-
+PILCO resorts to Monte Carlo sampling [13] to approximate
+the expectation in eq. (2). The Monte Carlo procedure starts
+by sampling fromp(x0) a batch ofN particles and simulates
+their evolution based on the one-step-ahead evolution in
+eq. (5) and the current policy. Then, the expectations in
+eq. (2) are approximated by the mean of the simulated
+particles costs, namely,
+ˆJ(θ) =
+TX
+t=0
+ 
+1
+N
+NX
+n=1
+c
+
+x(n)
+t
+!
+(6)
+wherex(n)
+t is the state of the n-th particle at time t.
+The optimization problem is interpreted as a stochastic
+gradient descend problem (SGD) [14], applying the reparam-
+eterization trick to differentiate stochastic operations [15].
+The authors of [2] proposed the use of dropout [16] of the
+policy parametersθ to improve exploration and increase the
+ability to escape from local minima during policy optimiza-
+tion of MC-PILCO.
+B. Global Policy training
+The task in object presents several practical issues when
+applying the algorithm. The first one is that the control
+frequency requested by the challenge is quite high for a
+MBRL approach. Indeed, high control frequencies require
+a high number of model evaluations which increases the
+computational cost of the algorithm. The double pendulum
+system from the RealAIGym project can be controlled at
+relatively low frequencies like similar systems [2], [17].
+Indeed, in the real hardware stage of the first two editions
+of the competition, the MC-PILCO controller was trained to
+work at 33 Hz [3], [4]. However, the absence of friction in
+the simulated system makes the system particularly sensitive
+to the system input. Hence, we selected a control frequency
+of 50 Hz for this stage.
+The second challenge lies in the task requirements. Indeed,
+the task requires the policy to drive the system to the unstable
+equilibrium starting from an initial state x0 = [pT
+0, ˙pT
+0 ]T ,
+=== PAGE 3 ===
+where p0∈ [−π,π ]× [−π,π ] and|| ˙p0|| is very small. Thus
+the initial state distribution of the system can be defined as
+p(x0)∼U (−xM,xM),xM =
+
+
+π
+π
+ε
+ε
+
+ (7)
+where ε> 0 is a very small constant.
+Since the nominal model of the system is available to
+develop the controller, we use the forward dynamics function
+of the plant as the prior mean function of the change in
+velocity for each joint. The available model is
+But =M(qt)¨qt +n(qt, ˙qt), (8)
+where M(qt) is the mass matrix, n(qt, ˙qt) contains the
+Coriolis, gravitational and damping terms, and B is the
+actuation matrix, which is B = diag([1, 0]) for the Pendubot
+and B = diag([0, 1]) for the Acrobot. We define then
+m∆(˜xt) =
+"
+m(1)
+∆
+m(2)
+∆
+#
+:=Ts·M−1(qt)(But−n(qt, ˙qt)) (9)
+as the mean function in eq. (4). The control inputut∈ R is a
+scalar representing the torque given in input to the controlled
+joint. It is important to point out that eq. (9) is nearly perfect
+to approximate the system when Ts is sufficiently small,
+but it becomes unreliable as Ts grows. In particular, with
+Ts = 0.02 s the predictions of eq. (9) are not good enough
+to describe the behavior at the unstable equilibrium. The
+inaccuracies of the prior mean are compensated by the GP
+models. To cope with the large computational burden due to
+the high number of collected samples, we implemented the
+GP approximation Subset of Data, see [18] for a detailed
+description.
+An important aspect of policy optimization is the particle
+initialization, in this case using the initial distribution eq. (7)
+in eq. (6) at the first trial results in a very unreliable
+optimization problem, which typically does not converge
+to acceptable solutions. For this reason, we employ an
+incremental initialization strategy to learn global control for
+the system. Namely we use a surrogate initial distribution
+for both policy execution and particles initialization:
+p′
+k(x0)∼U (−xM·γk,xM·γk), (10)
+γk = clip(k−km
+K , 0, 1), (11)
+where k∈ N is the trial index, and km,K ∈ N regulate the
+increment in the uniform distribution’s bounds. This strategy
+falls within Curriculum Learning [19], as the policy is trained
+on a task of increasing difficulty.
+The cost function must evaluate the policy performance
+w.r.t. the task requirements, in this case, we want the system
+to reach the positionqG = [π, 0]T and stay there indefinitely.
+A cost generally used in this kind of system is the saturated
+distance from the target state:
+cst(xt) = 1−e−∥|qt|−qG∥2
+Σc Σc = diag
+ 1
+ℓc
+, 1
+ℓc
+
+,
+(12)
+0.0 2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0
+k
+0.0
+0.5
+1.0k
+Fig. 1: γk scheduling following eq. (11), with km = 5,K = 10.
+0 5000 10000 15000 20000
+optimization steps
+20
+40
+60
+80
+100total rollout cost
+Learning plot
+incremental training
+standard training
+Fig. 2: Total rollout costs in the policy optimization steps of the two MC-
+PILCO trainings, the first using the incremental initial distribution, the
+second using the nominal initial distribution in all trials.
+with ℓc = 3 . Notice that this cost does not depend on the
+velocity of the system, just on the distance from the goal
+state, but it does encourage the policy to reach the goal state
+with zero velocity.
+The policy function that is used to learn a control strategy
+is the general purpose policy from [2]:
+πθ(xt) =uM tanh
+ NbX
+i=1
+wi
+uM
+e−∥ai−ϕ(xt)∥2
+Σπ
+!
+ϕ(xt) = [ ˙qT
+t , cos (qT
+t ), sin (qT
+t )]T
+(13)
+with hyperparameters θ = {w,A, Σπ}, where w =
+[w1,...,w Nb]T and A ={a1,..., aNb} are, respectively,
+weights and centers of the Nb Gaussians basis functions,
+whose shapes are determined by Σπ. For both robots, the
+dimensions of the elements of the policy are: Σπ∈ R6×6,
+ai ∈ R6, wi ∈ R for i = 1 ,...,N b, since the policy
+outputs a single scalar. In the experiments, the parameters
+are initialized as follows. The basis weights are sampled
+uniformly in [−uM,uM], the centers are sampled uniformly
+in the image of ϕ with ˙qt∈ [−2π, 2π] rad/s. The matrix Σπ
+is initialized to the identity.
+IV. E XPERIMENTS
+In this section, we briefly discuss how the algorithm was
+applied to both systems and show the main results. We also
+report the optimization parameters used for both systems, all
+the parameters not specified are set to the values reported
+in [2]. All the code was implemented in Python with the
+PyTorch [20] library.
+=== PAGE 4 ===
+0
+101
+Pendubot rollout
+2.5
+0.0
+2.5
+2
+0 1 2 3 4 5
+time [s]
+2.5
+0.0
+2.5
+u
+Fig. 3: 20 simulated trials of the Pendubot system ( 500 Hz), under MC-
+PILCO’s control policy ( 50 Hz). The initial position for each joint is
+uniformly sampled from the interval [−π,π ].
+For both robots, we use the model described in Sec-
+tion III-A.1, with mean function from eq. (9) and squared-
+exponential kernel [11]. The policy optimization horizon
+was set much lower than the horizon required for the
+competition, this allows to reduce the computational burden
+of the algorithm, moreover, it pushes the optimization to find
+policies that can execute a fast swing-up. We exploit dropout
+in the policy optimization as a regularization strategy, to yield
+better policies.
+Note: The performance score for the simulation stage is
+computed by simulating the controllers for 60 s, randomly
+resetting the joints to some position in [−π,π ]. The score
+is proportional to the duration for which the system remains
+stabilized in the unstable equilibrium 2. However, this is done
+with a PID controller activated for 0.2 s, which, when the
+joints are outside [−π,π ] causes the system to accelerate
+to high velocity, becoming uncontrollable, due to the lack
+of friction. This can be partially solved on the pendubot by
+switching to a damping control when the joint velocity is too
+high, while it remains unsolved for the acrobot.
+A. Pendubot
+The policy for the Pendubot swing-up was optimized
+for a horizon of T = 3.0 s, with uM = 3.0 N· m. The
+control switches to a damping controller u =−D ˙q1 when
+max( ˙q1, ˙q2)≥ 20 rad/s to limit uncontrollable maneuvers
+caused by the resetting PID. The Linear Quadratic Regulator
+(LQR) controller for stabilization is not used for this system,
+to avoid additional complexity in the control strategy. The
+policy is optimized over a total of 20 episodes, using γk
+scheduling reported in fig. 1 ( km = 5,K = 10).
+In fig. 2 we compare the total rollout costs of the policy
+update steps obtained with the proposed incremental training,
+with the standard approach using the nominal initial distri-
+bution eq. (7) in all trials. While the number of episodes of
+the two trainings is the same, the number of steps in the
+optimizations is quite different. Specifically, the incremental
+training allows the policy to first learn the swing-up task,
+starting from the stable equilibrium, and then gradually adapt
+the parameters to a wider initial distribution. In contrast,
+using the nominal uniform distribution since the first trial
+2https://ai-olympics.dfki-bremen.de/
+10
+0
+10
+1
+Acrobot rollout
+2.5
+0.0
+2.5
+2
+0 1 2 3 4 5
+time [s]
+5
+0
+5
+u
+Fig. 4: 20 simulated trials of the Pendubot system ( 500 Hz), under MC-
+PILCO’s control policy ( 50 Hz). The initial position for each joint is
+uniformly sampled from the interval [−π,π ].
+Controller Perf. score Pendubot Perf. score Acrobot
+MC-PILCO (incremental) 0.468 0.292
+MC-PILCO (standard) 0.1 0.21
+TVLQR 0.094 0.073
+TABLE I: Pendubot and Acrobot scores comparison.
+results in a much more complex optimization, because the
+initial parameters of the policy are random and the model’s
+prediction is more uncertain (having less data). This results in
+noisy policy gradient steps, which trigger the exit condition
+from the optimization sooner than with the proposed strategy.
+As a result, the final total rollout cost of the policy trained
+with the incremental initial distribution is lower than with
+the standard training.
+The Controller’s strategy is depicted in fig. 3. This con-
+troller has a performance score close to 0.5, while the
+MC-PILCO controller obtained with the standard training
+achieves a score of 0.1. The baseline controller Time Varing
+Linear Quadratic Regulator (TVLQR) [3], [10] has a score
+≤ 0.1. Table I reports the scores of our controller and the
+baseline.
+B. Acrobot
+The policy for the Acrobot swing-up was optimized for a
+horizon of T = 2.0 s, with uM = 3.0 N· m. The policy is
+optimized over a total of 20 episodes, using γk scheduling
+reported in fig. 1 (km = 5,K = 10). The optimization steps
+for the acrobot’s policy result in a learning plot similar to
+fig. 2.
+Given the ideal conditions considered in this simulation,
+the control switches to an LQR controller after the swing-up.
+Under ideal circumstances, the LQR controller can stabilize
+the system at an unstable equilibrium by exerting zero final
+torque. The switching condition is obtained by checking if
+the system’s state is within the LQR’s region of attraction.
+The Controller’s strategy is depicted in fig. 4. This con-
+troller has a performance score of around 0.3, while with
+standard training it is slightly lower, around 0.2. The baseline
+TVLQR has a score lower than 0.1. Table I reports the scores
+of our controller and the baseline.
+=== PAGE 5 ===
+V. C ONCLUSIONS
+In both systems, our MBRL approach is able to solve the
+global task with good swing-up time, handling the uniform
+initial state distribution.
+ACKNOWLEDGEMENTS
+Alberto Dalla Libera and Giulio Giacomuzzo were sup-
+ported by PNRR research activities of the consortium iNEST
+(Interconnected North-Est Innovation Ecosystem) funded by
+the European Union Next GenerationEU (Piano Nazionale di
+Ripresa e Resilienza (PNRR) – Missione 4 Componente 2,
+Investimento 1.5 – D.D. 1058 23/06/2022, ECS 00000043).
+This manuscript reflects only the Authors’ views and opin-
+ions, neither the European Union nor the European Commis-
+sion can be considered responsible for them.
+REFERENCES
+[1] F. Wiebe, S. Vyas, L. J. Maywald, S. Kumar, and F. Kirchner,
+“Realaigym: Education and research platform for studying athletic
+intelligence,” in Proceedings of Robotics Science and Systems Work-
+shop Mind the Gap: Opportunities and Challenges in the Transition
+Between Research and Industry, New York , 2022.
+[2] F. Amadio, A. Dalla Libera, R. Antonello, D. Nikovski, R. Carli,
+and D. Romeres, “Model-based policy search using monte carlo
+gradient estimation with real systems application,” IEEE Transactions
+on Robotics, vol. 38, no. 6, pp. 3879–3898, 2022.
+[3] F. Wiebe, N. Turcato, A. Dalla Libera, C. Zhang, T. Vincent, S. Vyas,
+G. Giacomuzzo, R. Carli, D. Romeres, A. Sathuluri, M. Zimmermann,
+B. Belousov, J. Peters, F. Kirchner, and S. Kumar, “Reinforcement
+learning for athletic intelligence: Lessons from the 1st “ai olympics
+with realaigym” competition,” in Proceedings of the Thirty-Third
+International Joint Conference on Artificial Intelligence, IJCAI-24
+(K. Larson, ed.), pp. 8833–8837, International Joint Conferences on
+Artificial Intelligence Organization, 8 2024. Demo Track.
+[4] F. Wiebe, N. Turcato, A. Dalla Libera, J. S. B. Choe, B. Choi,
+T. L. Faust, H. Maraqten, E. Aghadavoodi, M. Cali, A. Sinigaglia,
+et al., “Reinforcement learning for robust athletic intelligence: Lessons
+from the 2nd’ai olympics with realaigym’competition,” arXiv preprint
+arXiv:2503.15290, 2025.
+[5] N. Turcato, A. Dalla Libera, G. Giacomuzzo, R. Carli, and
+D. Romeres, “Learning control of underactuated double pendulum
+with model-based reinforcement learning,” 2024.
+[6] F. Amadio, A. Dalla Libera, D. Nikovski, R. Carli, and D. Romeres,
+“Learning control from raw position measurements,” in2023 American
+Control Conference (ACC), pp. 2171–2178, IEEE, 2023.
+[7] N. Turcato, A. Dalla Libera, G. Giacomuzzo, and R. Carli, “Teaching
+a robot to toss arbitrary objects with model-based reinforcement
+learning,” in 2023 9th International Conference on Control, Decision
+and Information Technologies (CoDIT) , pp. 1126–1131, 2023.
+[8] N. Turcato, G. Giacomuzzo, M. Terreran, D. Allegro, R. Carli, and
+A. Dalla Libera, “Data efficient robotic object throwing with model-
+based reinforcement learning,” arXiv preprint arXiv:2502.05595 ,
+2025.
+[9] Z. Liang, K. Zhao, J. Xie, and Z. Zhang, “Ultra-fast tuning of neural
+network controllers with application in path tracking of autonomous
+vehicle,” ISA Transactions, vol. 149, pp. 394–408, 2024.
+[10] F. Wiebe, S. Kumar, L. J. Shala, S. Vyas, M. Javadi, and F. Kirchner,
+“Open source dual-purpose acrobot and pendubot platform: Bench-
+marking control algorithms for underactuated robotics,” IEEE Robotics
+& Automation Magazine , vol. 31, no. 2, pp. 113–124, 2024.
+[11] C. E. Rasmussen, “Gaussian processes in machine learning,” in
+Summer school on machine learning , pp. 63–71, Springer, 2003.
+[12] A. Car `e, R. Carli, A. Dalla Libera, D. Romeres, and G. Pillonetto,
+“Kernel methods and gaussian processes for system identification and
+control: A road map on regularized kernel-based learning for control,”
+IEEE Control Systems Magazine , vol. 43, no. 5, pp. 69–110, 2023.
+[13] R. E. Caflisch, “Monte carlo and quasi-monte carlo methods,” Acta
+numerica, vol. 7, pp. 1–49, 1998.
+[14] L. Bottou, “Large-scale machine learning with stochastic gradient
+descent,” in Proc of COMPSTAT’2010, pp. 177–186, Springer, 2010.
+[15] D. P. Kingma and M. Welling, “Auto-encoding variational bayes,”
+arXiv preprint arXiv:1312.6114 , 2013.
+[16] N. Srivastava, G. Hinton, A. Krizhevsky, I. Sutskever, and R. Salakhut-
+dinov, “Dropout: a simple way to prevent neural networks from
+overfitting,” JMLR, vol. 15, no. 1, pp. 1929–1958, 2014.
+[17] F. Amadio, A. Dalla Libera, D. Nikovski, R. Carli, and D. Romeres,
+“Learning control from raw position measurements,” 2023.
+[18] J. Qui ˜nonero-Candela and C. E. Rasmussen, “A unifying view of
+sparse approximate gaussian process regression,” Journal of Machine
+Learning Research, vol. 6, no. 65, pp. 1939–1959, 2005.
+[19] X. Wang, Y . Chen, and W. Zhu, “A survey on curriculum learning,”
+IEEE Transactions on Pattern Analysis and Machine Intelligence ,
+vol. 44, no. 9, pp. 4555–4576, 2022.
+[20] A. Paszke, S. Gross, S. Chintala, G. Chanan, E. Yang, Z. DeVito,
+Z. Lin, A. Desmaison, L. Antiga, and A. Lerer, “Automatic differen-
+tiation in pytorch,” 2017.

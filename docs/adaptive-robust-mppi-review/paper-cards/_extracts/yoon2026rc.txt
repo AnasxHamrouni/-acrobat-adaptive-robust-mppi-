@@ -1,0 +1,1156 @@
+=== PAGE 1 ===
+Residual-Conservative Model Predictive Path Integral Control
+Hyung-Jin Yoon† and Hunmin Kim‡
+Abstract— Sampling-based model predictive control methods
+handle nonlinear dynamics and complex cost landscapes
+through Monte Carlo rollouts, yet typically employ fixed
+constraint penalties that do not adapt to model-plant
+mismatch. This paper proposes RC-MPPI, a sampling-based
+MPC framework that modulates safety conservatism online
+via three coupled mechanisms: residual-dependent constraint
+tightening, adaptive safety-cost shaping, and residual-adaptive
+temperature relaxation. The temperature adaptation reflects
+a key insight: when the model is inaccurate, rollout
+cost evaluations become unreliable, and raising temperature
+reduces overcommitment to apparent cost rankings. As
+model-plant mismatch increases, safety margins tighten
+and the MPPI temperature rises; as prediction fidelity
+improves, nominal MPPI behavior is recovered. Under
+Lipschitz dynamics and sub-Gaussian disturbances, we derive
+probabilistic bounds on constraint violation and establish
+that the joint effect of all three mechanisms monotonically
+reduces violation probability with growing residual. A rollout-
+cost uncertainty analysis further shows that mismatch-
+induced perturbations of MPPI importance weights scale
+proportionally to residual magnitude and inversely with
+temperature, providing theoretical justification for residual-
+adaptive temperature relaxation under model-plant mismatch.
+We extend the method to a two-time-scale architecture with
+episodic model refinement. Simulations on an LTI point-mass
+and a planar 2R manipulator confirm systematic improvements
+in safety margin, success rate, and control efficiency over vanilla
+MPPI.
+I. INTRODUCTION
+Low-cost robotic and embedded control platforms
+frequently exhibit execution variability arising from actuation
+lag, saturation, unmodeled inner-loop dynamics, and limited
+sensing fidelity. When high-level planners rely on simplified
+or nominal actuator models, such effects induce model-
+plant mismatch that can compromise constraint satisfaction.
+In receding-horizon implementations, this mismatch is
+persistent and state-dependent rather than a one-time
+disturbance.
+Sampling-based model predictive control methods, such
+as Model Predictive Path Integral (MPPI) control [1], [2],
+handle nonlinear dynamics and complex cost landscapes
+through Monte Carlo rollouts and importance weighting.
+However, standard formulations assume a fixed nominal
+model and employ static constraint penalties or barrier
+functions that do not adapt to model-plant mismatch. When
+†H.-J. Yoon is with the Department of Mechanical and Nuclear
+Engineering, Tennessee Technological University, Cookeville, TN, USA.
+‡H. Kim is with the School of Engineering, Department of Electrical and
+Computer Engineering, Mercer University, Macon, GA, USA.
+This work was supported by internal funding at Tennessee Technological
+University.
+model-plant mismatch grows, fixed safety mechanisms may
+become insufficient.
+This paper addresses the problem of online conservatism
+adaptation under model-plant mismatch. Rather than
+performing real-time parameter identification or maintaining
+a full disturbance belief, we exploit the prediction–execution
+residual, the directly measurable discrepancy between
+predicted and realized state transitions, as a lightweight
+signal of model-plant mismatch, and embed it into the
+sampling-based MPC objective via three coupled adaptive
+mechanisms.
+The resulting method, Residual-Conservative MPPI
+(RC-MPPI), enforces safety through residual-dependent
+constraint tightening and amplified penalty scaling, while
+the MPPI temperature isrelaxedin proportion to the
+observed prediction–execution residual. Standard MPPI
+treats temperature as a fixed exploration parameter; under
+model-plant mismatch, however, this conflates genuine cost
+differences with artifacts of an inaccurate model. RC-
+MPPI instead treats temperature as an epistemic parameter
+encoding confidence in rollout cost evaluations. We show
+that theℓ 1 deviation between true and nominal importance
+weights is bounded by2C ∆¯sk/βk, whereC ∆ captures cost
+sensitivity to model-plant mismatch and¯s k is the filtered
+residual. Since this bound grows with mismatch and shrinks
+with temperature, raisingβ k as¯sk increases directly limits
+the distortion of MPPI weights by corrupted rollout cost
+rankings.
+Contributions.
+•RC-MPPI, a sampling-based MPC scheme with three
+coupled residual-adaptive mechanisms: constraint
+tightening, penalty scaling, and residual-adaptive
+sampling modulation comprising temperature relaxation
+and exploration contraction, with no additional
+computational cost over standard MPPI. Temperature is
+treated as an epistemic parameter encoding confidence
+in rollout cost evaluations under model-plant mismatch.
+•A probabilistic safety analysis grounded in anN-
+step horizon prediction error bound (Theorem 1),
+establishing that the joint effect of all three mechanisms
+monotonically reduces constraint violation probability
+with growing residual (Proposition 2).
+•A rollout-cost uncertainty analysis (Proposition 3)
+showing that mismatch-induced perturbations
+of MPPI importance weights are bounded by
+2C∆¯sk/βk, providing theoretical justification for
+raising temperature as model-plant mismatch grows.
+arXiv:2607.06950v1  [eess.SY]  8 Jul 2026
+=== PAGE 2 ===
+II. RELATEDWORK
+Model Predictive Path Integral (MPPI) control is a
+sampling-based approximation of stochastic optimal control
+derived from information-theoretic principles [1], [2]. By
+performing importance sampling over trajectory rollouts
+and computing a soft-min update, MPPI enables real-time
+nonlinear control without explicit gradient computation. In
+baseline implementations, constraints are handled through
+soft penalties, barrier-like shaping, or rollout truncation;
+however, hard rejection of infeasible trajectories reduces
+the effective sample size, leading to weight degeneracy. To
+address safety requirements, recent work integrates Control
+Barrier Functions [3] into MPPI. Shield-MPPI introduces
+a CBF-inspired shielding mechanism [4], and guaranteed-
+safe MPPI variants employ composite CBF constructions [5].
+Other approaches propagate uncertainty explicitly: unscented
+MPPI uses sigma-point approximations [6], and belief-space
+stochastic MPPI enforces approximate chance constraints [7].
+More broadly, chance-constrained MPC enforces
+probabilistic constraint satisfaction [8], [9], and classical
+risk-sensitive control penalizes tail events through
+exponential cost transformations [10]. Robust MPC enforces
+safety through tube-based tightening [11], and learning-
+based MPC incorporates model adaptation while preserving
+constraint satisfaction [12]. RC-MPPI complements these
+directions by modulating conservatism using the filtered
+prediction–execution residual. A distinguishing feature is
+the treatment of temperature as anepistemicparameter
+encoding confidence in rollout cost evaluations, supported
+by a rollout-cost uncertainty analysis that links model-plant
+mismatch, importance-weight sensitivity, and adaptive
+temperature selection.
+III. SYSTEMMODEL
+Consider a discrete-time system with statex k ∈ X ⊆
+Rnx and controlu k ∈ U ⊆R nu, whereXandU
+are compact sets. The controller plans using a nominal
+parametric predictor
+xk+1 =f θ(xk,uk),(1)
+whereθdenotes the nominal model parameter. The true
+system evolves asx k+1 = ˜f(xk,uk) +w k, where ˜f
+is the true (unknown) dynamics andw k ∈R nx is a
+stochastic process disturbance. The controller receives noisy
+state measurementsy k =x k +v k, wherev k ∈R nx is
+the measurement noise. At each time stepk, the controller
+optimizes over a finite planning horizon ofN≥1steps.
+Safety is encoded by a constraint functionh:X →R,
+where the safe set isX s :={x∈X |h(x)≤0}andhis
+Lipschitz with constantL h >0.
+Assumption 1(Local Lipschitz Nominal Dynamics).There
+existsL f >0such that for all(x,u),(x ′,u)inX×U,
+∥fθ(x,u)−f θ(x′,u)∥≤L f∥x−x ′∥.
+Assumption 2(Sub-Gaussian Disturbance).w k is i.i.d. sub-
+Gaussian with scalar variance proxyσ 2
+x >0: there exist
+a1,a 2 >0such thatP(∥w k∥≥t)≤a 1 exp(−a2t2/σ2
+x)for
+allt≥0. Furthermore,w k is independent of the natural
+filtrationF k :=σ(x 0,w 0,v 0,...,w k−1,vk−1)generated
+by the system history up to timek.
+Assumption 3(Nominal MPPI Competence).Under zero
+prediction–execution residual (¯sk = 0, as defined in(3)),
+vanilla MPPI with nominal temperatureβ 0 achieves
+constraint satisfaction with probability at least1−δ 0 for
+someδ 0∈(0,1), and the prior mean control sequence ¯U
+(initialized from the shifted solution of the previous time step)
+lies in the safe region with probability at least1−δ 0.
+Remark 1(Practical validity of Assumption 3).
+Assumption 3 is behavioral, not structural: it requires
+no convexity or geometric property of the cost landscape,
+only that the baseline works when the model is accurate.
+This is consistent with the simulation results in Section VII,
+where vanilla MPPI performs competently under moderate
+mismatch conditions.
+Assumption 4(Bounded Measurement Noise).The
+measurement noise satisfies∥vk∥≤¯valmost surely for some
+¯v >0.
+Remark 2(Practical validity of Assumption 4).
+Assumption 4 is satisfied by sensors with finite resolution
+or hardware-level clipping, which is standard on low-cost
+robotic and embedded platforms. It separates measurement
+noise, which is bounded by sensor characteristics, from
+process disturbancew k, which is modeled as sub-Gaussian
+to capture environment uncertainty.
+A. Residual Estimation
+After executingu k−1 and measuringy k =x k +vk, the
+one-step prediction residual is
+rk :=y k−fθ(yk−1,uk−1).(2)
+A scalar mismatch indicators k :=∥W rrk∥(invertible
+weighting matrixW r) is filtered as
+¯sk = (1−ρ)¯sk−1 +ρsk.(3)
+Define the aggregated horizon disturbance
+ξk+N :=
+N−1X
+t=0
+LN−1−t
+f wk+t,(4)
+which accumulates the stochastic disturbances over the
+planning horizon weighted by the Lipschitz expansion factor
+Lf . Sincer k depends only ony k,y k−1, andu k−1, the
+filtered statistic¯sk isF k+1-measurable. By Assumption 2,
+the future disturbancesw k,...,w k+N−1 are independent
+ofF k+1, soξ k+N is independent of¯s k givenF k+1. This
+separation is the key that allows the deterministic residual-
+dependent termc r¯sk +c 0 and the stochastic term∥ξ k+N∥
+to be bounded independently in Theorem 1.
+Theorem 1(Implementable Horizon Prediction Error
+Bound).Under Assumptions 1–4, conditioned onF k+1, the
+terminal prediction errore k+N :=x k+N− ˆxk+N satisfies
+∥ek+N∥≤c r¯sk +c 0 +∥ξk+N∥,(5)
+=== PAGE 3 ===
+where
+cr =S N∥W−1
+r ∥/ρ, c 0 = (LN
+f +SN)¯v,
+areF k+1-measurable planning-time constants, andξ k+N
+is independent ofF k+1 with sub-Gaussian variance proxy
+σ2
+x(L2N
+f −1)/(L 2
+f−1).
+Proof. Step 1 (One-step residual-to-deviation).The one-step
+prediction residual satisfiesr k = (xk− ˆxk|k−1) +vk, so
+∥xk− ˆxk|k−1∥≤∥r k∥+ ¯v≤∥W−1
+r ∥sk + ¯v.
+The filter recursion (3) gives¯s k≥ρs k, hences k≤ρ−1¯sk,
+yielding
+∥xk− ˆxk|k−1∥≤˜cr¯sk + ˜c0,˜c r :=∥W−1
+r ∥/ρ,˜c0 := ¯v.
+(6)
+Step 2 (N-step error propagation).Letδ t :=x k+t− ˆxk+t
+with∥δ 0∥≤¯v(since ˆxk =y k =x k +vk). The recursion
+δt+1 =f θ(xk+t,uk+t)−f θ(ˆxk+t,uk+t)| {z }
+≤Lf∥δt∥
++∆k+t +wk+t
+with∥∆ k+t∥≤∥W −1
+r ∥sk+t+1 + ¯vgives, upon unrolling
+overNsteps,
+∥δN∥≤S N∥W−1
+r ∥¯sN
+k + (LN
+f +SN)¯v+∥ξk+N∥,
+where¯sN
+k := max 0≤t≤N−1sk+t+1 andS N = (L N
+f −
+1)/(Lf−1)forL f >1(orNforL f = 1).
+Step 3 (Replacing¯s N
+k with¯sk).Under the planning-
+window stationarity condition, the mismatch level does not
+increase over the horizon[k,k+N−1], so¯s N
+k ≤s k
+almost surely. The filter recursion (3) gives¯sk≥ρs k, hence
+sk≤ρ−1¯sk. Chaining these two inequalities yields
+¯sN
+k ≤s k≤ρ−1¯sk,
+so substituting gives theF k+1-measurable bound (5) with
+cr =S N∥W−1
+r ∥/ρandc 0 = (LN
+f +SN)¯v.
+Step 4 (Sub-Gaussian tail ofξ k+N ).Sinceξ k+N =PN−1
+t=0 LN−1−t
+f wk+t is a weighted sum of independent
+sub-Gaussian disturbances with squared coefficient sumPN−1
+t=0 L2t
+f = (L2N
+f −1)/(L 2
+f−1), it is sub-Gaussian with
+the stated variance proxy. Independence fromF k+1 follows
+from Assumption 2.
+IV. RESIDUAL-CONSERVATIVEMPPI
+RC-MPPI augments vanilla MPPI with three residual-
+driven mechanisms that tighten safety and reduce model-
+confidence as execution mismatch grows. Algorithm 1
+summarizes the per-step procedure.
+Algorithm 1Residual-Conservative MPPI (RC-MPPI)
+1:Measurey k; computer k via (2); update¯sk via (3)
+2:Computem(¯s k),α k,ς k,β k via (12)–(14)
+3:Sampleϵ (i)∼N(0,ς 2
+kI); roll out (1)
+4:EvaluateZ (i) with barrierα kϕ(h(x) +m(¯sk))
+5:Compute weights (10) at temperatureβ k; updateu k
+via (11); executeu k
+Step 1 converts the raw measurement into a scalar
+mismatch signal¯s k. Step 2 translates that signal into
+three coupled residual-adaptive mechanisms: (i) residual-
+dependent barrier tighteningm(¯sk)that deforms the effective
+safe set; (ii) amplified barrier penaltyα k that strengthens the
+cost signal against unsafe rollouts; and (iii) residual-adaptive
+temperature relaxation(ς k,βk)that contracts exploration and
+softens importance weights to reflect reduced confidence
+in cost evaluations under an inaccurate model. Steps 3–5
+are standard MPPI rollout and update, now operating under
+the residual-adapted cost and sampling distribution. When
+¯sk≈0all three modulations vanish and RC-MPPI reduces
+to vanilla MPPI.
+A. Risk-Sensitive MPPI
+MPPI minimizes the entropic (free-energy) cost functional
+Jβ(U) =−βlogE
+
+exp
+
+−Z(U)
+β
+
+,(7)
+whereβ >0is thetemperature. Largerβreduces sensitivity
+to cost differences across rollouts, producing a more uniform
+weight distribution; smallerβsharpens the weights onto the
+lowest-cost rollout.
+In RC-MPPI,βencodesconfidence in rollout cost
+evaluations. When the model is accurate, smallβ
+concentrates mass on the genuinely best rollout. When the
+model is wrong, cost evaluations are unreliable, and largeβ
+prevents over-commitment to a rollout that merelyappears
+optimal under the mismatched model. This interpretation is
+formalized in Proposition 3, which shows that the sensitivity
+of importance weights to rollout-cost uncertainty scales as
+2C∆¯sk/βk, providing theoretical justification for raisingβ k
+as model-plant mismatch grows.
+a) Trajectory cost.:
+Z(U) =
+N−1X
+t=0
+
+ℓtrk(xk+t) +ℓu(uk+t) +ℓ safe(xk+t; ¯sk)
+
++ℓf(xk+N ),
+(8)
+whereℓ trk(x) =∥x−x ref∥2
+Q with positive definite weight
+matricesQ,Q f≻0,ℓ u(u) =∥u∥ 2
+R withR≻0,
+ℓsafe(x; ¯sk) =α kϕ(h(x) +m(¯sk)),(9)
+ϕ(z) = max(0,z) 2,m(¯sk)is the residual-dependent
+tightening margin defined in (12), andℓ f(x) =∥x−
+xref
+k+N∥2
+Qf .
+b) Importance sampling update.:Perturbationsϵ (i)∼
+N(0,ς 2
+kI)form sequencesU (i) =U+ϵ (i) with costsZ (i) :=
+Z(U(i)).
+w(i) = exp(−Z(i)/βk)P
+j exp(−Z(j)/βk),(10)
+uk←u k +
+KX
+i=1
+w(i)ϵ(i)
+0 .(11)
+=== PAGE 4 ===
+B. Residual-Conservative Barrier Modulation
+a) Residual-dependent tightening.:
+m(¯sk) :=L h(cr¯sk +c 0),(12)
+wherec r andc 0 are the explicit horizon-dependent constants
+from Theorem 1:c r =S N∥W−1
+r ∥/ρandc 0 = (L N
+f +
+SN)¯v. The margin thus scales with horizonNand Lipschitz
+constantL f : longer horizons or more expansive dynamics
+require greater tightening, as expected.
+Remark 3(Implementation).Forh(x) =r−d(x),
+radius inflationr eff =r+ clip(κ r¯sk,0,∆r max)implements
+tightening sinceh(x) +m(¯sk) = (r+m(¯sk))−d(x), where
+clip(v,0,∆r max) := min(max(v,0),∆r max)saturates the
+inflation to the interval[0,∆r max].
+b) Residual-aware penalty scaling.:
+αk =α 0(1 +γ¯sk).(13)
+c) Residual-adaptive sampling modulation.:
+ςk = clip
+ ς0
+1 +κς ¯sk
+,ς min,ς max
+
+,
+βk = clip(β0(1 +κβ¯sk),β min,β max).(14)
+As¯sk increases:ς k ↓contracts exploration;β k ↑softens
+importance weights to reflect reduced model confidence.
+Remark 4(Complementary roles ofα k andβ k).α k
+amplifies the barrier signal so unsafe rollouts incur large
+cost regardless of temperature.β k controls exploitation of
+that signal. Althoughβ k↑softens weights, the barrier cost
+αkϕ(m(¯sk))grows asO(¯s2
+k)whileβ k grows asO(¯sk): their
+ratio diverges, and unsafe rollouts receive asymptotically
+zero weight despite the rising temperature (Lemma 1(ii)).
+The performance advantage ofβ↑overβ↓under mismatch
+is established in Proposition 3.
+V. RESIDUAL-ADAPTIVESAFETYANALYSIS
+Terminal constraint satisfaction is a standard analysis
+paradigm in receding-horizon control [11], and probabilistic
+formulations are well-established in stochastic and chance-
+constrained MPC [8], [9]. We adopt this framework to
+bound the probability that the nominal terminal prediction
+violates the safety constrainth(x k+N )≤0, and show
+that all three RC-MPPI mechanisms jointly reduce this
+probability as model-plant mismatch grows. Proposition 1
+establishes a baseline from constraint tightening. Lemma 1
+and Lemma 2 characterize temperature adaptation and
+trajectory concentration. Proposition 2 gives the joint bound,
+and Corollary 2 establishes that RC-MPPI achieves at
+least the constraint satisfaction probability of vanilla MPPI,
+with strict improvement whenever¯s k >0. Separately,
+Proposition 3 establishes that raisingβ k reduces the
+sensitivity of importance weights to rollout-cost uncertainty
+induced by model-plant mismatch, providing theoretical
+justification for the residual-adaptive temperature rule.
+Proposition 1(Terminal Safety Bound).Under
+Assumptions 1–2, letd safe :=−h( ˆxk+N )>0denote
+the nominal terminal safety margin. Applying Theorem 1 to
+bound the terminal prediction error, ifd safe≥m(¯sk), then
+P(h(xk+N )>0|F k+1)≤c 1 exp
+
+−c2(dsafe−m(¯sk))2
+σ2x
+
+,
+(15)
+wherec 1 :=a 1 andc 2 :=a 2/L2
+h.
+Proof.Sincehis Lipschitz with constantL h,
+h(xk+N )≤h( ˆxk+N ) +Lh∥ek+N∥=−d safe +Lh∥ek+N∥,
+so{h(x k+N )>0}⊆{L h∥ek+N∥>d safe}. By Theorem 1,
+∥ek+N∥≤c r¯sk +c 0 +∥ξ k+N∥, so multiplying byL h and
+usingm(¯sk) =L h(cr¯sk +c 0)givesL h∥ek+N∥≤m(¯sk) +
+Lh∥ξk+N∥. Therefore,
+{h(xk+N )>0}⊆{L h∥ξk+N∥>d safe−m(¯sk)}.
+Sinceξ k+N is independent of¯s k givenF k+1 by
+Theorem 1, the sub-Gaussian tail bound of Assumption 2
+applies conditionally witht= (d safe −m(¯sk))/Lh,
+yielding (15).
+Corollary 1(Consistency with Nominal MPPI).The
+modulation functions(12)–(14)are continuous in¯s k.
+Consequently,
+lim
+¯sk→0
+m(¯sk) =L hc0,lim
+¯sk→0
+αk =α 0,
+lim
+¯sk→0
+βk =β 0,lim
+¯sk→0
+ςk =ς 0,
+and RC-MPPI reduces to standard MPPI with nominal
+temperatureβ 0 and fixed safety shaping.
+Proof.Direct substitution of¯s k = 0into (12)–(14), using
+continuity of each expression in¯sk.
+A. Joint Safety via Adaptive Weighting
+Lemma 1(Temperature-Averaging Under Mismatch).
+(i) [Update variance reduction.]The MPPI control update
+satisfies
+Varw(uk)≤ς 2
+k
+
+1 + diam(Z)
+βk
+
+.(16)
+Hence the variance bound is nonincreasing inβ k. Since
+RC-MPPI increasesβ k as the residual indicator¯s k grows,
+the control update becomes increasingly averaged, and the
+variance bound tightens under larger model-plant mismatch.
+(ii) [Barrier suppression.]Any unsafe rollout (h(x (i)
+k+N )>0)
+satisfies
+w(i)
+unsafe
+w(j)
+safe
+≤exp
+
+−αkϕ(m(¯sk))
+βk
+
+.(17)
+Sinceαkϕ(m(¯sk))∼O(¯s2
+k)whileβ k∼O(¯sk), the exponent
+diverges to−∞: unsafe rollouts receive asymptotically zero
+weight.
+Proof. Part (i).Following the importance sampling
+formulation of MPPI [1], [2], letp=N(0,ς 2
+kI)denote
+the prior sampling distribution over control perturbations,
+=== PAGE 5 ===
+and letqdenote the importance-weighted posterior induced
+by the MPPI weights (10). LetU:={u k,...,u k+N−1}
+denote the control sequence over the planning horizon. A
+standard Gibbs-measure perturbation inequality [10] gives
+Varq(U)≤Var p(U)
+
+1 + diam(Z)
+βk
+
+=ς 2
+k
+
+1 + diam(Z)
+βk
+
+,
+wherediam(Z) := max iZ(i)−min iZ(i) is the range of
+rollout costs. The bound is nonincreasing inβ k. Since RC-
+MPPI increasesβ k as¯sk grows, the variance bound tightens
+under larger model-plant mismatch.
+Part (ii).For any unsafe rolloutiwithh(x (i)
+k+N )>0,
+the barrier termα kϕ(h(x(i)
+k+N ) +m(¯sk))is strictly positive.
+Sinceϕ(z) = max(0,z) 2 andh(x (i)
+k+N )>0implies
+h(x(i)
+k+N ) +m(¯sk)>m(¯sk)>0, we have
+Z(i)≥Z (j) +αkϕ(m(¯sk))
+for any safe rolloutj. Substituting into the weight
+formula (10) gives
+w(i)
+unsafe
+w(j)
+safe
+= exp(−Z(i)/βk)
+exp(−Z(j)/βk)≤exp
+
+−αkϕ(m(¯sk))
+βk
+
+,
+which proves (17). To show this ratio vanishes as¯s k grows,
+note that
+ϕ(m(¯sk)) =L 2
+h(cr¯sk +c 0)2∼O(¯s2
+k),
+while from (13) and (14),α k ∼O(¯sk)andβ k ∼O(¯sk).
+Therefore,
+αkϕ(m(¯sk))
+βk
+∼ α0γL2
+hc2
+r
+β0κβ
+¯s2
+k→∞as¯s k→∞,
+so the weight ratio (17) converges to zero and unsafe rollouts
+receive asymptotically negligible weight.
+Lemma 2(Rollout Concentration).Letx k+t denote the
+unperturbed nominal rollout obtained by propagatingf θ
+from ˆxk =y k under the mean control sequenceU, and
+letx (i)
+k+t denote thei-th Monte Carlo rollout obtained by
+propagatingfθ under the perturbed control sequenceU (i) =
+U+ϵ (i) withϵ (i)∼N(0,ς 2
+kI), whereς k is the residual-
+adaptive sampling standard deviation defined in(14). Both
+trajectories are initialized from ˆxk and propagated under
+the nominal modelf θ — the true plant is not involved. This
+bound is used in Proposition 2 to quantify the probability that
+a perturbed rollout reaches the unsafe region{h(x (i)
+k+N )>
+0}. For any rolloutiand stept≥1,
+P
+
+∥x(i)
+k+t−xk+t∥≥δ
+
+≤2n x exp
+ 
+− δ2
+2L2t
+f ς2
+k
+!
+.(18)
+Since RC-MPPI reducesς k as¯sk increases via(14),
+the bound(18)tightens and the Monte Carlo rollouts
+concentrate more tightly around the unperturbed nominal
+rollout under larger model-plant mismatch.
+Proof.Letδ (i)
+t :=x (i)
+k+t−xk+t denote the deviation between
+thei-th Monte Carlo rollout and the unperturbed nominal
+rollout, both propagated underf θ from the same initial state
+ˆxk =y k. Since both trajectories are initialized from the
+same state,δ (i)
+0 = 0. The deviation between the perturbed
+and unperturbed rollouts evolves under Assumption 1 as
+∥δ(i)
+t+1∥≤L f∥δ(i)
+t ∥+∥ϵ (i)
+k+t∥,
+whereϵ (i)
+k+t∼N(0,ς 2
+kI)is the MPPI sampling perturbation
+applied at steptof rollouti. Note that no true plant dynamics
+appear here — both trajectories followf θ, so the deviation is
+driven purely by the control perturbationsϵ (i). Recursively
+unrolling the inequality yields
+δ(i)
+t =
+t−1X
+τ=0
+Lt−1−τ
+f ϵ(i)
+k+τ.
+Sinceδ (i)
+t is a linear combination of independent Gaussian
+perturbations, it is itself Gaussian with covariance bounded
+by
+Σt⪯ς 2
+k
+ t−1X
+τ=0
+L2(t−1−τ)
+f
+!
+I≤L 2t
+f ς2
+kI.
+Therefore each coordinate ofδ (i)
+t is sub-Gaussian with
+variance proxy at mostL 2t
+f ς2
+k. Applying the standard sub-
+Gaussian tail inequality and a union bound over then x state
+coordinates gives
+P
+
+∥x(i)
+k+t−xk+t∥≥δ
+
+≤2n x exp
+ 
+− δ2
+2L2t
+f ς2
+k
+!
+,
+which proves (18).
+Proposition 2(Joint Adaptive Safety Bound).Under
+Assumptions 1–3, withd safe ≥m(¯s k)and applying
+Theorem 1 to bound the terminal prediction error,
+P(h(xk+N )>0|F k+1)
+≤c 1 exp
+ 
+−c2
+ 
+dsafe−m(¯sk)
+2
+σ2x
+!
+Γ(¯sk), (19)
+where
+Γ(¯sk) := exp
+ 
+−αkϕ(m(¯sk))
+βk
+− d2
+safe
+2L2N
+f ς2
+k
+!
+∈(0,1]
+is nonincreasing in¯sk.
+Proof. Step 1.Proposition 1 gives the baseline exponential.
+Step 2.By Lemma 1(ii), the total unsafe weight is
+bounded byexp(−α kϕ(m(¯sk))/βk); althoughβ k ↑, the
+O(¯s2
+k)numerator dominates theO(¯s k)denominator, so the
+exponent diverges to−∞.Step 3.By Lemma 2, reaching
+the unsafe region requires deviation≥d safe/LN
+f , with
+probability≤2n x exp(−d2
+safe/2L2N
+f ς2
+k).Step 4.Combining
+Steps 2–3 viaexp(−A) exp(−B) = exp(−(A+B))
+givesΓ(absorbing2n x intoc 1); multiplying with Step 1
+gives (19). Monotonicity:ς k↓drives the second exponent
+more negative;α kϕ(m(¯sk))/βk ∼O(¯s 2
+k)drives the first
+more negative. HenceΓ∈(0,1]nonincreasing.
+=== PAGE 6 ===
+Corollary 2(RC-MPPI Dominates Vanilla MPPI Under
+Mismatch).Under Assumptions 1–3, supposed safe ≥
+m(¯sk). Applying Theorem 1 to bound the terminal prediction
+error and invoking Proposition 2,
+P(h(xk+N )>0|F k+1)
+≤c 1 exp
+ 
+−c2
+ 
+dsafe−m(¯sk)
+2
+σ2x
+!
+Γ(¯sk)
+≤δ 0,
+(20)
+so RC-MPPI achieves constraint satisfaction with probability
+at least1−δ 0.
+Proof.The first inequality is Proposition 2. For the second,
+note thatΓ(¯sk)∈(0,1]is nonincreasing in¯s k withΓ(0) =
+1. At¯sk = 0, Proposition 2 reduces to Proposition 1 with
+m(0) =L hc0, and the bound equalsδ 0 by Assumption 3.
+For¯sk >0,Γ(¯s k)<1gives strict improvement over the
+vanilla MPPI baseline.
+Remark 5(Synergistic improvement).The leading
+exponential captures geometric tightening alone;Γ≤1
+provides additional multiplicative reduction. Critically,
+risingβ k doesnotdegrade safety: quadratic barrier growth
+dominates linear temperature growth. As¯s k →0,Γ→1
+recovering Corollary 1.
+B. Rollout-Cost Sensitivity Analysis
+We now prove that theβ↑strategy is not merely safe
+butpreferableabove an explicit mismatch threshold. The
+key additional ingredient is Lemma 3, which bounds how
+model-plant mismatch perturbs the rollout cost landscape.
+Lemma 3(Bounded Cost Perturbation).Under
+Assumptions 1–2 and Theorem 1, conditioned onF k+1,
+letU:={u k,...,u k+N−1} ∈ UN denote the control
+trajectory over the planning horizon. The trajectory cost
+perturbation satisfies
+|Ztrue(U)−Z nom(U)|≤C ∆ ¯sk (21)
+uniformly overU∈ U N , whereC ∆ :=N(α kLhLN
+f +
+Wmax)(˜cr + ˜c0)andW max is the maximum cost weight.
+HereC ∆ and¯sk are bothF k+1-measurable, so the bound
+is a deterministic statement given the observed history.
+Proof.Under Assumption 1 and Theorem 1, the true and
+nominal state trajectories deviate by at mostL t
+f(˜cr¯sk + ˜c0)
+at stept. Each cost term is Lipschitz inxwith constant
+bounded byW max(1 +α kLhLN
+f ). Summing overNsteps
+and bounding PN−1
+t=0 Lt
+f≤NL N
+f gives (21).
+Proposition 3(Weight Sensitivity Under Rollout-Cost
+Uncertainty).Suppose the nominal rollout costs used by
+MPPI are perturbed by model uncertainty as
+Ztrue
+i =Z nom
+i + ∆i,|∆ i|≤C ∆¯sk,
+for each sampled rollouti= 1,...,K. Let
+wi(Z,β) = exp(−Zi/β)PK
+j=1 exp(−Zj/β)
+denote the MPPI importance weight at temperatureβ. Then,
+applying Lemma 3, the sensitivity of the importance weights
+to rollout-cost uncertainty is bounded as
+∥w(Ztrue,β)−w(Z nom,β)∥ 1≤ 2C∆¯sk
+β .(22)
+Consequently, increasingβreduces the effect of model-
+induced rollout-cost uncertainty on the MPPI update. Since
+Lemma 3 shows that this uncertainty grows with the residual
+magnitude¯sk, the residual-adaptive ruleβ k =β 0(1 +
+κβ¯sk)reduces overcommitment to cost rankings that become
+unreliable under large model-plant mismatch.
+Proof.LetZ(τ) =Z nom +τ∆forτ∈[0,1]. By the mean-
+value theorem,
+wi(Ztrue,β)−w i(Znom,β) =
+Z 1
+0
+d
+dτwi(Z(τ),β)dτ.
+For the softmax weights with negative costs,
+∂wi
+∂Zj
+=− 1
+βwi(δij−wj).
+Hence
+
+d
+dτwi(Z(τ),β)
+ =
+
+KX
+j=1
+∂wi
+∂Zj
+∆j
+
+≤ 1
+βwi
+KX
+j=1
+|δij−wj||∆j|.
+Since|∆ j|≤C ∆¯sk and
+KX
+j=1
+|δij−wj|=|1−w i|+
+X
+j̸=i
+wj = 2(1−w i)≤2,
+we obtain 
+d
+dτwi(Z(τ),β)
+≤ 2C∆¯sk
+β wi.
+Summing overiand using P
+iwi = 1gives
+∥w(Ztrue,β)−w(Z nom,β)∥ 1≤
+Z 1
+0
+X
+i
+
+d
+dτwi(Z(τ),β)
+dτ
+≤ 2C∆¯sk
+β .
+Thus the influence of model-induced rollout-cost errors
+on the MPPI weights scales asC ∆¯sk/β. Increasingβ
+therefore reduces sensitivity to uncertain rollout rankings.
+Since Lemma 3 bounds the rollout-cost uncertainty by a
+residual-dependent term, the adaptive choiceβ k ↑under
+large¯sk directly implements residual-adaptive temperature
+relaxation.
+Remark 6(Scope and connection to model uncertainty).
+Lemma 3 shows that the residual¯s k upper-bounds the
+mismatch-induced rollout-cost uncertainty, and Proposition 3
+shows that the resulting MPPI weight perturbation is
+bounded by2C ∆¯sk/βk. Thus, raisingβ k under growing
+mismatch reduces sensitivity to unreliable cost rankings,
+while simultaneous constraint tightening and penalty
+amplification maintain safety. However, Proposition 3 does
+not advocate unbounded temperature increase: in the limit
+=== PAGE 7 ===
+βk→∞, importance weights become uniform and the MPPI
+update degenerates to unguided random averaging. In RC-
+MPPI this is prevented by the clipping in(14), which keeps
+βk ≤β max, so temperature relaxation remains moderate
+and the controller retains directional guidance from the cost
+landscape.
+Remark 7(Residual vs. stochastic disturbance).¯s k
+capturessystematicmismatch (actuator lag, saturation,
+model error) whileξ k+N modelsstochasticdisturbances.
+RC-MPPI separates these:m(¯sk)compensates for structured
+bias by shrinking the effective safe set, while the
+exponential bound(15)quantifies remaining stochastic
+violation probability due toξ k+N .
+VI. EPISODICMODELADAPTATION
+On the fast time scale,¯sk drives online adaptation without
+modifyingθ. On the slow scale, model parameters are
+updated episodically, reducing prediction error and relaxing
+safety margins.
+Lemma 4(Prediction Loss Reduction).LetL(θ) :=
+1
+M
+PM
+i=1∥yi−fθ(xi,ui)∥2 denote the empirical prediction
+loss. Ifθ + is obtained by a descent step fromθonL, then
+L(θ+)≤L(θ).
+Proof.A descent step ensuresL(θ +)≤L(θ)by definition;
+θis always a feasible starting point.
+Theorem 2(Decreasing Conservatism Under Model
+Improvement).IfE∥r(θ +)∥ ≤E∥r(θ)∥, then
+E[m(¯s(θ+))]≤E[m(¯s(θ))].
+Proof.Sinces k =∥W rrk∥ ≤ ∥Wr∥∥rk∥, reduced
+E∥r∥implies reducedE[s k]. Linearity of (3) then gives
+E[¯st] = (1−ρ)E[¯st−1] +ρE[st], soE[¯st]decreases. Since
+m(¯s) =Lh(cr¯s+c0)is nondecreasing in¯s, it follows that
+E[m(¯s(θ+))]≤E[m(¯s(θ))].
+As accuracy improves, residuals decrease, margins relax,
+andβ k returns towardβ 0, recovering nominal MPPI
+behavior.
+VII. SIMULATIONSTUDY
+We evaluate RC-MPPI on two systems of increasing
+complexity. The implementation is available at [13].
+A. LTI Point-Mass System
+1) Setup:The statex= [p x,py,vx,vy]⊤ evolves
+according to the nominal discrete-time LTI modelx k+1 =
+Axk +Buk with
+A=
+
+
+1 0 ∆t0
+0 1 0 ∆t
+0 0 1 0
+0 0 0 1
+
+,B=
+
+
+0 0
+0 0
+∆t0
+0 ∆t
+
+,(23)
+with∆t= 0.1s. The MPPI horizon isT= 40withK=
+2048rollouts and input boundu max = 4. The obstacle is
+centered atc ⋆ = [2.5,0]⊤ with radiusr= 1.5m. The goal
+isp g = [5,0]⊤. A trial is considered successful if the goal
+is reached within0.25m and no obstacle violation occurs.
+TABLE I: LTI point-mass system (n= 50,K= 2048,τ=
+0.9s). Mean±std.
+Metric Vanilla MPPI RC-MPPI
+Success rate 0.64 0.94
+Time-to-goal (steps)232.78±22.71 249.00±12.62
+Min clearance (m)0.05±0.10 0.13±0.09
+Violation steps4.16±6.32 0.62±2.63
+Path length (m)15.85±0.90 16.42±0.74
+2) Model-Plant Mismatch:The true plant includes a
+severe first-order actuator lag
+vact
+k+1 = (1−α)v act
+k +α
+ 
+vk + ∆tuk
+
+,(24)
+withτ= 0.9s andα= 1−exp(−∆t/τ)≈
+0.105. The planner assumes the nominal LTI model and
+therefore systematically overestimates achievable velocity
+changes near the obstacle, producing persistent model-plant
+mismatch.
+3) RC-MPPI Parameters:Running-cost weights are
+(wg,wv,wu,wT ) = (5,0.1,0.01,50)withw obs = 104. The
+residual statistic is
+sk =
+q
+wp∥ˆpk−pk∥2 +w′v∥ˆvk−vk∥2 (25)
+with(w p,w′
+v) = (1.0,0.5)and filtering parameterρ= 0.2.
+Residual-adaptive modulation usesκ r = 1.0,∆r max =
+1.0m,κ ς = 0.5, andκ β = 5.0. The MPPI temperature
+followsβ k =β 0(1 +κβ¯sk)subject to clipping.
+4) Results:We performedn= 50paired-seed Monte
+Carlo trials of 300 control steps each (Table I, Fig. 1).
+Vanilla MPPI achieves a success rate of0.64, minimum
+clearance0.05±0.10m, and4.16±6.32violation steps. RC-
+MPPI increases the success rate to0.94, improves minimum
+clearance to0.13±0.09m, and reduces violation steps to
+0.62±2.63. These results indicate substantially improved
+safety and constraint satisfaction under severe actuator lag
+and model-plant mismatch.
+RC-MPPI exhibits a modest increase in time-to-goal
+(232.78±22.71→249.00±12.62steps) and path length
+(15.85±0.90→16.42±0.74m), consistent with the intended
+safety–efficiency tradeoff. As residuals increase, constraint
+tightening, penalty amplification, exploration contraction,
+and temperature relaxation collectively bias the controller
+toward safer trajectories rather than aggressive obstacle-
+skimming behavior.
+The representative trial (seed 21, Fig. 1) illustrates
+this tradeoff. Vanilla MPPI penetrates the obstacle region
+(minimum clearance−0.082m, 21 violation steps), whereas
+RC-MPPI maintains positive clearance (0.193m), incurs no
+violations, and successfully reaches the goal.
+B. Planar 2R Manipulator
+1) Setup:The true manipulator parameters areL 1 =
+1.0m,L 2 = 0.8m,M 1 = 1.0kg, andM 2 = 0.8kg.
+The nominal planner intentionally uses mismatched inertial
+parameters
+Mn
+1 = 1.1 kg, M n
+2 = 0.5 kg.(26)
+=== PAGE 8 ===
+0 1 2 3 4 5 6 7
+x (m)
+2
+1
+0
+1
+y (m)
+Obstacle
+clr=-0.082 m
+Trajectories  seed 21
+Vanilla MPPI
+RC-MPPI
+Start
+Goal
+Fig. 1: Safety–efficiency tradeoff under severe actuator lag
+(seed 21,τ= 0.9s). Vanilla MPPI (red dashed) penetrates
+the obstacle and accumulates 21 violation steps, whereas
+RC-MPPI (blue solid) maintains positive clearance and
+successfully reaches the goal through a more conservative
+trajectory.
+The state isx= [q 1,q 2,˙q1,˙q2]⊤ with bounded torque input
+|uk,i| ≤6N·m (i= 1,2). The nominal planner rolls out
+the discrete-time Euler-integrated equations of motion for a
+planar (horizontal) 2R arm,
+qk+1
+˙qk+1
+
+=
+ qk + ∆t ˙qk+1
+˙qk + ∆tMn(qk)−1(uk−Cn(qk, ˙qk) ˙qk)
+
+,
+whereu k ∈R 2 is the joint torque command,M n(q)
+is the2×2inertia matrix andC n(q, ˙q) ˙qis the
+Coriolis/centripetal vector, both evaluated under the nominal
+parameters(M n
+1,M n
+2 ). Gravity is absent (horizontal plane).
+The timestep is∆t= 0.02s. The goal position isp g =
+[1.35,0.35]⊤ m. A circular obstacle is located ato=
+[0.85,0.20]⊤ with radius0.15m. The MPPI configuration
+usesK= 1024rollouts and horizonT= 35.
+2) Model-Plant Mismatch:Three independent mismatch
+sources are simultaneously present:
+1) first-order actuator lag (τ servo = 0.15s),
+2) torque saturation at±6N·m per joint,
+3) measurement noise (η q = 0.002rad,η ˙q= 0.010rad/s).
+Together with the inertial parameter mismatch, these
+effects produce persistent prediction–execution residuals that
+activate the RC-MPPI adaptation mechanisms.
+3) Results:We performedn= 50paired-seed Monte
+Carlo trials of 200 control steps each (Table II). The
+manipulator experiment shows a substantial benefit from
+residual-adaptive conservatism. Vanilla MPPI succeeds in
+56% of trials, whereas RC-MPPI achieves a success rate of
+96%. Violation steps decrease from3.08±4.41to0.10±0.57,
+and minimum link clearance improves from approximately
+−0.00±0.03m to0.02±0.01m.
+RC-MPPI also improves task efficiency in this experiment:
+time-to-goal decreases from100.56±89.47to26.24±36.13
+steps, end-effector path length decreases from5.29±0.41to
+3.97±0.22m, and control energy decreases from3681.03±
+446.17to1490.88±156.49. The representative trial (Fig. 2)
+0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75
+X (m)
+0.2
+0.0
+0.2
+0.4
+Y (m)
+2R Arm Trajectory + Link Geometry (seed=0)
+Vanilla MPPI
+RC-MPPI
+Goal
+Fig. 2: Representative manipulator trial showing safety
+and convergence improvement. Vanilla MPPI (red dashed)
+frequently approaches or penetrates the obstacle boundary
+under model mismatch, whereas RC-MPPI (blue solid)
+maintains positive clearance and converges rapidly to the
+goal. Shaded disk: true obstacle.
+0 25 50 75 100 125 150 175 200
+Step
+0.00
+0.05
+0.10
+0.15
+0.20
+0.25Link clearance (m)
+Vanilla MPPI
+RC-MPPI
+Fig. 3: Link clearance over time for the representative
+manipulator trial (seed 0). At each step, clearance is the
+minimum distance from the obstacle center to either link
+segment, minus the obstacle radius. RC-MPPI (blue solid)
+maintains strictly positive clearance throughout, whereas
+Vanilla MPPI (red dashed) approaches and crosses the zero
+boundary, incurring constraint violations.
+illustrates the trajectory-level safety improvement: RC-MPPI
+maintains positive clearance and converges rapidly to the
+goal, whereas vanilla MPPI approaches or penetrates the
+obstacle boundary. Fig. 3 further shows that RC-MPPI
+maintains strictly positive link clearance throughout the trial,
+while vanilla MPPI crosses the zero boundary. These results
+support the interpretation that residual-driven tightening,
+penalty scaling, exploration contraction, and temperature
+relaxation jointly prevent overcommitment to unreliable
+nominal rollouts under inertial mismatch, actuator lag,
+saturation, and measurement noise.
+VIII. CONCLUSION
+This paper presented RC-MPPI, a residual-aware
+sampling-based MPC framework that modulates safety
+conservatism through three coupled mechanisms: residual-
+dependent constraint tightening, adaptive safety penalty
+scaling, and residual-adaptive sampling modulation
+comprising temperature relaxation and exploration
+contraction. The probabilistic safety analysis, grounded in
+=== PAGE 9 ===
+TABLE II: 2R manipulator system (n= 50,K= 1024).
+Mean±std.
+Metric Vanilla MPPI RC-MPPI
+Success rate 0.56 0.96
+Time-to-goal (steps)100.56±89.47 26.24±36.13
+Min link clearance (m)−0.00±0.03 0.02±0.01
+Violation steps3.08±4.41 0.10±0.57
+EE path length (m)5.29±0.41 3.97±0.22
+Control energy3681.03±446.17 1490.88±156.49
+anN-step horizon prediction error bound (Theorem 1),
+establishes that the joint effect of all three mechanisms
+monotonically reduces constraint violation probability with
+growing residual, and that RC-MPPI achieves at least the
+constraint satisfaction probability of vanilla MPPI with strict
+improvement whenever model-plant mismatch is nonzero.
+The rollout-cost uncertainty analysis further shows that
+mismatch-induced weight perturbations are bounded by
+2C∆¯sk/βk, providing theoretical justification for treating
+temperature as an epistemic parameter encoding confidence
+in rollout cost evaluations rather than solely as an exploration
+parameter. Paired-seed Monte Carlo simulations on an LTI
+point-mass system and a planar 2R manipulator confirm
+that RC-MPPI consistently improves constraint satisfaction,
+success rate, and control efficiency over vanilla MPPI under
+significant model-plant mismatch, with the performance
+gap widening as model uncertainty grows. Future work
+will investigate hardware validation on robotic platforms,
+integration with learned residual dynamics models, and
+extensions to belief-space and multi-agent sampling-based
+MPC formulations.
+REFERENCES
+[1] G. Williams, A. Aldrich, and E. A. Theodorou, “Model predictive
+path integral control using covariance variable importance sampling,”
+inIEEE Conference on Decision and Control (CDC), pp. 1689–1694,
+IEEE, 2015.
+[2] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A.
+Theodorou, “Information-theoretic model predictive control: Theory
+and applications to autonomous driving,”IEEE Transactions on
+Robotics, vol. 34, no. 6, pp. 1603–1622, 2018.
+[3] A. D. Ames, X. Xu, J. W. Grizzle, and P. Tabuada, “Control barrier
+function based quadratic programs for safety-critical systems,”IEEE
+Transactions on Automatic Control, vol. 62, no. 8, pp. 3861–3876,
+2017.
+[4] J. Yin, C. Dawson, C. Fan, and P. Tsiotras, “Shield model predictive
+path integral: A computationally efficient robust mpc method using
+control barrier functions,”IEEE Robotics and Automation Letters,
+vol. 8, no. 11, pp. 7106–7113, 2023.
+[5] P. Rabiee and J. B. Hoagg, “Guaranteed-safe mppi through composite
+control barrier functions for efficient sampling in multi-constrained
+robotic systems,” in2025 IEEE 64th Conference on Decision and
+Control (CDC), pp. 5515–5520, IEEE, 2025.
+[6] I. S. Mohamed, J. Xu, G. S. Sukhatme, and L. Liu, “Toward efficient
+mppi trajectory generation with unscented guidance: U-mppi control
+strategy,”IEEE Transactions on Robotics, vol. 41, pp. 1172–1192,
+2025.
+[7] J. Yin, P. Tsiotras, and K. Berntorp, “Chance-constrained information-
+theoretic stochastic model predictive control with safety shielding,” in
+2024 IEEE 63rd Conference on Decision and Control (CDC), pp. 653–
+658, IEEE, 2024.
+[8] A. Mesbah, “Stochastic model predictive control: An overview and
+perspectives for future research,”IEEE Control Systems Magazine,
+vol. 36, no. 6, pp. 30–44, 2016.
+[9] L. Blackmore, M. Ono, and B. Williams, “Chance-constrained optimal
+path planning with obstacles,”IEEE Transactions on Robotics, vol. 27,
+no. 6, pp. 1080–1094, 2011.
+[10] P. Whittle,Risk-Sensitive Optimal Control. Wiley, 1990.
+[11] J. B. Rawlings, D. Q. Mayne, and M. M. Diehl,Model Predictive
+Control: Theory, Computation, and Design. Nob Hill Publishing, 2 ed.,
+2017.
+[12] A. Aswani, H. Gonzalez, S. S. Sastry, and C. J. Tomlin, “Provably
+safe and robust learning-based model predictive control,”Automatica,
+vol. 49, no. 5, pp. 1216–1226, 2013.
+[13] H.-J. Yoon, “Residual-conservative mppi: Simulation and
+evaluation code.”https://github.com/LCAS-Lab/
+residual-conservative-mppi, 2025. GitHub repository,
+accessed June 2026.

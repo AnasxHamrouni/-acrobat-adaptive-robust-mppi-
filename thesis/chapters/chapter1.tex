@@ -1,0 +1,112 @@
+% !TeX root = ../thesis.tex
+\chapter{Introduction}
+\label{chap:intro}
+\zlabel{chapter-one-start} % used by the page-number check in thesis.tex; keep it right after \chapter
+
+% Written with .cursor/skills/thesis-introduction (CARS and workshop structure) and
+% .cursor/skills/academic-style-innopolis. Gap and known facts follow Chapter~\ref{chap:lr}.
+% Check: python3 scripts/thesis/style_lint.py thesis/chapters/chapter1.tex
+
+\section{Background and Motivation}
+\label{sec:intro-background}
+
+Swing-up of a two-link arm with one motor is a classical problem in underactuated robotics.
+Spong~\cite{spong1995} posed it for the Acrobot, whose elbow is actuated and whose shoulder is passive.
+The upright equilibrium is unstable, the region in which a linear quadratic regulator (LQR) can capture the arm is small, and the response is sensitive to gains and switching times~\cite{spong1995}.
+The same plant remains a benchmark for athletic control on open hardware~\cite{wiebe2024ram}.
+In every paired comparison reviewed in Chapter~\ref{chap:lr}, the Acrobot is harder than the Pendubot, whose motor sits at the shoulder.
+
+Model error is central on these arms.
+Friction at the passive joint is the quantity that many swing-up controllers tolerate least, in simulation and on hardware~\cite{wiebe2024ram,karydakis2026nmpc,li2026nmpc}.
+Delay and measurement noise also limit success~\cite{wiebe2024ram,burchard2025nmpc}.
+Hardware results often rely on a hand-set compensation: an energy excess, friction compensation on the motors, or a small torque at the passive joint~\cite{xin2012rda,wiebe2024ram,karydakis2026nmpc}.
+Robust and adaptive designs outside predictive control estimate friction or disturbances online on Pendubots and Acrobots~\cite{eom2015pendubot,wei2022pendubot,horibe2019acrobot,franco2021idapbc}.
+Predictive controllers swing up the direct-drive Acrobot with a fixed model and, on hardware, with that assist~\cite{karydakis2026nmpc,li2026nmpc}.
+
+Model predictive path integral (MPPI) control is a sampling-based model predictive controller that needs only forward rollouts of a dynamics model~\cite{williams2017jgcd,williams2018tro}.
+When the model is wrong, the controller fails with the model~\cite{williams2018tro}.
+Robust variants keep the nominal model and change the cost, the sampler, or the command~\cite{gandhi2021rmppi,yin2023cvar,yin2023shield,pravitra2020l1}.
+Adaptive variants put an estimate of the error into the rollouts: a lumped disturbance, a selected simulator, or a belief over physical parameters~\cite{zhang2025da,jung2026lla,vahs2026prmippi}.
+These methods have been evaluated on cars, multirotors, and legged robots.
+MPPI has swung up the double pendulum in simulation with a fixed model~\cite{alentev2025vimppi} and single pendulums on hardware~\cite{homburger2022furuta,nambu2026msdpinn}.
+
+The remotely driven Acrobot places the motor on the fixed base and drives the second link through a belt~\cite{xin2012rda}.
+Its hardware swing-up in the reviewed literature uses an energy law with a hand-tuned energy excess.
+That mechanism matches the experimental robot of this thesis: a belt-driven underactuated arm with a passive shoulder.
+The class of underactuated arms motivates the work; the belt-driven Acrobot is the plant on which the claims are tested.
+
+\section{Problem and Research Gap}
+\label{sec:intro-gap}
+
+Two lines of work remain separate.
+Robust and adaptive MPPI has been shown on vehicles and flying robots, where model error is handled either outside the rollouts or inside them~\cite{gandhi2021rmppi,vahs2026prmippi,jung2026lla}.
+Robust and adaptive swing-up has been shown on arms with a passive joint, outside sampling-based predictive control~\cite{eom2015pendubot,horibe2019acrobot,franco2021idapbc}.
+Predictive swing-up of the direct-drive Acrobot exists, but the model stays fixed and hardware success still uses a hand-set assist~\cite{karydakis2026nmpc,li2026nmpc,alentev2025vimppi}.
+To the author's knowledge, the literature reviewed in Chapter~\ref{chap:lr} contains no evaluation of a robust or adaptive MPPI variant on the swing-up of an arm with a passive joint.
+For the remotely driven Acrobot, that review found no predictive swing-up controller and none that estimates the model error online.
+
+The gap matters for this plant.
+An error that the motor cannot cancel directly, such as friction at the passive shoulder, reaches a command-side correction only through the coupling of the links~\cite{pravitra2020l1,franco2021idapbc,wiebe2024ram}.
+A belt adds transmission effects that the energy controller of Xin and Yamasaki~\cite{xin2012rda} does not identify online.
+Whether a sampling-based predictive controller that scores or updates model uncertainty improves upright swing-up on this mechanism is therefore open.
+This thesis addresses that gap on a belt-driven Acrobot.
+
+\section{Goal, Research Questions, and Hypotheses}
+\label{sec:intro-goal}
+
+The goal of the thesis is to design, implement, and evaluate a robust MPPI controller for swing-up of the belt-driven Acrobot.
+The work also measures on that robot whether representing model uncertainty in the planner improves upright success relative to MPPI on a single fixed model.
+The literature review of Chapter~\ref{chap:lr} guides the choice among published variants; the concrete algorithm and the uncertain quantity are fixed in Chapter~3 after measurements on the rig.
+
+The work answers three research questions:
+\begin{enumerate}
+  \item Can a robust MPPI controller for this belt-driven Acrobot run inside a 20~ms control period on the onboard computer?
+  \item Relative to MPPI with one fixed model, does scoring the predicted trajectories under model uncertainty raise the upright success rate, shorten the time to the upright, and reduce the angle error?
+  \item Relative to a robust MPPI controller that keeps a fixed uncertainty, does updating that uncertainty during the trial raise the upright success rate, shorten the time to the upright, and reduce the angle error?
+\end{enumerate}
+% style-ignore: MISC03-QUESTION
+The upright region, the time it must be held, the trial count, and the definition of failure, including stops on the shoulder cable limit, are fixed before the hardware trials.
+Testable hypotheses in the form ``controller $X$ outperforms controller $Y$ on metric $Z$'' are stated in Chapter~3, once the controllers and the uncertain quantity are chosen.
+A negative answer to the second or third question is also a result: it shows when the published approach does not improve control of this robot.
+
+\section{Approach}
+\label{sec:intro-approach}
+
+The experimental plant is a remotely driven Acrobot.
+The second link is driven through a belt by a motor on the base, and the first link is passive.
+Joint encoders and a GPU-capable onboard computer support a sampling-based predictive controller inside a 20~ms period.
+The remote-drive kinematics have been confirmed on the hardware: the motor angle follows the sum of the two joint angles.
+
+The control approach stays inside the MPPI family reviewed in Chapter~\ref{chap:lr}.
+A nominal controller rolls out one dynamics model.
+Robust and adaptive variants either keep that model and change the cost, the sampler, or the applied command, or put an estimate of the model error into the rollouts.
+Chapter~3 selects one representative of each place where the error is handled, after the delay, the torque scale, and the friction of the passive joint are measured on the rig.
+Baselines required by the literature include the energy law with a tuned excess on this mechanism~\cite{xin2012rda} and nominal MPPI on a fixed remote-drive model.
+
+Evaluation proceeds in two stages.
+Simulation uses one-at-a-time robustness categories of the kind used for the direct-drive double pendulum~\cite{wiebe2024ram}, as a screen only.
+Hardware trials then compare the selected controllers in randomized order, with a fixed trial count and every failure kept.
+The metrics are the upright success rate, the time to reach the upright region, the angle error, and the per-step computation time.
+
+\section{Contributions and Results}
+\label{sec:intro-contributions}
+
+The planned contributions of the thesis are as follows.
+\begin{enumerate}
+  \item An implementation of robust MPPI for swing-up of a belt-driven Acrobot that runs inside a 20~ms control period on the onboard computer, with reported step timing.
+  \item A controlled hardware comparison of nominal MPPI and at least one robust MPPI variant on that robot, under the same cost and limits, with upright success rate, time to upright, and angle error as metrics.
+  \item An empirical answer to whether updating the model uncertainty during a trial improves those metrics relative to a fixed uncertainty, for the error representation chosen in Chapter~3.
+\end{enumerate}
+% TODO(results): replace the planned deliverables with measured numbers and conditions once Chapter 5 is complete.
+The significance is practical for underactuated arms whose actuation path is not ideal: the thesis shows whether sampling-based predictive control that accounts for model error helps where hand-tuned margins and fixed-model nonlinear model predictive control currently dominate the hardware evidence.
+The results also bound the transfer of robust MPPI methods developed for vehicles to a plant with a passive joint and a belt drive.
+
+\section{Thesis Structure}
+\label{sec:intro-structure}
+
+Chapter~\ref{chap:lr} reviews swing-up of arms with a passive joint and robust or adaptive MPPI, and states the research gap.
+Chapter~3 (Methodology) defines the plant model, the controller variants, the uncertain quantity, and the experimental protocol.
+Chapter~4 (Implementation) describes the software and hardware implementation on the belt-driven Acrobot.
+Chapter~5 (Evaluation and Discussion) reports the simulation and hardware results and answers the research questions.
+Chapter~6 (Conclusion) summarizes the findings, the limits of the study, and directions for further work.
+% Restore Chapter~\ref{chap:...} once those chapters are included again in thesis.tex.

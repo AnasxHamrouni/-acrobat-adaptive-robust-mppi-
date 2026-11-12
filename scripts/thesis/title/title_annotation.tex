@@ -1,0 +1,46 @@
+% Annotation title page, reproducing docs/thesis-templates/BS_Annotation_title_page_2024.docx (Russian only).
+% Data: titledata.tex. Build: scripts/thesis/build_title.sh
+\documentclass[14pt,a4paper]{extarticle}
+\usepackage{tempora}
+\usepackage[T1,T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian,english]{babel}
+\usepackage[left=2.5cm,right=2cm,top=2cm,bottom=2cm]{geometry}
+\usepackage{xcolor}
+\input{titledata}
+
+\definecolor{field}{HTML}{D9D9D9}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\fboxsep}{4pt}
+\newcommand{\plain}{\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000\relax}
+\newcommand{\field}[3]{\colorbox{field}{\parbox[t][#2][t]{#1}{\plain\strut #3}}}
+
+\begin{document}
+\selectlanguage{russian}
+\begin{center}\bfseries
+Автономная некоммерческая организация высшего образования\\
+«Университет Иннополис»\\[0.8cm]
+АННОТАЦИЯ\\
+НА ВЫПУСКНУЮ КВАЛИФИКАЦИОННУЮ РАБОТУ\\
+(БАКАЛАВРСКУЮ РАБОТУ)\\
+ПО НАПРАВЛЕНИЮ ПОДГОТОВКИ\\
+09.03.01 -- «ИНФОРМАТИКА И ВЫЧИСЛИТЕЛЬНАЯ ТЕХНИКА»\\[0.8cm]
+НАПРАВЛЕННОСТЬ (ПРОФИЛЬ) ОБРАЗОВАТЕЛЬНОЙ ПРОГРАММЫ\\
+«ИНФОРМАТИКА И ВЫЧИСЛИТЕЛЬНАЯ ТЕХНИКА»
+\end{center}
+
+\vspace{1.2cm}
+\noindent\parbox[t][2.2cm][t]{1.2cm}{\bfseries Тема}\hspace{0.1cm}%
+\field{14.2cm}{2.2cm}{\bfseries \ThesisTitleRU}
+
+\vspace{1.2cm}
+\noindent\parbox[t][2.2cm][t]{2.2cm}{Выполнил}%
+\field{7.2cm}{2.2cm}{\bfseries \StudentRU}\hspace{0.3cm}%
+\colorbox{field}{\parbox[t][2.2cm][b]{3.0cm}{\raggedleft\color[gray]{0.5}\fontsize{8}{9}\selectfont подпись}}
+
+\vfill
+\begin{center}
+Иннополис, Innopolis, \TitleYear
+\end{center}
+\end{document}

@@ -1,0 +1,1528 @@
+=== PAGE 1 ===
+IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024 1
+From gymnastics to virtual nonholonomic
+constraints: energy injection, dissipation, and
+regulation for the acrobot
+Adan Moran-MacDonald, Member, IEEE , Manfredi Maggiore, Senior Member, IEEE , and Xingbo Wang
+Abstract— In this article we study virtual nonholonomic
+constraints, which are relations between the generalized
+coordinates and momenta of a mechanical system that can
+be enforced via feedback control. We design a constraint
+which emulates gymnastics giant motion in an acrobot, and
+prove that this constraint can inject or dissipate energy
+based on the sign of a design parameter. The proposed
+constraint is tested both in simulation and experimentally
+on a real-world acrobot, demonstrating highly effective en-
+ergy regulation properties and robustness to a variety of
+disturbances.
+Index Terms — energy regulation, virtual nonholonomic
+constraints, acrobot, gymnastics.
+I. I NTRODUCTION
+In gymnastics terminology, a “giant” is the motion a gym-
+nast performs to achieve full rotations around a horizontal bar
+[21]. A gymnast will begin by hanging at rest, then swing
+their legs appropriately to gain energy over time. The authors
+of [23] modelled the gymnast as a variable length pendulum,
+and studied how the pendulum’s length changes as a function
+of the gymnast’s limb angle. Labelling the pendulum length
+by r and the gymnast’s body orientation by θ, they observed
+experimentally that the value ˙r/r has the biggest impact on the
+magnitude of energy injection. After testing several gymnasts
+under a variety of experimental conditions, they discovered
+that the peak value of ˙r/r occurred at the same fixed value
+of ˙θ/θ for all gymnasts. In other words, gymnasts appear to
+move their legs as a function of their body angle and velocity
+when performing giants; doing so allows them to gain energy
+and rotate around the bar.
+While the simplest model of a gymnast is the variable-length
+pendulum, a more realistic model is the two-link acrobot
+(Figure 1). Here, the top link represents the torso while
+the bottom link represents the legs. The acrobot is actuated
+exclusively at the centre joint (the hip). To solve the swingup
+problem, one might begin by designing a leg controller which
+A. Moran-MacDonald (e-mail: adan.moran@mail.utoronto.ca), M.
+Maggiore (e-mail: maggiore@control.utoronto.ca), and X. Wang (e-
+mail: xingbo.wang@utoronto.ca) are with the Department of Electrical
+and Computer Engineering, University of T oronto, ON, Canada. This
+research was supported by the Natural Sciences and Engineering
+Research Council of Canada (NSERC).
+This paper was published in the IEEE T ransactions on Con-
+trol Systems T echnology , vol. 32, issue 1, pp. 47-60, 2024. DOI:
+10.1109/TCST .2023.3294065
+g l
+qu
+lqa
+m
+m
+Fig. 1: A simplified two-link acrobot as a model for a gymnast.
+Image modified from [29].
+provably injects energy into the acrobot, so that the resulting
+motion mimics that of a human performing a giant.
+Previous attempts at acrobot giant generation have involved
+trajectory tracking, partial feedback linearization, or other
+energy-based methods (see [8], [17], [20], [32] ). While all
+these approaches succeed at making the acrobot rotate around
+the bar, none of them use the results of [23]. That is, none
+of these leg controllers track a function of the acrobot’s body
+angle and velocity. In 2016, Wang designed a controller which
+tracked the body angle and an estimate of the velocity, but
+not the velocity itself [29]. His approach was a preliminary
+version of a recent technique know as the method of virtual
+nonholonomic constraints.
+Virtual nonholonomic constraints ( VNHC s) have been used
+for human-robot interaction [2], [24], [27], error-reduction
+on time-delayed systems [28], and they have shown marked
+improvements to the field of bipedal locomotion [3], [6], [9].
+Indeed, they produce more robust walking motion in biped
+robots than other virtual constraints which do not depend on
+velocity [10]. In particular, VNHC s may be capable of injecting
+and dissipating energy from a system in a robust manner,
+all while producing realistic biological motion. The recent
+paper [26] initiates a systematic geometric investigation of
+VNHC s that are affine functions of the configuration velocities.
+Contributions of this article: In this article, we design a
+VNHC which provably injects or dissipates energy into the
+acrobot depending on the sign of a design parameter. The
+proposed constraint produces a human-like giant motion. The
+main result of the paper is presented in Theorems 4 and 5.
+Theorem 4 shows that once the virtual constraint has been
+enforced, for any nonzero “low-energy” initial condition, the
+proposed controller injects energy in the acrobot making it
+exit, in finite time, any compact subset of a certain region of
+arXiv:2410.08653v1  [cs.RO]  11 Oct 2024
+=== PAGE 2 ===
+2 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+the state space where the acrobot oscillates about its pivot point
+without performing full rotations. Theorem 5 handles the case
+when the acrobot is initialized in the complement of the above
+region, and it shows that under a mild assumption on the phys-
+ical parameters, the acrobot is guaranteed to keep increasing
+its energy while performing full rotations about the pivot point.
+By changing the sign of the design parameter, the results of
+Theorems 4 and 5 hold for energy dissipation. By combining
+these energy injection/damping properties, we then propose
+an elementary switching logic to attain approximate energy
+regulation. The results of this paper are demonstrated both
+in simulation and experimentally. The experimental results, in
+particular, demonstrate the robustness of the controller against
+model uncertainty, sensor noise, and a variety of external
+disturbances.
+Related literature: While the focus of this paper is on
+energy injection and dissipation, a closely related concept is
+that of orbital stabilization to a particular energy level set.
+The problem of orbital stabilization has been investigated
+extensively and we mention four main approaches.
+One approach, applicable chiefly to underactuated mechani-
+cal systems with degree of underactuation one, relies on virtual
+holonomic constraints to create a target closed orbit and some
+mechanism to stabilize this orbit. In [25], the mechanical
+system is linearized around the orbit and a linear time-varying
+controller is designed to stabilize it. In [16], the constraint is
+embedded in a one-parameter family, and a dynamic controller
+is designed to adapt the parameter so as to stabilize the target
+orbit.
+A second approach to orbital stabilization, developed in [19]
+and applicable to general control-affine systems, is an adapta-
+tion of the immersion and invariance (I&I) technique of [1].
+In this approach, one seeks a controlled invariant submanifold
+of the state space on which the system has desired oscillator
+dynamics, and designs a feedback controller to stabilize this
+submanifold. The result is a controller that stabilizes some
+closed orbit on the manifold, depending on the initial condi-
+tion. This is in contrast to the approaches in [16], [25] that
+are able to fix the closed orbit to be stabilized.
+A third approach, developed in [31], is an adaptation of
+the passivity-based interconnection and damping assignment
+(IDA) technique of [18] and is applicable to underactuated
+port-Hamiltonian systems. In [31], the authors assume that
+the target closed orbit is contained in a two-dimensional plane
+and present two ways of stabilizing it. The first way relies
+on a modification of energy shaping via IDA in which the
+component of the shaped energy on the plane has a minimum
+at the target closed orbit so that its graph resembles a Mexican
+sombrero. The second way represents the closed orbit as an
+energy level set and assigns the damping matrix in such a way
+that the controller pumps energy when the energy is below the
+target level and damps energy otherwise.
+A final approach, developed in [4], stabilizes homoclinic
+orbits of pendulum-like systems using energy methods and
+Lyapunov-based passivity techniques. The stabilization of a
+homoclinic orbit allows the designer to inject energy in the
+mechanical system, and it typically yields large domains of
+attraction.
+We now place the contributions of this paper in the context
+of the literature just reviewed. It is important to bear in
+mind that the ideas put forth here are limited in scope to the
+acrobot. They are nonetheless notable in that they explore a
+mechanism to pump or dissipate energy that is guaranteed to
+work in a large region of the state space. Theorems 4 and 5
+make this precise. In contrast, many the approaches found in
+the literature and reviewed above yield only local asymptotic
+stabilization of a closed orbit. When it comes to the acrobot
+example, the employment of VNHC s allows one to incorpo-
+rate knowledge about giant maneuvers in gymnastic into the
+control design, something that cannot be easily achieved with
+existing techniques.
+There are similarities between the virtual constraint ap-
+proach and the I&I technique for orbital stabilization proposed
+in [19] in that both approaches seek a controlled invariant
+submanifold on which the closed-loop system exhibits desired
+dynamics. But while in [19] one wishes to obtain oscillator
+dynamics on the submanifold, in this paper we wish to obtain
+expansive or contractive dynamics (depending on the sign of
+a design parameter) which rules out oscillator dynamics.
+In this paper, like in [31], we design a controller for energy
+pumping/damping, but the energy pumping/damping mecha-
+nism proposed here does not arise from any form of energy
+shaping. In particular, it does not arise from an assignment of
+the damping matrix of the closed-loop system.
+Finally, while in [4] the emphasis is typically the stabi-
+lization of a specific energy level set corresponding to the
+homoclinic orbit of an unstable equilibrium, the technique used
+in this paper to inject energy does not involve the stabilization
+of any homoclinic orbit, and as such it does not limit the
+energy level that can be attained.
+Paper organization: In Section II we review the acrobot
+model and formulate the problem investigated in this paper.
+Section III presents a class of simply actuated Hamiltonian
+systems and preliminary notions on VNHC s. In particular, The-
+orem 2 in this section characterizes the constrained dynamics
+arising from a class of VNHC s. This result is then compared
+with existing literature on the subject. Section IV presents the
+proposed VNHC for the acrobot and the two main results of the
+paper, Theorems 4 and 5 mentioned earlier. Sections V and VI
+present simulations and experimental results. Section VII
+presents the proof of Theorems 4 and 5, and Section VIII
+presents concluding remarks.
+Notation: We use the following notation and terminology
+in this article. The n× n identity matrix is denoted In,
+and the n×m matrix of zeros is denoted 0n×m. A matrix
+A ∈ Rn×m is right semi-orthogonal if AAT = In and is
+left semi-orthogonal if ATA = Im. For A ∈ Rn×m and
+B ∈ Rp×m, we define [A;B] ∈ R(n+p)×m as the matrix
+obtained by stacking A on top of B. Given σ1,...,σ n∈ R,
+we define diag (σ1,...,σ n)∈ Rn×n as the diagonal matrix
+whose value at row i, column i is σi. For T > 0, the set of
+real numbers modulo T is denoted [R]T , with [R]∞ := R.
+The gradient of a matrix-valued function A : Rm→ Rn×n
+is the block matrix of stacked partial derivatives, ∇xA :=
+[∂A/∂x 1;··· ;∂A/∂xm]∈ Rnm×n. Given two matrices A∈
+Rn×m andB∈ Rr×s, the Kronecker product (see [22]) is the
+=== PAGE 3 ===
+MORAN-MACDONALD et al.: FROM GYMNASTICS TO VIRTUAL NONHOLONOMIC CONSTRAINTS: ENERGY INJECTION, DISSIP A TION, AND REGULA TION FOR
+THE ACROBOT 3
+matrix A⊗B∈ Rnr×ms defined as
+A⊗B =
+
+
+A1,1B ··· A1,mB
+... ... ...
+An,1B ··· An,mB
+
+. (1)
+The Poisson bracket [13] between the functions f(q,p ) and
+g(q,p ) is
+[f,g ] :=
+nX
+i=1
+∂f
+∂pi
+∂g
+∂qi
+− ∂f
+∂qi
+∂g
+∂pi
+. (2)
+The Kronecker delta δj
+i is 1 ifi =j and 0 otherwise. Finally,
+we say a function ∆(I) is O(I2) if limI→0 ∆(I)/I = 0.
+II. P ROBLEM FORMULATION
+We will use the simplified acrobot model in Figure 1, where
+we assume the torso and leg rods are of equal length l with
+equal point masses m at the tips. The acrobot’s configuration
+is described in generalized coordinates q = (qu,qa) on the
+configuration manifoldQ = S1× S1, where qu is unactuated
+andqa is actuated. We ignore dissipative forces in this model.
+In what follows, we denote bycu := cos(qu),ca := cos(qa),
+and cua := cos(qu + qa); likewise, su := sin(qu), sa :=
+sin(qa), and sua := sin(qu +qa).
+The acrobot has inertia matrix M, potential function V
+(with respect to the horizontal bar), and input matrix B given
+as follows:
+M(q) =
+ml2 (3 + 2ca) ml2 (1 +ca)
+ml2 (1 +ca) ml2
+
+, (3)
+V (q) =−mgl (2cu +cua), (4)
+B = [0; 1]. (5)
+For reasons that will become clear later in this article, we use
+Hamiltonian mechanics to derive the dynamics of the acrobot.
+To this end, recalling the partitioning q = (qu,qa), we define
+the conjugate of momenta, p = (pu,pa) = M(q) ˙q and the
+Hamiltonian function
+H(q,p ) = 1
+2pTM−1(q)p−mgl (2cu +cua). (6)
+The dynamics of the acrobot with Hamiltonian function (6)
+are
+˙q =M−1(q)p,
+˙pu =−mgl (2su +sua),
+˙pa =−1
+2pT∇qaM−1(q)p−mglsua +τ,
+(7)
+where τ, the control input, is the hip joint torque affecting
+only the dynamics of pa.
+Our goal is to design a smooth function f : S1× R→
+S1 such that the relation qa = f(qu,pu) for system (6) can
+be enforced asymptotically via feedback control (in Section
+III we call this a virtual nonholonomic constraint). We will
+further require that the dynamics of the acrobot, when the
+relation holds, gain or lose energy in a sense that will be
+defined precisely in Section IV-A.
+III. P RELIMINARIES ON VNHCS
+Before embarking on the design problem, we must sum-
+marize the relevant theory of VNHC s for a class of mechan-
+ical systems we call “simply actuated Hamiltonian systems”.
+Although the results in Section III-B do not appear in the
+literature in the same form, we will show that they are a special
+case of results that appeared in [9].
+A. Simply Actuated Hamiltonian Systems
+Consider a mechanical system modelled with generalized
+coordinatesq = (q1,...,q n) on a configuration manifoldQ =
+[R]T1×···× [R]Tn, where Ti = 2π if qi is an angle and
+Ti =∞ ifqi is a displacement. The corresponding generalized
+velocities are ˙q = ( ˙q1,..., ˙qn)∈ Rn.
+Suppose this system has Lagrangian L(q, ˙q) =
+1/2 ˙qTD(q) ˙q−P (q), where the potential energy P :Q→ R
+is smooth, and the inertia matrix D :Q→ Rn×n is smooth
+and positive definite for all q∈Q . The conjugate momentum
+to q is the vector p := ∂L/∂ ˙q = D(q) ˙q∈ Rn. As per [13],
+the Hamiltonian of the system in (q,p ) coordinates is
+H(q,p ) = 1
+2pTD−1(q)p +P (q), (8)
+with dynamics
+(
+˙q =∇pH,
+˙p =−∇qH +Bτ, (9)
+where τ∈ Rk is a vector of generalized input forces and the
+input matrix B∈ Rn×k is assumed to be constant and of full
+rank k. If k < n, we say the system is underactuated with
+degree of underactuation (n−k).
+Using the matrix Kronecker product, it is easy to show that
+(9) expands to
+(
+˙q =D−1(q)p,
+˙p =− 1
+2(In⊗pT)∇qD−1(q)p−∇qP (q) +Bτ.
+Because τ is transformed by B, it is not obvious how any
+particular input force τi affects the system.
+WhenQ = Rn, one may define a canonical coordinate
+transformation of (8) which decouples the input forces. To
+define this transformation we will make use of the following
+lemma1.
+Lemma 1: There exists a nonsingular matrix ˆT∈ Rk×k so
+that the regular feedback transformation
+τ = ˆT ˆτ
+has a new input matrix ˆB for ˆτ which is left semi-orthogonal.
+Proof: Since B is constant and full rank, it has a
+singular value decomposition B = U TΣV where Σ =
+[diag (σ1,...,σ k) ;0(n−k)×k], σi > 0, and U ∈ Rn×n,
+V ∈ Rk×k are unitary matrices [5]. Defining T =
+diag (1/σ1,..., 1/σk) and assigning the regular feedback
+transformationτ =VT ˆτ yields a new input matrix ˆB =BVT
+for ˆτ such that ˆBT ˆB =T TΣTΣT =Ik.
+1Lemma 1 and Theorem 1 are obvious, but we include their proofs for
+completeness.
+=== PAGE 4 ===
+4 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+In light of Lemma 1, there is no loss of generality in
+assuming that the input matrix B is left semi-orthogonal,
+which means that BT is right semi-orthogonal. Now, let B :=
+[B⊥;BT] whereB⊥∈ R(n−k)×k is a full-rank left annihilator
+ofB, i.e., B⊥B = 0(n−k)×k. Since B is constant, such a B⊥
+exists and B is invertible.
+The following theorem requires that Q = Rn so that the
+coordinate transformation is well defined.
+Theorem 1: For the Hamiltonian system (8) with config-
+uration manifold Q = Rn, the coordinate transformation
+(˜q, ˜p) =
+ 
+BT)−1q, Bp
+
+is a canonical transformation. The
+resulting Hamiltonian function is
+H(˜q, ˜p) = 1
+2 ˜pTM−1(˜q)˜p +V (˜q), (10)
+and the associated Hamiltonian dynamics are
+˙˜q =M−1(˜q)˜p,
+˙˜p =−1
+2(In⊗ ˜pT)∇˜qM−1(˜q)˜p
+−∇ ˜qV (˜q) +
+0(n−k)×k
+Ik
+
+τ,
+(11)
+where M−1(˜q) := ( BT)−1D−1(BT˜q)B−1 and V (˜q) :=
+P (BT˜q).
+Proof: Since B is constant, this transformation satisfies
+∂˜qi/∂pj = ∂ ˜pi/∂qj = 0 for all i,j ∈ {1,...,n }. This
+implies the Poisson brackets [˜qi, ˜qj] and [˜pi, ˜pj] are both zero.
+Then, one can show that [˜pi, ˜qj] = ( BT)−1
+i (BT)j = δj
+i . By
+(45.10) in [13], this is a canonical transformation and the new
+Hamiltonian is H(BT˜q, B−1˜p). Finally, since ˙˜p = B ˙p, the
+input matrix for the system in (˜q, ˜p) coordinates is BB =
+[0(n−k)×k;Ik], which proves the theorem.
+We call the (˜q, ˜p) coordinates simply actuated coordinates ,
+and we call any Hamiltonian system of the form (11) a simply
+actuated Hamiltonian system . The first (n−k) configuration
+variables in ˜q, labelled qu, are the unactuated coordinates ;
+the remaining k configuration variables, labelled qa, are the
+actuated coordinates. The corresponding (pu,pa) in ˜p are the
+unactuated and actuated momenta, respectively.
+In this article we focus on the acrobot which, despite having
+a configuration manifold which is not Rn, is already a simply
+actuated Hamiltonian system.
+B. Virtual Nonholonomic Constraints
+Griffin and Grizzle [6] were the first to define relative
+degree two nonholonomic constraints which can be enforced
+through state feedback. Horn et al. extended their results in
+[9] to derive the constrained dynamics for a certain class
+of mechanical systems. Hamed and Ames [7] then found
+an explicit representation of these constrained dynamics for
+VNHC s with a specific form. All these researchers made use
+of the unactuated conjugate momentum, but they developed
+their results in the Lagrangian framework. In particular, they
+focused on Lagrangian systems with degree of underactuation
+one. The recent paper [26] has initiated a systematic geometric
+investigation of VNHC s that are affine functions of the config-
+uration velocities. The ones used in this paper are nonlinear
+functions of the configuration velocities.
+We will now present a special case of [9] for simply actuated
+Hamiltonian systems, so that the theory we apply to the
+acrobot is provided in its clearest form. After we finish this
+summary we will clarify the relationship between our material
+and that of [7], [9].
+The rest of this section refers to the simply actuated system
+(10). For simplicity of notation, we relabel (˜q, ˜p) to (q,p ). We
+assume henceforth that (q,p )∈Q× Rn.
+Definition 1: A virtual nonholonomic constraint (VNHC ) of
+order k is a relation h(q,p ) = 0 where h :Q× Rn→ Rk is
+C2, rank ([dhq, dhp]) = k for all (q,p )∈ h−1(0), and there
+exists a feedback controller τ(q,p ) rendering the constraint
+manifold Γ invariant, where
+Γ ={(q,p )|h(q,p ) = 0,dhq ˙q +dhp ˙p = 0}. (12)
+The constraint manifold is a 2(n−k)-dimensional closed
+embedded submanifold of Q× Rn. A VNHC thereby allows
+us to study a reduced-order model of the system: it reduces
+the original 2n differential equations to 2(n−k) equations. In
+particular, if the mechanical system has degree of underactu-
+ation one, i.e., k = (n− 1), the constraint manifold is always
+two-dimensional.
+In order to enforce the constraint h(q,p ) = 0 , we want to
+asymptotically stabilize the set Γ. To see when this is possible,
+let us define the error output e = h(q,p ). If any component
+ofei has relative degree 1, we may not be able to stabilize Γ:
+we can always guarantee ei→ 0, but not necessarily ˙ei→ 0.
+It is for this reason that we define the following special type
+of VNHC .
+Definition 2: A VNHC h(q,p ) = 0 of order k is regular if
+system (11) with output e =h(q,p ) has vector relative degree
+{2, 2...., 2} everywhere on the constraint manifold Γ.
+The reader is referred to [11] for the definition of vector
+relative degree. The authors of [6], [9] observed that relations
+which use only the unactuated conjugate momentum often
+have vector relative degree {2,..., 2}. Indeed, we shall now
+prove that regular constraints cannot depend on the actuated
+momentum.
+To ease notation in the rest of this section, we use the
+following shorthand:
+A(q,pu) :=dhq(q,pu)M−1(q), (13)
+M(q,p ) := (In−k⊗pT)∇quM−1(q). (14)
+Theorem 2: A relation h(q,p ) = 0 for system (10) is a
+regular VNHC of order k if and only if dhpa = 0k×k and the
+decoupling matrix
+H(q,p ) :=
+ 
+A(q,pu)−dhpuM(q,p )
+0(n−k)×k
+Ik
+
+, (15)
+is invertible everywhere on the constraint manifold Γ.
+Proof: Let e = h(q,p ) ∈ Rk. If dhpa ̸= 0k×k for
+some (q,p )∈ Γ, then τ appears in ˙e and the VNHC is not of
+relative degree {2,..., 2}. Suppose now that dhpa = 0k×k.
+Then ˙e = A(q,pu)p− dhpu (1/2M(q,p )p +∇quV (q)).
+Taking one further derivative provides ¨e = ( ⋆) −
+dhpu (1/2 d/dt (M(q,p )p))+A(q,pu)[0(n−k)×k;Ik]τ, where
+(⋆) is a continuous function of q and p. One can fur-
+ther show that dhpu (1/2 d/dt (M(q,p )p)) = ( ⋆) +
+=== PAGE 5 ===
+MORAN-MACDONALD et al.: FROM GYMNASTICS TO VIRTUAL NONHOLONOMIC CONSTRAINTS: ENERGY INJECTION, DISSIP A TION, AND REGULA TION FOR
+THE ACROBOT 5
+dhpuM(q,p )[0(n−k)×k;Ik]τ. Hence, ¨e has the form ¨e =
+E(q,p ) +H(q,p )τ for appropriate E. From the definition of
+regularity, the VNHC h is regular when e is of relative degree
+{2,..., 2}, which is true if and only if the matrix H(q,p )
+premultiplying τ is nonsingular. This proves the theorem.
+Under additional mild conditions (see [14]), the constraint
+manifold associated with a regular VNHC of order k can
+be asymptotically stabilized by the input-output feedback
+linearizing controller
+τ(q,p ) =−H−1(q,p ) (E(q,p ) +kpe +kd ˙e), (16)
+where kp,kd > 0 are control parameters which can be tuned
+on the resulting error dynamics ¨e =−kpe−kd ˙e.
+In Section IV we will enforce a regular constraint on the
+acrobot of the form h(q,p ) = qa− f(qu,pu), where the
+actuators track a function of the unactuated variables. Regular
+constraints of this form always meet the mild conditions from
+[14], and hence we can stabilize the constraint manifold using
+(16). Sinceqa is constrained to be a function of the unactuated
+variables, intuition tells us the constrained dynamics should be
+parameterized by (qu,pu). Unfortunately, ˙qu depends on pa,
+and for general systems one cannot solve explicitly for pa in
+terms of (qu,pu) because the ˙p dynamics contain the coupling
+term (In⊗pT)∇qM(q)p. We now introduce an assumption
+which allows us to solve for pa as a function of (qu,pu),
+which in turn allows us to explicitly solve for the constrained
+dynamics.
+Assumption 1: The inertia matrix does not depend on the
+unactuated coordinates, i.e., ∇quM(q) = 0n(n−k)×n.
+Theorem 3: Let H be a Hamiltonian system in simply
+actuated form (10) satisfying Assumption 1. Let h(q,pu) =
+qa−f(qu,pu) be a regular VNHC of order k with constraint
+manifold Γ. Then the constrained dynamics are given by
+˙qu =
+
+I(n−k) 0(n−k)×k
+
+M−1(q)p
+˙pu =−∇quV (q)
+ qa =f(qu,pu)
+pa =g(qu,pu)
+, (17)
+where
+g(qu,pu) :=
+
+A(q,pu)
+0(n−k)×k
+Ik
+−1
+·
+
+dhpu∇quV (q)−
+A(q,pu)
+ I(n−k)
+0k×(n−k)
+
+pu
+
+qa=f(qu,pu)
+. (18)
+Proof: Setting e = h(q,pu) and using Assumption
+1, we find that ˙e = A(q,pu)p − dhpu∇quV (q).
+Notice that A(q,pu)p = A(q,pu)[0(n−k)×k;Ik]pa +
+A(q,pu)[In−k; 0k×(n−k)]pu. Since h(q,pu) is regular,
+A(q,pu)[0(n−k)×k;Ik] is invertible. Taking e = ˙e = 0 ,
+solving for pa, and setting qa = f(qu,pu) completes the
+proof.
+Comparison with existing virtual constraint literature :
+Horn et al. provide the constrained dynamics for VNHC s in
+[10]. Their assumption H2 is what we call regularity, and our
+requirement that one can solve forqa =f(qu,pu) on Γ implies
+their assumption H3 holds true. Constraints of this form are
+used by Hamed and Ames in [7]. In fact, one can show
+that the constrained dynamics (17) are exactly the constrained
+dynamics in [7, Eqn. (9)], which coincide with [9, Eqn. (17)]
+when one chooses the special case θ1 = qu and θ2 = pu.
+The only real distinction between this section and the work
+of [7], [9] is that our constrained dynamics are derived in the
+Hamiltonian framework.
+IV. T HE PROPOSED ACROBOT VNHC
+The goal in this article is to design a VNHC which injects
+energy into the acrobot by means of a giant-like motion.
+Recall that the acrobot in Figure 1 has dynamics given by
+(6), repeated here for convenience:
+
+
+
+˙q =M−1(q)p,
+˙pu =−mgl (2su +sua),
+˙pa =− 1
+2pT∇qaM−1(q)p−mglsua +τ.
+Since the control input τ only affects the actuated momen-
+tum, the system above is already in simply actuated form. Its
+state space is S1×S1×R×R. We can therefore apply the theory
+from Section III to design a VNHC of the form qa =f(qu,pu)
+(i.e., a VNHC h(q,pu) =qa−f(qu,pu) = 0). Since we need
+the VNHC to be regular, the following proposition will be
+useful.
+Proposition 1: Any relation qa = f(pu) with f ∈
+C2 
+R; S1
+is a regular VNHC of order 1 for the acrobot in
+(6).
+Proof: The decoupling matrix (15) for the acrobot
+evaluates to ((1+ca)∂quf(qu,pu)+(3+2 ca))/(ml2(2−c2
+a)).
+Since ∂quf = 0, this function is positive for all values of qa,
+and hence is full rank 1 everywhere on the constraint manifold.
+To design the VNHC , we begin by examining a person on
+a seated swing. The person extends their legs when the swing
+moves forward, and retracts their legs when the swing moves
+backward. As the swing gains speed, the person leans their
+body while extending their legs higher, thereby shortening the
+distance from their centre of mass to the pivot and adding
+more energy to the swing [30].
+Now imagine the person’s torso is affixed to the swing’s
+rope so they are always upright. Imagine further that the swing
+has no seat, allowing the person to extend their legs beneath
+them. This position is identical to that of a gymnast on a bar.
+The acrobot’s legs are rigid rods which cannot retract,
+so we emulate the person on a swing by pivoting the legs
+toward the direction of motion. Since a person lifts their legs
+higher at faster speeds, the acrobot’s legs should pivot to
+an angle proportional to the swing’s speed. A real gymnast
+cannot swing their legs in full circles, though they are usually
+flexible enough to raise them parallel to the floor; hence,
+the VNHC must restrict the leg angle qa to lie in [−Qa,Qa]
+for some Qa ∈ [π
+2,π [. Because the direction of motion is
+entirely determined by pu, one VNHC which emulates this
+process is qa = ¯qa arctan(Ipu), displayed in Figure 2. Here,
+¯qa∈ ]0, 2Qa/π] and I∈ R are design parameters.
+This constraint does not perfectly recreate giant motion,
+during which the gymnast’s legs are almost completely ex-
+tended [21]. It instead pivots the legs partially during rotations.
+However, the behaviour is similar enough that this constraint
+=== PAGE 6 ===
+6 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+−¯qaπ
+2
+¯qaπ
+2
+pu
+qa
+Fig. 2: The acrobot constraint qa = ¯qa arctan(Ipu).
+will still inject energy into the acrobot. The final VNHC is
+h(q,p ) =qa− ¯qa arctan(Ipu). (19)
+Recall that (qu,pu) denote the angle and momentum of
+the acrobot’s torso. By Theorem 3, the constrained dynam-
+ics arising from the VNHC (19) are parameterized fully by
+(qu,pu)∈ S1× R. Here, (18) reduces to
+g(qu,pu) = (1 +ca)pu
+ml2(3 + 2ca)−mgl¯qaI(2−c2
+a)(2su +sua)
+(3 + 2ca)(1 +I2p2u) ,
+and the constrained dynamics (17) are
+(
+˙qu = (1+I 2p2
+u)pu+m2gl3¯qaI(2su+sua)(1+ca)
+ml2(1+I 2p2u)(3+2ca) ,
+˙pu =−mgl(2su +sua),
+(20)
+subject toqa = ¯qa arctan(Ipu). In what follows, we denote by
+x = (qu,pu) the state of the constrained dynamics (20), and
+byx(t,x 0) the solution of (20) at time t with initial condition
+x(0) = x0. We let x([a,b ],x 0) denote the set {x(t,x 0) : t∈
+[a,b ]}.
+A. Energy Injection and Dissipation with the Proposed
+VNHC
+Suppose for a moment that I = 0 in (19), i.e., that the legs
+stay fully extended. The acrobot becomes a nominal pendulum
+with two masses, whose total mechanical energy is
+E(qu,pu) := p2
+u
+10ml2 + 3mgl(1− cos(qu)). (21)
+The function E(qu,pu) is a first integral for the constrained
+dynamics (20), i.e., each solution of the constrained dynamics
+is confined to a level set of E, and each orbit not con-
+taining equilibria is a connected component of a level set
+of E. Given scalars R and R1 < R2, and letting # ∈ {
+“<”,“≤”,“>”,“≥”}, we define the following sets (see Fig-
+ure 3):
+ER :={(qu,pu) :E(qu,pu) =R},
+E#R :={(qu,pu) :E(qu,pu)#R},
+E[R1,R2] :={(qu,pu) :R1≤E(qu,pu)≤R2}.
+(22)
+−π π
+ER
+P0 qu
+pu
+(a) The set E≤R with 0 <
+R < ¯R and an oscillation gain-
+ing energy.
+−π π
+ER1
+ER2
+Pr
+Pr
+qu
+pu
+(b) The set E[R1,R2], with
+¯R < R 1 < R 2, and a rotation
+gaining energy.
+Fig. 3: Oscillations and rotations gaining energy.
+Letting ¯R :=E(π, 0), solutions initialized in the interior of
+the set E≤ ¯R correspond to oscillations of the pendulum, i.e.,
+rocking motions where the pendulum does not perform full
+revolutions. On the other hand, for each R > ¯R, solutions
+initialized in the interior of the set E[ ¯R,R] correspond to
+rotations of the pendulum, i.e., full revolutions around the
+pivot point.
+Now consider the case I ̸= 0 , i.e., when the acrobot is
+not fully extended. The constrained dynamics (20) are no
+longer Hamiltonian, and their solutions are no longer confined
+to level sets of E. In what follows, we will show that the
+orbits of the constrained dynamics roughly speaking gain
+energy or lose energy depending on the sign of the design
+parameter I. To be more precise in describing this energy
+injection or dissipation property, we next define what is an
+oscillation or a rotation gaining or losing energy. Intuitively,
+oscillations gaining energy correspond to rocking motions of
+the torso with increasing amplitude, while rotations gaining
+energy correspond to full revolutions with increasing speed.
+Figure 3 illustrates these concepts.
+We define two Poincar ´e sections,
+Po :={(qu,pu)∈E< ¯R :qu > 0,pu = 0}
+Pr :={(qu,pu)∈E> ¯R :qu = 0}.
+Consider a solution x(t,x 0) of the constrained dynamics (20).
+We say thatx(t,x 0) is an oscillation over [0, ¯t] ifx([0, ¯t],x 0)∩
+Po is a discrete set, i.e., a set of isolated points. Similarly,
+x(t,x 0) is a rotation over [0, ¯t] ifx([0, ¯t],x 0)∩Pr is a discrete
+set. The isolated points mentioned above represent consecutive
+crossings of the Poincar ´e sectionsPo andPr by the solution
+x(t,x 0) at times ti
+o, ti
+r, where ti
+o,r <t i+1
+o,r .
+Letting xi
+o(x0) := x(ti
+o,x 0) and xi
+r(x0) := x(ti
+r,x 0), we
+say that an oscillation over [0, ¯t] gains energy (respectively,
+loses energy) if the sequence {∥xi
+o(x0)∥} is monotonically
+increasing (respectively, monotonically decreasing) with i.
+Similarly, a rotation over [0, ¯t] gains energy (respectively,
+loses energy) if the sequence {∥xi
+r(x0)∥} is monotonically
+increasing (respectively, monotonically decreasing) with i.
+The next theorem states that if the design parameter I in
+the VNHC (19) is chosen small enough, then the constrained
+dynamics have oscillations gaining or losing energy, depending
+on the sign of I.
+Theorem 4 (oscillations gaining/losing energy): Consider
+the constrained dynamics in (20). For each R1 <R 2∈ ]0, ¯R[,
+=== PAGE 7 ===
+MORAN-MACDONALD et al.: FROM GYMNASTICS TO VIRTUAL NONHOLONOMIC CONSTRAINTS: ENERGY INJECTION, DISSIP A TION, AND REGULA TION FOR
+THE ACROBOT 7
+there exists I⋆ > 0 such that for each I∈ ]0,I⋆] (respectively,
+I∈ [−I⋆, 0[) and x0∈E[R1,R2], there exists ¯t≥ 0 such that
+x(¯t,x 0)∈ ER2 (respectively, x(¯t,x 0)∈ ER1), and x(t,x 0)
+is an oscillation gaining energy (respectively, losing energy)
+over [0, ¯t].
+Proof: See Section VII.
+The next result concerns rotations. In preparation for the
+theorem statement, we define
+b(r,θ ) :=
+5C
+
+C
+¯qa
+ 
+18s2
+θ + 30cθ(1−cθ)
+
+−cθr2
+
+|r|
+p
+r2− 30m2gl3(1−cθ)
+,
+with C =m2gl3¯qa, and S(r) :=
+2πR
+0
+b(r,θ )dθ.
+Theorem 5 (rotations gaining/losing energy): Consider the
+constrained dynamics in (20), and fix R1,R 2 such that ¯R <
+R1 < R2. Suppose there exists ε > 0 such that S(r)≥ ε
+for all r∈ [(10ml2R1)1/2, (10ml2R2)1/2]. Then there exists
+I⋆ > 0 such that, for each I ∈ ]0,I⋆] (respectively, I ∈
+[−I⋆, 0[) and x0 ∈ E[R1,R2], there exists ¯t ≥ 0 such that
+x(¯t,x 0)∈ ER2 (respectively, x(¯t,x 0)∈ ER1), and x(t,x 0)
+is a rotation gaining energy (respectively, losing energy) over
+[0, ¯t].
+Proof: See Section VII.
+Remark 1: Theorem 4 concerning oscillations gaining/lo-
+sing energy states that for any set of physical parameters, the
+acrobot constrained by (19) will gain enough energy to exit (in
+finite time) a level set of the function E arbitrarily close to the
+boundary E ¯R separating oscillations from rotations, provided
+the parameter I in (19) is chosen small enough. The result is
+semiglobal relative to the set E< ¯R in that energy gain can be
+achieved on any compact subsetE[R1,R2] ofE< ¯R by a suitably
+small I. Vice versa, for small negativeI, the oscillations will
+lose energy on any compact subset E[R1,R2] of E< ¯R.
+Theorem 5 concerning rotations relies on an assumption on
+the function S(r) which depends on the physical parameters
+of the acrobot, as well as the design parameter ¯qa. The result
+is otherwise analogous to Theorem 4.
+Remark 2: The theorems above state that under certain
+conditions, if the design parameter I is chosen small enough
+then the acrobot will exhibit oscillations and rotations gaining
+energy. The oscillations will exit a compact subset of E< ¯R in
+finite time, while the rotations will exit a compact subset of
+E> ¯R. Will the oscillations gaining energy eventually turn into
+rotations gaining energy? The theorem does not answer this
+question, but extensive simulations and physical experiments
+presented below suggest that the answer is yes.
+B. Energy Regulation
+One can apply the results of Theorems 4 and 5 towards
+energy regulation; that is, one can stabilize oscillations or
+rotations by appropriately toggling between injection and
+dissipation VNHC s, which can be achieved by changing the
+sign of I in (19).
+Rotation Regulation : choose a desired rotation rate pdes >
+0 and a hysteresis value δ∈ [0, 1] such that (1−δ)pdes >p
+60m2gl3. Each time the orbit crosses the pu-axis (i.e. when
+qu = 0), the supervisor changes which VNHC is enforced as
+follows:
+• If|pu|< (1−δ)pdes, enable the injection VNHC by setting
+I >0 in (19).
+• If|pu| > (1 +δ)pdes, enable the dissipation VNHC by
+replacing I >0 with−I <0 in (19).
+• If (1−δ)pdes≤|pu|≤ (1 +δ)pdes, extend the leg fully
+by setting qa = 0. In simulation we assume this can be
+done instantaneously, though in practice this takes time.
+All orbits of the acrobot initialized inE< ¯R must cross thepu
+axis. The procedure above exploits this observation to stabilize
+a rotation even if the acrobot is initialized in E< ¯R, although
+in this case we do not offer a theoretical guarantee (see
+Remark 2). While the above supervisor is designed to regulate
+a rotation rate, it does not impose the rotation direction.
+Oscillation Regulation : Choose a desired oscillation angle
+qdes∈ ]0,π [ and, to avoid infinite switching, a hysteresis value
+δ∈ [0,π/q des− 1]. An orbit in the (qu,pu)-plane will either
+cross the qu axis if the orbit corresponds to a rocking motion,
+or it will cross the line |qu| = π if the orbit corresponds to
+a full revolution. When either of these occur, the supervisor
+does the following:
+• If|qu|< (1−δ)qdes, enable the injection VNHC .
+• If|qu|> (1 +δ)qdes, enable the dissipation VNHC .
+• If (1−δ)qdes≤|qu|≤ (1 +δ)qdes, keep the leg extended
+at qa = 0. This can be done continuously since qa = 0
+when pu = 0.
+Note that by the choice of δ, if the supervisor kicks in when
+|qu| =π (i.e., when the robot is rotating) then the supervisor
+will automatically enable the dissipation VNHC .
+V. S IMULATION RESULTS
+In Section VI we will test the VNHC (19) on a physical
+acrobot. While the acrobot model used for the theoretical
+development assumes point-masses and links of equal lengths,
+the physical acrobot has distributed mass and unequal lengths.
+In preparation for the experiments, in this section we simulate
+the proposed VNHC controller on a more accurate acrobot
+model, depicted in Figure 4, with distributed mass and unequal
+link lengths. Let
+m11(q) :=mal2
+u + 2malulca cos(qa) +mal2
+ca +mul2
+cu
++Ju +Ja,
+m12(q) :=mal2
+ca +malulca cos(qa) +Ja,
+m22(q) :=mal2
+ca +Ja,
+where Ju and Ja are the moments of inertia of the torso and
+leg links respectively, and all other parameters are illustrated
+in Figure 4. The distributed mass acrobot has inertia matrix
+M(q) =
+
+m11(q) m12(q)
+m12(q) m22(q)
+
+,
+and potential function
+V (q) =g
+ 
+malca(1−cua) + (malu +mulcu)(1−cu)
+
+.
+Theorems 4 and 5 make use of the mechanical energy (21)
+of the nominal pendulum obtained by setting I = 0 in (19).
+=== PAGE 8 ===
+8 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+g
+mu
+lcu
+lu
+qu
+ma
+lca
+la
+qa
+Fig. 4 : The distributed mass acrobot model, represented by
+two weighted rods differing in both length and mass.
+T ABLE I: Physical parameters for the real acrobot.
+mu ma lu la lcu lca Ju Ja g
+(kg) (kg) (m) (m) (m) (m) (kg ·m2) (kg ·m2) (m/s 2)
+0.2112 0.1979 0.148 0.145 0.073 0.083 0.00129 0.00075 9.81
+Using the parameters in Table I and the inertia matrix and
+potential function given above, we get the mechanical energy
+of the nominal pendulum with I = 0:
+E(qu,pu)≈ 396.5501p2
+u + 0.5997(1− cos(qu)).
+This is the function we use in interpreting the simulation
+results presented next.
+We will now simulate the effects of constraining the phys-
+ical acrobot with the VNHC (19), thereby demonstrating that
+VNHC s are robust to model mismatch. According to Theo-
+rems 4 and 5, the control parameter I must be “small” for the
+VNHC (19) to inject (or dissipate) energy into the simplified
+acrobot. The theorems do not specify how small |I| must be;
+while we could make it arbitrarily small in simulations, we
+will eventually implement this VNHC on a physical testbed
+where|I| must be large enough to overcome friction.
+Setting ¯qa = 1, we experimentally determined that|I| = 10
+is a viable control parameter, so this is the value we will use for
+all simulations and experiments. In other words, the injection
+VNHC is (19) with I = 10 while the dissipation VNHC is (19)
+with I =−10.
+A. Energy Injection
+In simulation, we stabilized the injection VNHC for the
+acrobot using the controller (16). We initialized the acrobot
+on the constraint manifold with initial condition (qu,pu) =
+(π/32, 0) and simulated the constrained system for30 seconds.
+The resulting orbit is plotted in Figure 5.
+The level set E ¯R, with ¯R = E(π, 0), is outlined in black.
+Recall that this level set is the boundary between oscillations
+and rotations of the nominal pendulum. The points where the
+orbit exits E ¯R are marked with black asterisks, with the final
+departure marked by a red asterisk. Interestingly, the choice
+of I is large enough that we observe significant differences
+between the nominal pendulum and the constrained dynamics:
+E ¯R intersects the pu-axis at |pu|≈ 0.17, yet the constrained
+acrobot begins rotating once it hits the pu-axis at|pu|≈ 0.16.
+This indicates that higher values of I enable the acrobot to
+Fig. 5: A simulation of the acrobot gaining energy.
+Fig. 6: Monte Carlo simulation for energy injection.
+gain energy faster and begin rotating sooner, so long as the
+actuator does not saturate.
+To verify numerically that the acrobot would consistently
+achieve rotations, we ran a Monte-Carlo [15] simulation where
+we initialized the acrobot randomly inside the sublevel set
+n
+(qu,pu)∈ S1× R|E(qu,pu)≤E
+π
+32, 0
+o
+,
+and measured how long it took to begin rotating. The results
+in Figure 6 show that the acrobot always rotated within 20–40
+seconds.
+B. Energy Dissipation
+In simulation, we stabilized the dissipation VNHC and ini-
+tialized the acrobot on the constraint manifold with a rotation
+(qu,pu) = (0, 0.18). We simulated the constrained system for
+30 seconds and plotted the resulting orbit in Figure 7. As
+expected, the acrobot slows down over time. We highlight the
+locations where the orbit crossed the setE ¯R by black asterisks,
+with the final crossing in red. After this final crossing, the
+acrobot ceased rotating and its oscillations decayed to zero.
+C. Oscillation Regulation
+Recall from Section IV-B that one can use a supervisor
+to stabilize oscillations by appropriately toggling between
+injection and dissipation VNHC s whenever the orbit of the
+=== PAGE 9 ===
+MORAN-MACDONALD et al.: FROM GYMNASTICS TO VIRTUAL NONHOLONOMIC CONSTRAINTS: ENERGY INJECTION, DISSIP A TION, AND REGULA TION FOR
+THE ACROBOT 9
+Fig. 7: A simulation of the acrobot dissipating energy.
+(a) Stabilizing an oscillation from
+below.
+(b) Stabilizing an oscillation from
+above.
+Fig. 8: Using a supervisor to stabilize the oscillation with peak
+angle qdes = π/2. The desired oscillation is depicted with a
+solid black line.
+acrobot crosses the qu-axis. Figure 8 shows the supervisor
+stabilizing an oscillation with body angle qdes = π/2 and a
+5% hysteresis, meaning δ = 0.05. The supervisor reevaluated
+its choice of VNHC at each black asterisk; the red contour
+corresponds to the part of the orbit where the supervisor kept
+the leg extended, because the oscillation was within tolerance
+of qdes. The solid black line is the desired oscillation, and the
+dashed black lines show the hysteresis around that orbit.
+In Figure 8a the acrobot was initialized at (qu,pu) =
+(π/32, 0); here the supervisor injected energy to stabilize the
+desired orbit. In Figure 8b the acrobot was initialized at the
+rotation (qu,pu) = (0, 0.19); note that the supervisor is first
+enabled at the line |qu| =π and dissipates energy. Eventually
+the acrobot begins a rocking motion and the supervisor is
+enabled again each time the acrobot hits the qu-axis. The
+supervisor continues to dissipate energy until it stabilizes the
+desired oscillation.
+D. Rotation Regulation
+One can also use a supervisor to stabilize rotations through
+the mechanism described in Section IV-B, where the supervi-
+sor toggles between injection and dissipation VNHC s at each
+crossing of the pu-axis. Rotation regulation for the acrobot
+is demonstrated in Figure 9, where the supervisor stabilizes
+pdes = 0.19 with a 2% hysteresis δ = 0.02. The supervisor
+evaluated its choice of VNHC at each black asterisk. Once it
+was within range of pdes it extended the legs completely, the
+(a) Stabilizing a rotation from be-
+low.
+(b) Stabilizing a rotation from
+above.
+Fig. 9 : Using a supervisor to stabilize the rotation with
+maximal momentum pdes = 0 .23. The desired rotation is
+depicted with a solid black line.
+orbit of which is shown in red.
+In Figure 9a the acrobot was initialized at the oscillation
+(qu,pu) = (π/2, 0); here the supervisor injected energy until
+the orbit hit the pu-axis near pdes. In Figure 9b the acrobot
+was initialized at the (fast) rotation (qu,pu) = (0, 0.23); here
+the supervisor dissipated energy. In both cases, the desired
+rotation was stabilized correctly.
+Note the difference in shape between the blue rotations
+of the dissipation VNHC and the red rotation of the nominal
+pendulum in Figure 9: the red one slows down much more
+near|qu| =π. This difference arises because of the size of I:
+if|I| were smaller, the blue rotations would be more similar in
+shape to the red one because the constrained dynamics for the
+dissipation VNHC would be well approximated by the nominal
+pendulum.
+E. Summary of Results
+The simulation results in this section demonstrate the energy
+regulation capabilities of the proposed VNHC . We were able
+to stabilize both oscillations and rotations by implementing
+a control supervisor which toggled between injection, dissipa-
+tion, and leg-extension VNHC s. In particular, these simulations
+indicate that the proposed VNHC works even for acrobots
+whose limbs have differing masses and lengths.
+VI. P HYSICAL EXPERIMENTS
+A. Hardware Description
+In this section we will demonstrate that the proposed
+VNHC is robust to friction, sensor noise, and other real-world
+considerations by testing it on the physical acrobot depicted
+in Figure 10. This platform is called SUGAR, which stands
+for Simple Underactuated Gymnastics and Acrobatics Robot.
+Its dynamic parameters are outlined in Table I.
+SUGAR is comprised of two 3D-printed links: a torso and
+a leg. The torso houses an Arduino Nano microcontroller
+unit (MCU) which controls a Dynamixel RX24F servo motor
+between the torso and the leg. The MCU and the motor are
+powered by a 12V battery held in a compartment in the leg.
+The torso is rigidly attached to a metal bar, which is held up
+by two wooden posts. On the exterior of one post is a control
+box with a power switch and a second Arduino Nano 328. The
+purpose of this control box is to read measurements from a
+=== PAGE 10 ===
+10 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+Fig. 10: SUGAR is the physical acrobot built by Wang [29].
+rotary encoder connected to the metal bar, and to transmit these
+measurements to the MCU. The two Arduinos communicate
+through wires attached to a slip ring on the metal bar, and the
+signals are transmitted via I2C. The control box also provides
+a USB interface which allows the user to read the data from
+the acrobot in real time.
+The rotary encoder directly measuresqu, and the Dynamixel
+servo motor provides measurements of qa. However, there
+are no sensors measuring the velocity ˙q, which means we
+cannot directly evaluate pu and pa. To resolve this issue, the
+MCU estimates ˙q by applying a washout filter to sequential
+measurements of q. We then compute p = M(q) ˙q for use in
+the VNHC controller.
+The communication speed between Arduinos restricts the
+sampling rate of p to 500Hz. This low sampling rate results in
+a noisy momentum signal which suffers from noticeable phase
+lag. This also rate-limits the control signal to 500Hz, which
+impacts any control implementation.
+Finally, the Dynamixel servo motor does not have a torque
+control mode; instead, we can assign the servo setpoint at
+iteration k∈ Z>0 via qk
+a = arctan(Ipk−1
+u ). This negatively
+affects the stabilization to the constraint manifold because we
+are introducing timing errors from the servo’s built-in PID
+controller.
+B. Experimental Results
+We performed the following tests on SUGAR with the
+energy injection VNHC .
+1) Baseline Test: we initialized SUGAR at (qu,pu) ≈
+(π/8, 0). The resulting orbit in Figure 11 shows that
+SUGAR clearly gaining energy over time. Its motion
+looks similar to that of the energy injection simulation
+(Figure 5), though its energy gain ceases once it reaches a
+rotation with energy E(0, 0.195). The energy gain likely
+Fig. 11 : Baseline Test: SUGAR’s baseline energy
+injection orbit. A video of this experiment is
+available at https://play.library.utoronto.ca/watch/
+6703e828acdcd38058ca884d13660a88.
+Fig. 12 : Perturbation Test 1: SUGAR’s orbit before (blue)
+and after (red) stopping. A video of this experiment
+is available at https://play.library.utoronto.ca/watch/
+164a21f0a52d4d56ef60bf1911545e0e.
+ceases because of friction at the pivot, which was not
+modelled in simulation.
+2) Perturbation Test 1: we initialized SUGAR at
+(qu,pu)≈ (π, 0), let it run for 15 seconds, then intro-
+duced a rod as SUGAR passed through the bottom of
+its arc. This caused a collision which stopped SUGAR
+in its tracks, at which point we immediately removed the
+rod so SUGAR could continue unperturbed. The resulting
+orbit is shown in Figure 12. The blue rotation curve
+corresponds to the orbit before the disturbance, while the
+red spiral confirms that SUGAR begins oscillating after
+it was stopped. After the collision, SUGAR gains energy
+and eventually starts rotating again.
+3) Perturbation Test 2: to see how SUGAR would respond
+when pushed, we allowed it to rotate unperturbed for 15
+seconds and then pushed it in its direction of motion. The
+orbit in Figure 13a shows that SUGAR, when pushed,
+rotates with energy E(0,−0.22), but then slows down
+until it reaches a rotation with energy E(0,−0.195). We
+repeated this test by pushing SUGAR against its direction
+of motion. The orbit in Figure 13b demonstrates that
+=== PAGE 11 ===
+MORAN-MACDONALD et al.: FROM GYMNASTICS TO VIRTUAL NONHOLONOMIC CONSTRAINTS: ENERGY INJECTION, DISSIP A TION, AND REGULA TION FOR
+THE ACROBOT 11
+(a) The forward push test.
+ (b) The reverse push test.
+Fig. 13 : Perturbation Test 2: SUGAR’s orbit before (blue)
+and after (red) pushing. A video of this experiment
+is available at https://play.library.utoronto.ca/watch/
+b13d4dc9f6daefa7f4d56dbf1b1bd482.
+SUGAR readily changes direction, and quickly achieves
+its maximum speed with energy E(0, 0.195).
+In simulation, the acrobot was able to gain energy even
+when initialized with energy E(qu,pu) > E(0, 0.195). The
+baseline and push tests suggest that the VNHC injects energy
+into SUGAR only on{E(qu,pu)≤E(0, 0.195)}. This differ-
+ence between simulation and implementation is likely due to
+friction, as well as timing errors incurred by the PID controller
+in the servo motor.
+C. Summary of Results
+We performed three tests on SUGAR: a baseline energy
+injection test, a stop test, and a push test. These experiments
+demonstrate that VNHC -based energy injection is robust to
+significant model mismatch, friction, sensor noise, discretized
+control implementation, rate-limited measurement and control
+signals, and dramatic external disturbances.
+VII. P ROOFS OF THEOREMS 4 AND 5
+The proofs of the theorems rely on the next lemma.
+Lemma 2: LetU⊂ S1×R be an open set andR2 >R 1 > 0
+be such that a connected component of E[R1,R2] is contained
+inU. Let T :U →V := ]r,r[×S1, (qu,pu)7→ (r,θ ), be a
+diffeomorphism such that
+ 
+∀R∈ [R1,R 2]
+ 
+∃s∈ ]r,r[
+
+T (ER) ={(r,θ )∈V :r =s}, (23)
+and the map R7→s is monotonically increasing. Suppose that
+T :U→V transforms system (20) into
+˙r =fr(r,θ,I )
+˙θ =fθ(r,θ,I ), (24)
+where fr, fθ and g :=fr/fθ satisfy, for every (r,θ )∈U ,
+fr(r,θ, 0) = 0, fθ(r,θ, 0)> 0, (25a)
+∂rg(r,θ, 0) = 0, (25b)
+Z 2π
+0
+∂Ig(r,θ,I )
+
+I=0dθ> 0. (25c)
+Then there exists I⋆ > 0 such that for each I ∈ ]0,I⋆]
+(respectively, I ∈ [−I⋆, 0[) and every x0 ∈ E[R1,R2]∩U ,
+the solution x(t,x 0) enjoys the following properties:
+(a) There exists ¯t≥ 0 such that x(¯t,x 0)∈ER2 (respectively,
+ER1).
+(b) If R2 < ¯R,x(t,x 0) is an oscillation gaining (respectively,
+losing) energy over [0, ¯t]. IfR1 > ¯R,x(t,x 0) is a rotation
+gaining (respectively, losing) energy over [0, ¯t].
+Proof: By property (23), there exist r1,r 2∈ ]r,r[ such
+thatT (E[R1,R2]) = [r1,r 2]× S1. Moreover,T (ER2) ={r2}×
+S1. Define K := [r1,r 2]× S1, a compact subset of V, and
+b(r,θ ) :=∂Ig(r,θ,I )
+
+I=0. (26)
+By properties (25a) and (25c) and since fr,fθ are continuous
+andK is compact, there exist I1,ε 1,ε 2 > 0 such that for each
+(r,θ )∈K and I∈ [−I1,I 1],
+fθ(r,θ,I )>ε 1, (27a)
+Z 2π
+0
+b(r,θ )dθ>ε 2. (27b)
+Property (27a) implies that for I ∈ [−I1,I 1] the second
+component of any solution (r(t),θ (t)) contained in K is a
+strictly monotonic function of t, and therefore r(t) can be
+expressed as r(t) = ˆr(θ(t)), where ˆr(θ) is a solution of
+dˆr
+dθ =g(ˆr,θ,I ) = fr(ˆr,θ,I )
+fθ(ˆr,θ,I ). (28)
+Now let ˆr(θ,r 0,I ) be the solution of (28) with initial condition
+r(0) = r0 and I ∈ [−I1,I 1]. The Taylor expansion of
+ˆr(θ,r 0,I ) around I = 0 is
+ˆr(θ,r 0,I ) = ˆr(θ,r 0, 0) +Iˆr1(θ,r 0) + ∆(r0,θ,I )
+=r0 +Iˆr1(θ,r 0) + ∆(r0,θ,I ), (29)
+where the function ∆(r,θ,I ) is continuous andI7→ ∆(r,θ,I )
+is O(I2). The second identity follows from the fact (due
+to (25a)) that g(ˆr,θ, 0)≡ 0. Following [12, Chapter 10], the
+function ˆr1(θ,r 0) is the solution to the linear time-varying
+ODE
+dˆr1
+dθ =∂rg(r0,θ, 0)ˆr1 +b(r0,θ )
+=b(r0,θ ),
+(30)
+with initial condition ˆr1(0) = 0 . The second identity in (30)
+follows from (25b). We can solve (30) by quadrature, giving
+ˆr1(θ,r 0) =
+Z θ
+0
+b(r0,θ )dθ. (31)
+Now consider the Poincar ´e sectionP ={(r,θ )∈V :θ = 0}.
+Using (29), and (31), the Poincar ´e map onP isP :P→ R>0,
+r7→r +I
+Z 2π
+0
+b(r,θ )dθ + ∆(r, 2π,I ). (32)
+Recall that (r,I )7→ ∆(r, 2π,I ) is continuous and O(I2) for
+each fixedr. Since the set [r1,r 2]×[−I1,I 1] is compact, there
+exists κ > 0 such that |∆(r, 2π,I )|≤ κI2 for all (r,I )∈
+[r1,r 2]× [−I1,I 1]. Using this inequality and property (27b)
+in (32), we get
+ 
+∀I∈ ]0,I 1]
+
+P (r)>r +Iε2−κI2
+ 
+∀I∈ [−I1, 0[
+
+P (r)<r −|I|ε2 +κI2,
+=== PAGE 12 ===
+12 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+for all r∈ [r1,r 2]. Pick I⋆∈ ]0, min{I1,ε 2/κ}[ and let γ :=
+|I|ε2−κI2 > 0. Then,
+(∀r∈ [r1,r 2])(∀I∈ ]0,I⋆]) P (r)>r +γ (33a)
+(∀r∈ [r1,r 2])(∀I∈ [−I⋆, 0[) P (r)<r −γ. (33b)
+Returning to the solution ˆr(θ,r 0,I ) of (28), property (33a)
+implies that for each (r0,I )∈ [r1,r 2]×]0,I⋆], there exists an
+integer ¯k≥ 0 such that the sequence {r(2πk,r 0,I )}k=1,...,¯k
+is monotonically increasing and r(2π¯k,r 0,I ) ≥ r2. Vice
+versa, property (33b) implies that for each (r0,I )∈ [r1,r 2]×
+[−I⋆, 0[, there exists an integer ¯k ≥ 0 such that the se-
+quence {r(2πk,r 0,I )}k=1,...,¯k is monotonically decreasing
+and r(2π¯k,r 0,I )≤r1.
+Now we return to system (24) with state (r,θ ), and let
+(r(t),θ (t)) be a solution initialized in K, with 0<|I|≤ I⋆.
+For I > 0 (respectively,I < 0), let ¯t≥ 0 be the first time
+such that (r(¯t),θ (¯t))∈{r2}× S1 (respectively, (r(¯t),θ (¯t))∈
+{r1}× S1). If the solution never intersects {r2}× S1, we set
+¯t =∞.
+By property (27a), ˙θ > ε 1 > 0, implying that the
+intersection of (r([0, ¯t]),θ ([0, ¯t])) with P is a discrete set,
+and property (33) implies that the intersection points in
+(r([0, ¯t]),θ ([0, ¯t]))∩P form a monotonically increasing (re-
+spectively, monotonically decreasing) sequence crossing the
+boundary{r2}× S1 (respectively,{r1}× S1) in finite time.
+This in turn implies that ¯t< ∞.
+Returning to system (20) in original coordinates, we have
+shown that for each x0∈ E[R1,R2]∩U and 0 <|I|≤ I⋆,
+there exists ¯t≥ 0 such that the solution x(t,x 0) enjoys these
+properties:
+• For I > 0, x(¯t,x 0)∈ ER2, and for I < 0, x(¯t,x 0)∈
+ER1.
+• ForI >0,x(t,x 0) is an oscillation or a rotation gaining
+energy over [0, ¯t], depending on the values of R1 andR2.
+For I <0, x(t,x 0) is an oscillation or a rotation losing
+energy over [0, ¯t].
+This concludes the proof of Lemma 2.
+A. Proof of Theorem 4
+We prove the theorem by producing a coordinate transfor-
+mationT :U→V meeting the assumptions of Lemma 2. The
+transformation is adapted from [16].
+DefineU :=E< ¯R\{ 0} andV := ]0,π [× S1, and consider
+the coordinate transformation 2 T :U→V defined as
+T : (qu,pu)7→ (r,θ )
+r = arccos
+
+cos(qu)− p2
+u
+30m2gl3
+
+θ = arctan 2
+ 
+− sgn (pu)
+r
+1− q2u
+r2,qu
+r
+!
+r=r(qu,pu)
+,
+(34)
+2Despite the presence of a sgn (·) function, this coordinate transformation
+T is actually smooth.
+whose inverse is
+T−1 : (r,θ )7→ (qu,pu)
+qu =r cos(θ)
+pu =− sgn (sin(θ))
+p
+30m2gl3 cos(r cos(θ)− cos(r)).
+It is easily seen that for each R ∈ ]0, ¯R[, T (ER) =
+{(r,θ )∈V : r = arccos(1−R/(3mgl))}, and the function
+R 7→ arccos(1− R/(3mgl)) is monotonically increasing.
+The diffeomorphism T :U →V therefore satisfies the first
+requirement of Lemma 2 for any choice of 0<R 1 <R 2 < ¯R.
+In (r,θ ) coordinates, T maps system (20) into a system
+of the form (24), where is straightforward to show that
+fr(r,θ, 0)≡ 0 and
+fθ(r,θ, 0) =
+r
+6g
+5l
+s
+cos(rcθ)−cr
+r2s2
+θ
+. (35)
+In the above we used the notation cθ := cos(θ), sθ := sin(θ),
+cr := cos( r), and sr := sin( r). We note that (35) has
+removable singularities at θ∈{ 0,π}, since taking the limits
+as θ→ 0,π gives
+lim
+θ→0
+fθ(r,θ, 0) = lim
+θ→π
+fθ(r,θ, 0) =
+r
+6gsr
+10lr, (36)
+and these limits are smooth and well-defined for all r ∈
+]0,π [. From (35)–(36), one can verify that fθ(r,θ, 0) > 0
+for all (r,θ )∈V , and thus assumption (25a) holds. Letting
+g = fr/fθ, one can also verify that ∂rg(r,θ, 0) ≡ 0, and
+assumption (25b) holds. Symbolic computations reveal that
+∂Ig(r,θ,I )
+
+I=0 =La(r,θ ), where
+L := ¯qa
+p
+30m2gl3
+15 ,
+a(r,θ ) := r|sθ|
+ 
+5cr cos(rcθ)− 8 cos(rcθ)2 + 3
+
+sr
+p
+cos(rcθ)−cr
+.
+Notice that L is a positive constant which depends only on
+Fig. 14: The graph of r7→
+R 2π
+0 a(r,θ )dθ.
+m, g, l, and ¯qa, while a(r,θ ) is adimensional. We have
+Z 2π
+0
+∂Ig(r,θ,I )
+
+I=0dθ =L
+Z 2π
+0
+a(r,θ )dθ.
+The graph of
+R 2π
+0 a(r,θ )dθ, shown in Figure 14, indicates that
+for each r∈ ]0,π [, the function r7→
+R 2π
+0 a(r,θ )dθ is positive,
+=== PAGE 13 ===
+MORAN-MACDONALD et al.: FROM GYMNASTICS TO VIRTUAL NONHOLONOMIC CONSTRAINTS: ENERGY INJECTION, DISSIP A TION, AND REGULA TION FOR
+THE ACROBOT 13
+and assumption (25c) holds. Thus the hypotheses of Lemma 2
+are satisfied, proving the theorem.
+B. Proof of Theorem 5
+We use again Lemma 2, this time producing two coordinate
+transformations, adapted from [16], whose domains are the
+two connected components of the set E> ¯R.
+DefineU+ :=
+ 
+E> ¯R
+
+∩{pu > 0}, and U− :=
+ 
+E> ¯R
+
+∩
+{pu < 0}. LetV := ](10ml2 ¯R)1/2,∞[× S1, and consider the
+coordinate transformations T + :U+→V and T− :U−→V
+defined as
+T± : (qu,pu)7→ (r,θ )
+r =
+p
+p2u + 30m2gl3(1−cu)
+θ =±qu,
+(37)
+whose inverses are
+(T±)−1 : (r,θ )7→ (qu,pu)
+qu =±θ
+pu =±
+p
+r2− 30m2gl3(1−cθ).
+For each R > ¯R, it is easily seen that T±(ER) ={(r,θ )∈
+V :r = (10ml2R)1/2}, and the functionR7→ (10ml2R)1/2 is
+monotonically increasing. Both T + andT−, therefore, satisfy
+the first requirement of Lemma 2 for any ¯R<R 1 <R 2.
+In (r,θ ) coordinates, both T + and T− map system (20)
+to a system of the form (24), where one can verify that
+fr(r,θ, 0)≡ 0 and
+fθ(r,θ, 0) = 1
+5ml2
+p
+r2− 30m2gl3(1−cθ),
+which is positive so assumption (25a) holds. Letting g =
+fr/fθ, one can verify that ∂rg(r,θ, 0) ≡ 0, and assump-
+tion (25b) holds. The functionb(r,θ ) =∂Ig(r,θ, 0) is given in
+the statement of Theorem 5, and by assumption we have that
+condition (25c) of Lemma 2 holds. Theorem 5 now follows
+from Lemma 2 and the fact that U+∪U− =E> ¯R.
+VIII. C ONCLUSION
+In this article we applied the framework of virtual nonholo-
+nomic constraints to the acrobot, and designed a VNHC emu-
+lating giant motion from gymnastics. Our theoretical analysis
+applies to a simplified acrobot with point-mass limbs of equal
+length and mass, but the simulation and experimental results
+show the validity of the approach for a real acrobot. The main
+theoretical results of the paper, Theorems 4 and 5, assert that
+the proposed VNHC makes the dynamics of the acrobot on
+the constrained manifold gain or lose energy. There are two
+theoretical points that were unexplored in this paper. First,
+our analysis only considers initial conditions on the constraint
+manifold. For initial conditions off the manifold, there will be
+a transient whose effects we have not analyzed theoretically.
+Second, as pointed out in Remark 2, we have shown energy
+gain/loss of the constrained dynamics on compact subsets
+E[R1,R2] of E< ¯R and E> ¯R, so both oscillations and rotations
+of the acrobot will gain/lose energy. We have not given the-
+oretical guarantees that oscillations gaining energy eventually
+turn into rotations gaining energy. Both our simulations and the
+physical experiments suggest that our theoretical predictions
+continue to hold in the face of transients in enforcing the
+constraint, and that oscillations gaining energy will turn into
+rotations gaining energy.
+REFERENCES
+[1] A. Astolfi and R. Ortega, “Immersion and invariance: A new tool
+for stabilization and adaptive control of nonlinear systems,” IEEE
+Transactions on Automatic control , vol. 48, no. 4, pp. 590–606, 2003.
+[2] J. D. Castro-D ´ıaz, P. S´anchez-S´anchez, A. Guti ´errez-Giles, M. Arteaga-
+P´erez, and J. Pliego-Jim´enez, “Experimental results for haptic interaction
+with virtual holonomic and nonholonomic constraints,” IEEE Access ,
+vol. 8, pp. 120 959 – 120 973, July 2020.
+[3] W. K. Chan, Y . Gu, and B. Yao, “Optimization of output functions
+with nonholonomic virtual constraints in underactauted bipedal walking
+control,” in 2018 Annual American Control Conference . Milwaukee,
+USA: IEEE, June 2018.
+[4] I. Fantoni and R. Lozano, Non-linear control for underactuated mechan-
+ical systems. Springer Science & Business Media, 2002.
+[5] G. Golub and W. Kahan, “Calculating the singular values and pseudo-
+inverse of a matrix,” Journal of the Society for Industrial and Applied
+Mathematics: Series B, Numerical Analysis , vol. 2, no. 2, pp. 204–224,
+1965.
+[6] B. Griffin and J. Grizzle, “Nonholonomic virtual constraints for dynamic
+walking,” in 2015 54th IEEE Conference on Decision and Control .
+Osaka, Japan: IEEE, December 2015.
+[7] K. A. Hamed and A. D. Ames, “Nonholonomic hybrid zero dynamics for
+the stabilization of periodic orbits: Application to underactuated robotic
+walking,” IEEE Transactions on Control Systems Technology , vol. 28,
+no. 6, pp. 2689–2696, November 2020.
+[8] T. Henmi, M. Chujo, Y . Ohta, and M. Deng, “Reproduction of swing-up
+and giant swing motion of acrobot based on a technique of the horizontal
+bar gymnast,” in Proceedings of the 11th World Congress on Intelligent
+Control and Automation . Shenyang, China: IEEE, June 2014.
+[9] J. Horn, A. Mohammadi, K. Hamed, and R. Gregg, “Hybrid zero
+dynamics of bipedal robots under nonholonomic virtual constraints,”
+IEEE Control Systems Letters , vol. 3, no. 2, pp. 386 – 391, April 2019.
+[10] J. C. Horn, A. Mohammadi, K. A. Hamed, and R. D. Gregg, “Non-
+holonomic virtual constraint design for variable-incline bipedal robotic
+walking,” IEEE Robotics and Automation Letters , vol. 5, pp. 3691 –
+3698, February 2020.
+[11] A. Isidori, Nonlinear Control Systems, 3rd Edition . Springer Verlag,
+1995.
+[12] H. K. Khalil, Nonlinear Systems , 3rd ed. Upper Saddle River, NJ
+07485: Prentice Hall, 2002.
+[13] L. D. Landau and E. M. Lifschitz, Mechanics, 3rd ed. Butterworth-
+Heinemann, January 1982.
+[14] M. Maggiore and L. Consolini, “Virtual holonomic constraints for euler-
+lagrange systems,” IEEE Transactions on Automatic Control , vol. 58,
+no. 4, pp. 1001 – 1008, April 2013.
+[15] N. Metropolis, “The beginning of the monte carlo method,” Los Alamos
+Science, pp. 125–130, 1987, 1987 special issue dedicated to Stanislaw
+Ulam.
+[16] A. Mohammadi, M. Maggiore, and L. Consolini, “Dynamic virtual
+holonomic constraints for stabilization of closed orbits in underactuated
+mechanical systems,” Automatica, vol. 94, pp. 112 – 124, August 2018.
+[17] K. Ono, K. Yamamoto, and A. Imadu, “Control of giant swing motion of
+a two-link horizontal bar gymnastic robot,” Advanced Robotics, vol. 15,
+no. 4, pp. 449 – 465, 2001.
+[18] R. Ortega, M. W. Spong, F. G ´omez-Estern, and G. Blankenstein,
+“Stabilization of a class of underactuated mechanical systems via inter-
+connection and damping assignment,” IEEE transactions on automatic
+control, vol. 47, no. 8, pp. 1218–1233, 2002.
+[19] R. Ortega, B. Yi, J. G. Romero, and A. Astolfi, “Orbital stabilization
+of nonlinear systems via the immersion and invariance technique,”
+International Journal of Robust and Nonlinear Control , vol. 30, no. 5,
+pp. 1850–1871, 2020.
+[20] E. Papadopoulos and G. Papadopoulos, “A novel energy pumping
+strategy for robotic swinging,” in 2009 17th Mediterranean Conference
+on Control and Automation . Thessaloniki, Greece: IEEE, June 2009.
+[21] P. E. Pidcoe, “The biomechanics principles behind training giant
+swings,” Online, Virginia Commonwealth University, Richmond, V A,
+USA, August 2005, accessed 11 September 2020. https://usagym.org/
+pages/home/publications/technique/2005/8/giant.pdf.
+=== PAGE 14 ===
+14 IEEE TRANSACTIONS ON CONTROL SYSTEMS TECHNOLOGY , 2024
+[22] R. D. Schafer, An Introduction to Non-Associative Algebras. New York:
+Dover Publications, 1996.
+[23] V . Sevrez, E. Berton, G. Rao, and R. J. Bootsma, “Regulation of
+pendulum length as a control mechanism in performing the backward
+giant circle in gymnastics,” Human Movement Science , vol. 28, no. 2,
+pp. 250 – 262, March 2009.
+[24] S. Shibata and T. Murakami, “Psd based virtual nonholonomic con-
+straint for human interaction of redundant manipulator,” in Proceedings
+of the 2004 IEEE International Conference on Control Applications .
+Taipei,Taiwan: IEEE, September 2004.
+[25] A. Shiriaev, J. Perram, and C. Canudas-de-Wit, “Constructive tool
+for orbital stabilization of underactuated nonlinear systems: Virtual
+constraints approach,” IEEE Trans. Automat. Contr., vol. 50, no. 8, pp.
+1164–1176, August 2005.
+[26] A. A. Simoes, E. Stratoglou, A. Bloch, and L. J. Colombo, “Virtual
+nonholonomic constraints: A geometric approach,” Automatica, vol. 155,
+September 2023.
+[27] T. Takubo, H. Arai, and K. Tanie, “Virtual nonholonomic constraint for
+human-robot cooperation in 3-d space,” in 2000 IEEE/RSJ International
+Conference on Intelligent Robots and Systems. Takamatsu, Japan: IEEE,
+October 2000.
+[28] S. V ozar, Z. Chen, P. Kazanzides, and L. L. Whitcomb, “Preliminary
+study of virtual nonholonomic constraints for time-delayed teleopera-
+tion,” in 2015 IEEE/RSJ International Conference on Intelligent Robots
+and Systems. Hamburg, Germany: IEEE, October 2015.
+[29] X. Wang, “Motion control of a gymnastics robot using virtual holonomic
+constraints,” Master’s thesis, University of Toronto, 2016.
+[30] S. Wirkus, R. Rand, and A. Ruina, “How to pump a swing,” The College
+Mathematics Journal, vol. 29, no. 4, pp. 266 – 275, 1998.
+[31] B. Yi, R. Ortega, D. Wu, and W. Zhang, “Orbital stabilization of
+nonlinear systems via mexican sombrero energy shaping and pumping-
+and-damping injection,” Automatica, vol. 112, p. 108661, 2020.
+[32] X. Zhang, H. Cheng, Y . Zhao, and B. Gao, “The dynamical servo
+control problem for the acrobot based on virtual constraints approach,”
+in The 2009 IEEE/RSJ International Conference on Intelligent Robots
+and Systems. St. Louis, USA: IEEE, October 2009.

@@ -1,0 +1,783 @@
+
+
+===== PAGE 1/7 =====
+
+Risk-Aware Model Predictive Path Integral Control
+Using Conditional Value-at-Risk
+Ji Yin, Zhiyuan Zhang, and Panagiotis Tsiotras
+Abstract— In this paper, we present a novel Model Predictive
+Control method for autonomous robots subject to arbitrary
+forms of uncertainty. The proposed Risk-Aware Model Predic-
+tive Path Integral (RA-MPPI) control utilizes the Conditional
+Value-at-Risk (CVaR) measure to generate optimal control
+actions for safety-critical robotic applications. Different from
+most existing Stochastic MPCs and CVaR optimization methods
+that linearize the original dynamics and formulate control tasks
+as convex programs, the proposed method directly uses the orig-
+inal dynamics without restricting the form of the cost functions
+or the noise. We apply the novel RA-MPPI controller to an
+autonomous vehicle to perform aggressive driving maneuvers
+in cluttered environments. Our simulations and experiments
+show that the proposed RA-MPPI controller can achieve about
+the same lap time with signiﬁcantly fewer collisions compared to
+the baseline MPPI controller. The proposed controller performs
+on-line computation at an update frequency of up to 80 Hz,
+utilizing modern Graphics Processing Units (GPUs) to multi-
+thread the generation of trajectories as well as the CVaR values.
+I. I NTRODUCTION
+Model Predictive Control (MPC) is a control approach that
+optimizes the control input at the current time while taking
+the future evolution of the system states and the correspond-
+ing controls into account. Compared with the more tradi-
+tional controllers, MPC controllers can handle complicated
+interactions between the inputs and outputs while satisfying
+the given constraints. Moreover, the MPC’s ability to predict
+future events based on the simulated trajectories make it more
+responsive to dynamic environments than other methods.
+In recent years, MPC controllers have gained popularity in
+robotics as massive computational power offered by modern
+computers allowed the ability to perform fast computations
+on-the-ﬂy.
+MPC methods can be categorized into three types, deter-
+ministic MPC (DMPC), stochastic MPC (SMPC) and robust
+MPC (RMPC), with increasing robustness levels. DMPC
+assumes that the dynamics are noise-free [1], [2], thus they
+lack the ability to analyze the uncertainties present in the
+planning phase and are especially vulnerable to unexpected
+disturbances. RMPC generates the safest solutions among
+the three types of controllers because it avoids the worst-
+case scenarios induced by potential disturbances, albeit at
+the cost of overly conservative solutions [3]. SMPC can
+handle dynamical systems with stochastic uncertainty sub-
+ject to chance constraints [4], [5], [6]. SMPC generally
+produces more cost-efﬁcient solutions compared to RMPC,
+and achieves more robust planning compared to the DMPC.
+The authors are with the D. Guggenheim School of Aerospace
+Engineering, Georgia Institute of Technology, GA. E-mail:
+{jyin81,nickzhang,tsiotras}@gatech.edu
+Although SMPC possesses a superior ability to utilize the
+probabilistic nature of the uncertainties, most of SMPC
+approaches suffer from several limitations when it comes
+to performance guarantees. First, the optimization process
+is usually designed for a speciﬁc form of stochastic noise
+[7]. As a result, robustness is greatly diminished when the
+environment changes and the assumptions about the form of
+the noise become invalid. Secondly, many SMPC approaches
+assume the dynamics to be linear and require linearization of
+the system during implementation [7], [8], [9], which slows
+down computation and imposes strong limitations on these
+controllers due to the fact that the linearized system can only
+capture the behavior of the real systems in a small region.
+Thirdly, the chance constraints used by most stochastic MPC
+approaches do not account for the seriousness of violating
+the constraints or the severity of potential accidents. In other
+words, chance constraints limit the probability of constraint
+violations, but they fail to distinguish the different costs at
+stake for violating the constraints.
+In this paper, we propose the Risk-aware MPPI (RA-
+MPPI) algorithm that uses Conditional Value-at-risk (CVaR)
+[10] to solve the aforementioned problems of existing SMPC
+methods. The MPPI is a simulation-based nonlinear con-
+troller that solves optimal control problems in a receding
+horizon control setting. Compared with most other MPC
+methods, MPPI has fewer restrictions on the form of the
+objective functions and dynamics. Speciﬁcally, it can ac-
+cept non-convex, and even gradient-free costs and nonlinear
+dynamics. MPPI samples thousands of control sequences
+by injecting Gaussian noise to a mean control sequence,
+then it rolls out simulated trajectories following the sampled
+controls. It then computes the optimal control sequence by
+taking the weighted average of the costs of the sampled
+trajectories. Using the parallel computing abilities of modern
+GPUs, MPPI can achieve on-line planning with a control
+frequency sufﬁcient for time-critical tasks such as aggressive
+off-road autonomous driving [11].
+Despite its attractive properties, MPPI is still a determin-
+istic control design method, thus it does not account for
+dynamical noise, not to mention the risks induced by external
+disturbances. To alleviate this situation, Tube-MPPI [12]
+uses iLQG as an ancillary controller to track the nominal
+trajectory generated by the original MPPI. However, Tube-
+MPPI does not allow explicit assignment of risk levels during
+planning, making it difﬁcult to specify the desired trade-off
+between risk and robustness. As a remedy, Robust MPPI
+(RMPPI) [13] improves upon Tube-MPPI by introducing
+an upper bound on the free-energy growth of the system
+to describe a task constraint satisfaction level, however, the
+arXiv:2209.12842v1  [cs.RO]  26 Sep 2022
+
+===== PAGE 2/7 =====
+
+free-energy bound does not provide an intuitive interpretation
+of risk. Moreover, both Tube-MPPI and RMPPI use the
+linearized system dynamics to solve another ancillary opti-
+mization problem, which is problematic because linearizing
+the original dynamics is time-costly for real-time applications
+and is only accurate within a small region. RMPPI can allevi-
+ate this problem by replacing iLQG with Control Contraction
+Metric (CCM) [14], which is a feedback controller that
+provides exponential convergence guarantee for nonlinear
+systems [13]. However, CCM cannot be computed in real-
+time either. On the other hand, CVaR is a risk metric
+that has gained popularity in many engineering problems
+recently, due to its appealing ability to measure and prevent
+outcomes that hurt the most [15]. However, most existing
+CVaR optimization algorithms share the same problem with
+the current SMPC approaches, namely, they normally assume
+convex objective functions and constraints[16], [17], thereby
+limiting their applicability. Other approaches utilize dynamic
+programming to optimize time-consistent modiﬁcations of
+CVaR [18], [19], [20], which requires careful interpretation
+of their practical meanings.
+Overall, the main contribution of this paper is threefold:
+First, we propose the novel RA-MPPI controller, which
+improves the baseline MPPI controller by making it account
+for the control risks in terms of CVaR. The novel RA-MPPI
+controller neither limits the form of the state-dependent costs
+nor restricts the type of system noise. Second, the proposed
+RA-MPPI utilizes a novel, general control architecture that
+can be easily modiﬁed to adapt various risk metrics other
+than CVaR. For example, it can be integrated with chance
+constraints [21] or some other time-consistent risk metric
+[22], [23], [24]. Third, we demonstrate the proposed con-
+troller by testing it on challenging autonomous racing tasks
+in cluttered environments. Our simulations and experiments
+show that the proposed RA-MPPI runs on-line at about 80 Hz
+using a dynamic vehicle model with tire dynamics, and it
+outperforms the MPPI controller in terms of collisions while
+maintaining approximately the same lap time, given various
+assigned risk levels.
+II. MPPI R EVIEW
+Consider a general discrete nonlinear dynamical system,
+xk+1 =F (xk,uk), (1)
+where xk ∈ Rnx is the system state and uk ∈ Rnu is
+the control input. Within a control horizon K, we denote
+the trajectory x = [x⊺
+0,...,x ⊺
+K]⊺ ∈ Rnx(K+1), the mean
+control sequence v =
+[
+v⊺
+0,...,v ⊺
+K−1
+]⊺
+∈ RnuK, the injected
+Gaussian control noise ϵ =
+[
+ϵ⊺
+0,...,ϵ ⊺
+K−1
+]⊺
+∈ RnuK, and
+the disturbed control sequence u = v + ϵ.
+The original Model Predictive Path Integral control
+(MPPI) solves the following problem,
+min
+v
+J(v) =
+E
+[
+φ(xK) +
+K−1∑
+k=0
+(
+q(xk) +λ
+2v⊺
+kΣ−1
+ϵ vk
+)]
+, (2a)
+subject to
+xk+1 =F (xk,vk +ϵk), (2b)
+x0 =x(0), ϵ k∼N (0, Σϵ), (2c)
+where x(0) is the measured current state. Note that the
+state-dependent cost q(xk) can take an arbitrary form. The
+MPPI controller is derived by minimizing the KL-divergence
+between the current controlled trajectory distribution and the
+optimal distribution [12] to solve the problem (2). It samples
+a large number of simulated trajectories to synthesize the
+optimal control sequence during each optimization iteration.
+Assuming MPPI samples trajectories m = 0 ,...,M in
+simulation at each iteration, the cost Sm of the mth sample
+trajectory is evaluated as,
+Sm =φ(xm
+K) +
+K−1∑
+k=0
+q(xm
+k ) +γv ⊺
+kΣ−1
+ϵ (vm
+k +ϵm
+k ), (3)
+wherexm
+k ∈ Rnx is the system state,ϵm
+k ∈ Rnu is the control
+noise of the mth sampled trajectory, and γ∈ [0,λ ] is the
+weight for the control costs. The MPPI algorithm calculates
+the optimal control v+ by taking the weighted average of all
+sampled control sequences,
+v+ =
+M∑
+m=1
+ωmum/
+M∑
+m=1
+ωm, (4)
+where um = v + ϵm is the control sequence corresponding
+to the mth simulated trajectory. The corresponding weight
+wm for um is determined by,
+ωm = exp
+(
+− 1
+λ (Sm−β)
+)
+, (5)
+where β = minm=1,...,MSm, is the smallest trajectory cost
+among the M sampled trajectories, and it is used to prevent
+numerical overﬂow while keeping the solution the same [13].
+The mean control v for the next receding horizon control
+iteration is then set to be v = v+.
+III. R ISK -AWARE MPPI
+The MPPI problem formulation in (2) only minimizes
+the cost for the expected performance of a system injected
+with some Gaussian control noise ϵk, and it follows a
+deterministic dynamical system (1) without considering risk
+explicitly in the loop. To take risks into account, we assume
+that the simulated dynamics (1) is an unbiased estimate of a
+more general, stochastic system,
+˜xk+1 = ˜F (˜xk,uk,wk), ˜x0 =x0, (6)
+such that,
+F (xk,uk) = E[ ˜F (˜xk,uk,wk)], (7)
+where ˜x = [˜x⊺
+0,..., ˜x⊺
+K]⊺∈ Rnx(K+1) is the trajectory real-
+ization following the disturbed dynamics (6). In this work,
+we are interested in minimizing the objective function (2a)
+
+===== PAGE 3/7 =====
+
+Fig. 1: The proposed RA-MPPI control architecture. The set U =
+{u0, . . . ,uM } contains all the sampled control sequences, and the set
+S = {S0, . . . , SM } includes their corresponding trajectory costs. The
+set ˜S = { ˜S0, . . . , ˜SM } contains the modiﬁed trajectory costs which are
+obtained by adding the CVaR constraint violation costs evaluated using the
+disturbed dynamics (6) to the original MPPI sampled trajectory costs S.
+while preventing worst-case, catastrophic scenarios. To this
+end, the proposed RA-MPPI solves the following problem,
+min
+v
+J(v) subject to (2b), (2c) and, (8a)
+CVaRα(L(˜x))≤Cu, (8b)
+˜xk+1 = ˜F (˜xk,vk,wk), ˜x0 =x0, (8c)
+where the parameter α ∈ (0, 1) is the CVaR conﬁdence
+level, and Cu determines the upper bound of the CVaR
+constraint of the state-dependent risk cost L(˜x) deﬁned by
+(9) in Section III-A. Figure 1 illustrates the RA-MPPI control
+architecture. Section III-A discusses the evaluation of CVaR,
+and Section III-B introduces the details of applying CVaR to
+ﬁlter sampled trajectories such that the proposed RA-MPPI
+generates risk-aware controls satisfying the constraint (8b).
+A. Monte-Carlo CV aR Evaluation
+We deﬁne the risk cost L(˜x) in (8b) as,
+L(˜x) =
+K−1∑
+k=0
+l(˜xk), (9)
+where l(˜xk) is the running cost of arbitrary form. The
+Conditional Value-at-Risk is deﬁned as,
+CVaRα(L(˜x)) = E[L(˜x)|L(˜x)≥ VaRα(L(˜x))], (10)
+where the value at risk (VaR) is deﬁned as [15],
+VaRα(L(˜x)) = min{t| P(L(˜x)≤t)≥α}, (11)
+that is, the risk cost L(˜x) has a probability of 1−α to be
+greater than VaRα(L(˜x)). It follows that the CVaR value (10)
+can be interpreted as the expected risk cost of the trajectory
+˜x among the worst 1−α quantile of the cost distribution
+L(˜x). In addition to samplingM noise-free trajectories using
+the nominal system (1) as the original MPPI, the proposed
+RA-MPPI controller quantiﬁes the risk of the mth noise-free
+trajectory by simulating another N trajectories following the
+disturbed system (6), for m = 0,...,M − 1. For simplicity,
+we drop the brackets in (10), (11), and use CVaR m
+α , VaRm
+α
+to denote the CVaR and VaR values for the mth noise-free
+trajectory. To this end, CVaRm
+α can be approximated from,
+CVaRm
+α = 1
+No
+N −1∑
+n=0
+1CVaRα(L(˜xm,n))·L(˜xm,n), (12)
+where the simulated trajectoriesXm ={˜xm,0,..., ˜xm,N −1}
+are sampled using themth sampled control sequence um and
+following the disturbed dynamics (6), given the initial state
+˜xm,n
+0 =x0. In (12), No is the number of trajectories among
+Xm with cost L(˜xm,n)≥ VaRm
+α , and the indicator function
+is deﬁned as,
+1CVaRα(L(˜xm,n)) =
+{
+1, if L(˜xm,n)≥ VaRm
+α,
+0, otherwise. (13)
+In caseα approaches 1, using the method in [25] can improve
+the sampling efﬁciency for the CVaR evaluation. We do not
+consider this special case in this paper. The proposed control
+architecture is illustrated in Figure 1. Note that the red block
+in the ﬁgure evaluates the CVaR risk metric using the Monte-
+Carlo sampling method, and thus can be easily integrated
+with other risk metrics such as chance constraints.
+B. Soft Trajectory Filtering using CV aR
+The RA-MPPI ﬁlters the MPPI sampled trajectories by
+adding their corresponding CVaR values as penalty costs
+to the original MPPI trajectory costs evaluated by (3), thus
+penalizing MPPI sampled trajectories with high risk. Let us
+deﬁne the CVaR constraint violation cost Jm
+C for the mth
+noise-free trajectory,
+Jm
+C =A· CVaRm
+α· 1Cu(CVaRm
+α ), (14)
+where,
+1Cu(CVaRm
+α ) =
+{
+1, if CVaRm
+α >C u,
+0, otherwise. (15)
+Note that the coefﬁcient A in (14) adjusts the magnitude of
+the CVaR cost, and the parameterCu in (15) determines how
+strong the CVaR constraint (8b) is. Adding (14) to (3), we
+obtain the modiﬁed cost for the mth trajectory as,
+˜Sm =Jm
+C +φ(xm
+K) +
+K−1∑
+k=0
+q(xm
+k ) +γvk
+⊺Σ−1
+ϵ um
+k . (16)
+It follows from (5) that the updated weight for the mth
+sampled control sequence um is,
+˜ωm = exp
+(
+− 1
+λ
+(
+˜Sm− ˜β
+))
+, (17)
+where ˜β = min m=1,...,M ˜Sm and the resulting optimal
+control sequence can be obtained by using (4).
+C. Risk Cost Sensitivity Scaling
+In case Jm
+C is relatively small compared to ˜Sm in (16), a
+change in the CVaR m
+α value in (14) has limited impact on
+the relative change of ˜Sm, thus the resulting optimal control
+could become insensitive to risk variations. Increasing the
+coefﬁcient A in (14) can potentially alleviate the situation,
+however, adjusting only the value ofA may letJm
+C dominate
+
+===== PAGE 4/7 =====
+
+(16), leading to overly conservative solutions. A simple
+remedy to this problem is to scale up the variance of the
+risk costs while maintaining their mean value. To this end,
+given a set of risk costs Lm ={L(˜xm,0),...,L (˜xm,N −1)}
+in (12) for the mth noise-free trajectory, we can obtain the
+updated risk costs with adjusted variance by,
+La(˜xm,n) =B· (L(˜xm,n)− ¯Lm) + ¯Lm, (18)
+where ¯Lm is the mean of the original set Lm, given by,
+¯Lm =
+N −1∑
+n=0
+L(˜xm,n), (19)
+and where B is a scaling factor. Increasing B will make the
+proposed RA-MPPI more sensitive to risk level changes. We
+can then use the adjusted risk costs Lm
+a instead of Lm in
+(12) to evaluate CVaRm
+α .
+IV. T HE RISK -AWARE MPPI A LGORITHM
+In this section, we introduce the RA-MPPI algorithm. In
+Algorithm 1, line 2 gets the current estimate of the system
+state x0. Line 4 to 15 samples the control sequences, rolls
+out and evaluate the simulated trajectories following the
+deterministic system (1). Line 16 to line 23 samples the
+simulated trajectories used for evaluating the CVaR values
+following the disturbed dynamics (6), then line 24 to line 29
+compute CVaR values and carry out trajectory ﬁltering. More
+speciﬁcally, line 8 produce sampled controls by adding con-
+trol noises to mean controls. Line 10 introduces some zero-
+mean controls to help smooth the optimal controls [11]. Line
+24 scales up the sensitivity of the risk costs following (18)
+and (19). Line 25 ﬁnds the setP that contains the upper 1−α
+quantile of the risk cost set{L(˜xm,0),...,L (˜xm,N −1)}, and
+line 26 calculates the CVaR using (12). Line 28 adds the
+CVaR constraint (8b) violation costs to the trajectory costs
+Sm to obtain the modiﬁed trajectory costs ˜Sm using (14) and
+(16). Based on the trajectories ˜S ={S0,...,S M} and the
+control sequence set U ={u0,..., uM}, line 31 computes
+the optimal control sequence v+ using (5) and (4). Line 32
+sends the ﬁrst control v+
+0 to the actuators, and line 33 sets
+the optimal controls to be the mean controls for the next
+optimization iteration.
+V. S IMULATION AND EXPERIMENT
+In this section, we demonstrate the proposed RA-MPPI
+controller and compare it with the baseline MPPI controller
+on an autonomous racing platform. We show that the novel
+RA-MPPI signiﬁcantly improves robustness against distur-
+bances in challenging autonomous driving tasks by using
+a variety of simulation and experiment examples. All the
+simulation and experiment results are obtained by running
+the controllers in real time.
+A. Controller Setup
+In our simulations, both the proposed RA-MPPI controller
+and the baseline MPPI controller evaluate the costs of their
+sampled trajectories, using (16) and (3) respectively. For both
+controllers, we use the following running cost,
+q(x) =c1µbdry(x) +c2µobs(x) +c3qdev(x), (20)
+Algorithm 1: Risk-Aware MPPI Algorithm
+Given: RA-MPPI Parameters γ,η,α,A,B,C u;
+Input : Initial control sequence v
+1 while task not complete do
+2 x0← GetStateEstimate();
+3 form← 0 to M− 1 in parallel do
+4 xm
+0 ←x0, S m← 0;
+5 Sample ϵm←{ϵm
+0 ,...,ϵ m
+N −1};
+6 fork← 0 to K− 1 do
+7 if m< (1−η)M then
+8 um
+k ←vk +ϵm
+k ;
+9 else
+10 um
+k ←ϵm
+k ;
+11 end
+12 xm
+k+1←F (xm
+k ,um
+k );
+13 Sm←Sm +qk(xm
+k ) +γvk⊺Σ−1
+ϵ um
+k ;
+14 end
+15 Sm←Sm +φ(xm
+N);
+16 forn← 0 to N− 1 in parallel do
+17 ˜xm,n
+0 ←x0, L (˜xm,n)← 0;
+18 Sample wm,n←{wm,n
+0 ,...,w m,n
+N −1}⊺;
+19 fork← 0 to K− 1 do
+20 ˜xm,n
+k+1← ˜F (˜xm,n
+k ,um
+k ,wm,n
+k );
+21 L(˜xm,n)←L(˜xm,n) +l(˜xm,n
+k );
+22 end
+23 end
+24 Lm
+a ←Scal({L(˜xm,0),...,L (˜xm,N −1)},B );
+25 P←Max(Lm
+a , 1−α);
+26 CVaRm
+α =Average(P );
+27 if CV aRm
+α >C u then
+28 ˜Sm←Sm +A·CVaR m
+α ;
+29 end
+30 end
+31 v+ = CalculateOptimalControl( ˜S,U );
+32 ExecuteCommand(v+
+0 );
+33 v = v+;
+34 end
+where in the simulations the weights are c1 = 2 ,c 2 =
+1,c 3 = 0.1, and the cost qdev(x) = e(x)2 penalizes the
+lateral deviation e(x) between the vehicle’s CoM and the
+track centerline. The differentiable boundary cost µbdry(x)
+is,
+µbdry(x) = max
+{
+0, tan−1(−100d(x))
+π + 1
+2
+}
+, (21)
+and the discrete obstacle cost µobs(x) is given by,
+µi,obs(x) =
+{
+1, if di(x)<r i,
+0, otherwise. (22)
+Notice that (21) is a smooth approximation of the unit step
+function that penalizes collisions with track boundaries, and
+d(x) is the signed distance from the nearest track boundary
+to the vehicle’s CoM, which is a positive number if the
+vehicle stays on the track. The term di(x) in (22) measures
+the distance between the vehicle’s CoM to the center of the
+
+===== PAGE 5/7 =====
+
+ith circular obstacle with radius ri. The terminal costs in
+both (3) and (16) are set the same as,
+φ(x) =c4−c5s(x), (23)
+where we use the weights c4 = 0.6 and c5 = 2 such that
+φ(x) ≥ 0 for all x in the simulations, and s(x) is the
+distance traveled by the mth noise-free sampled trajectory
+by the end of the control horizon along the track centerline.
+Figure 2 demonstrates the physical meanings of the variables
+e(x),s (x),d (x),di(x) in (20)-(23) with a track schematic.
+Fig. 2: Track schematic.
+For both the RA-MPPI and the MPPI controllers, we set
+the control horizon to K = 30, the inverse temperature λ in
+(5) and (17) to beλ = 0.35, and the portion of the zero-mean
+control trajectories η in Algorithm 1, Line 7 to be η = 0.2.
+For the proposed RA-MPPI controller, we set the number
+of sampled noise-free trajectories to be M = 1024, and for
+each such trajectory, we sample N = 300 to evaluate its
+corresponding CVaR value using (12). As a result, the RA-
+MPPI samples 3.072× 105 trajectories in total at each time
+step. We further let the weight A of the CVaR constraint
+violation cost in (14) be A = 10, and the running risk cost
+l(˜xk) in (9) be the same as the state-dependent cost (20), such
+that l(˜xk) = q(˜xk). The number of sampled trajectories for
+the baseline MPPI is set to be equal to the total number of
+sampled trajectories of the RA-MPPI, in order to make fair
+comparisons between the controllers.
+B. Aggressive Driving in Cluttered Environments Subject to
+Disturbances
+Our simulations use a 0.6 m wide track with a centerline
+of length 10.9 m, and each corner of the track has a turning
+radius 0.3 m. There are 10 circular obstacles of the same
+radiusri = 0.1 m scattered randomly on the track. The track
+is shown in Figure 3. In addition, we use a combination of
+the discrete obstacle cost (22) and the continuous boundary
+cost (21) for the track to test the robustness of the controllers,
+and the controllers are set up to drive the vehicle as fast as
+possible.
+We run both the proposed RA-MPPI and the original
+MPPI controllers with system (6) using Gaussian noise
+wk ∼ N(0, 0.2I), in order to compare their performance
+in the presence of dynamical disturbances. Each controller
+runs the vehicle for 100 laps and Figure 3 shows the resulting
+trajectories.
+The RA-MPPI trajectories show strong awareness in
+avoiding collisions in this aggressive driving setting, re-
+sulting in 80% fewer collisions than the MPPI controller,
+while achieving approximately the same lap time. This
+Fig. 3: Samples of RA-MPPI and MPPI trajectories on the race track. The
+trajectories in red are generated by the proposed RA-MPPI controller, and
+the trajectories in green are generated by the baseline MPPI controller.
+result indicates that the RA-MPPI can prevent the worst-
+case scenarios without sacriﬁcing the average performance
+of the controller.
+As the proposed control architecture in Figure 1 utilizes
+Monte-Carlo sampling to evaluate CVaR, the RA-MPPI
+controller accepts arbitrary forms of disturbances wk in (6).
+To this end, we examined the robustness of the proposed
+RA-MPPI controller by repeating the simulations in Figure 3
+using various forms of wk. Speciﬁcally, in addition to the
+normally distributed disturbance wk∼N (0, 0.2I), we also
+use uniformly distributed noise wk∼U [−0.2,0.2] and a form
+of impulse/jump noise disturbance wk that has a 2% chance
+to give the system state ˜xk+1 in (6) a sudden change of
+magnitude 0.45 in arbitrary directions. We deﬁne a collision
+to be the situation where the vehicle state is inside some
+infeasible region, such as the space occupied by obstacles or
+areas outside of the track. The simulation results are shown
+in Figure 4.
+Fig. 4: The average number of collisions per lap for the RA-MPPI and
+MPPI controllers subject to various forms of noise. The RA-MPPI controller
+outperforms the MPPI controller by reducing the number of collisions by
+at least 50% for all of the three selected types of noise.
+To further investigate the performance of the proposed
+RA-MPPI controller with different user-speciﬁed risk levels,
+we performed a grid search by varying the CVaR constraint
+upper bound Cu, and the CVaR conﬁdence level α in (8b).
+The results are summarized in Figure 5. In the ﬁgure, the
+proposed RA-MPPI algorithm tends to achieve fewer colli-
+sions as the CVaR conﬁdence levelα increases, despite some
+outliers resulting from the randomness of the simulations.
+Moreover, as we tighten the CVaR constraint by decreasing
+the constraint upper bound value Cu, the RA-MPPI shows
+
+===== PAGE 6/7 =====
+
+more robust performance and experience fewer collisions.
+Due to the fact that the CVaR is a time-inconsistent risk
+metric [23], applying an overly strict CVaR constraint such
+as setting Cu = 0.5 and α = 0.9 in (8b) puts a large
+weight on preventing risk evaluated at the current time while
+aggravating the overall performance [23]. To alleviate this
+situation, we can simply loosen the constraint by using
+Cu = 0.6 andα = 0.7, or use a time-consistent modiﬁcation
+of CVaR.
+Fig. 5: RA-MPPI and MPPI performance comparison. The numbers in this
+chart shows the performance ratio (NR/NM ), where NR is the number of
+collisions of the proposed RA-MPPI, and NM is the number of collisions
+of the MPPI controller. Each data point is collected by running 100 laps.
+C. Autonomous Racing Experiment
+To validate the proposed RA-MPPI controller in the real
+world, we implemented the algorithm on an autonomous
+racing platform and tested its performance. Our experiment
+uses the same track layout as the simulations described in
+Section V-B. Figure 6 shows a snapshot of our autonomous
+vehicle running on a real-world track. A schematic for this
+autonomous racing system setup is illustrated in Figure 7.
+Fig. 6: The Autonomous vehicle racing on the track.
+The system uses ten Optitrack cameras to observe the race
+track and the motion of a 1/28 scale race car on the track.
+These cameras pass raw data to the Optitrack computer,
+which then computes the state of the race car. The system
+utilizes the Optitrack visual tracking system for state updates
+Fig. 7: Autonomous racing platform system schematic.
+of the vehicle. The state measurements are broadcasted on a
+local network to the control computer, In our experiment,
+we run each controller for 10 laps. The collected results
+are shown in Table I. These results show that the RA-MPPI
+experiences 55.7% fewer collisions with approximately the
+same lap time.
+TABLE I: RA-MPPI and MPPI experimental results.
+Controller Type No.Collision/lap Avg. Laptime(s)
+MPPI 20.3 7.11
+RA-MPPI 9.0 7.38
+The performance of the proposed RA-MPPI Algorithm 1
+requires a parallel implementation of the control architecture
+described in Figure 1. Compared to our previous implementa-
+tion of MPPI in [11], we reduced the data exchange between
+the GPU and CPU to a minimum by moving all necessary
+computations to GPU. Speciﬁcally, our implementation of
+the RA-MPPI controller computes the dynamics propagation,
+including both the nominal and the disturbed dynamics, and
+evaluates CVaR and the trajectory costs in parallel on the
+GPU. On average, the resulting RA-MPPI can sample and
+evaluate 1.024× 105 trajectories at 81.6 Hz, 3.072× 105
+trajectories at 44.3 Hz and 5.120×105 trajectories at 27.8 Hz,
+using an Nvidia GeForce RTX3090 GPU.
+VI. C ONCLUSIONS AND FUTURE WORK
+In this paper, we proposed the RA-MPPI, a risk-aware
+model predictive control scheme for general nonlinear sys-
+tems subject to disturbances. The proposed controller can
+accept arbitrary forms of dynamical disturbances and carry
+out risk-aware control by evaluating the CVaR values using
+Monte-Carlo sampling. Our simulations show that the RA-
+MPPI controller can effectively reduce the chances of catas-
+trophic scenarios without compromising the overall control
+performance, even in time-critical applications such as ag-
+gressive autonomous driving.
+In the future, we will integrate chance constraints [7] and
+time-consistent modiﬁcations of CVaR [22], [23] with the
+RA-MPPI control architecture. Since different risk metrics
+interpret risks from their own unique aspect, it would be
+interesting to compare experimentally these risk-aware con-
+trollers. In addition, we can further improve the RA-MPPI
+control architecture by applying ideas similar to [11] to
+achieve adjustable trajectory sampling distributions, hence
+increasing the sampling efﬁciency of the proposed algorithm.
+
+===== PAGE 7/7 =====
+
+REFERENCES
+[1] W. Li and E. Todorov, “Iterative linear quadratic regulator design
+for nonlinear biological movement systems.” Proceedings of the 1st
+International Conference on Informatics in Control, Automation and
+Robotics, (ICINCO 2004) , vol. 1, pp. 222–229, 01 2004.
+[2] P. Falcone, M. Tufo, F. Borrelli, J. Asgari, and H. E. Tseng, “A
+linear time varying model predictive control approach to the integrated
+vehicle dynamics control problem in autonomous systems,” in 46th
+IEEE Conference on Decision and Control , 2007, pp. 2980–2985.
+[3] A. A. Jalali and V . Nadimi, “A survey on robust model predictive con-
+trol from 1999-2006,” in International Conference on Computational
+Inteligence for Modelling Control and Automation and International
+Conference on Intelligent Agents Web Technologies and International
+Commerce (CIMCA’06), 2006, pp. 207–207.
+[4] M. Cannon, B. Kouvaritakis, and D. Ng, “Probabilistic tubes in
+linear stochastic model predictive control,” Systems & Control Letters ,
+vol. 58, pp. 747–753, 2009.
+[5] M. Cannon, B. Kouvaritakis, and X. Wu, “Probabilistic constrained
+MPC for multiplicative and additive stochastic uncertainty,” IEEE
+Transactions on Automatic Control , vol. 54, no. 7, pp. 1626–1632,
+2009.
+[6] D. Bernardini and A. Bemporad, “Scenario-based model predictive
+control of stochastic constrained linear systems,” in Proceedings of
+the 48h IEEE Conference on Decision and Control , Shanghai, China,
+2009, pp. 6333–6338, held jointly with the 28th Chinese Control
+Conference.
+[7] K. Okamoto and P. Tsiotras, “Stochastic model predictive control for
+constrained linear systems using optimal covariance steering,” 2019,
+arXiv:1905.13296.
+[8] L. Hewing and M. N. Zeilinger, “Stochastic model predictive control
+for linear systems using probabilistic reachable sets,” in IEEE Confer-
+ence on Decision and Control (CDC) , dec 2018.
+[9] B. Kouvaritakis, M. Cannon, S. V . Rakovi ´c, and Q. Cheng, “Explicit
+use of probabilistic distributions in linear predictive control,” Auto-
+matica, vol. 46, no. 10, pp. 1719–1724, 2010.
+[10] R. T. Rockafellar, S. Uryasev et al. , “Optimization of conditional
+value-at-risk,” Journal of risk , vol. 2, pp. 21–42, 2000.
+[11] J. Yin, Z. Zhang, E. Theodorou, and P. Tsiotras, “Trajectory distribu-
+tion control for model predictive path integral control using covariance
+steering,” in International Conference on Robotics and Automation
+(ICRA), 2022, pp. 1478–1484.
+[12] G. Williams, B. Goldfain, P. Drews, K. Saigol, J. Rehg, and
+E. Theodorou, “Robust sampling based model predictive control with
+sparse objective information,” 06 2018.
+[13] M. S. Gandhi, B. Vlahov, J. Gibson, G. Williams, and E. A.
+Theodorou, “Robust model predictive path integral control: Analysis
+and performance guarantees,” IEEE Robotics and Automation Letters ,
+vol. 6, no. 2, pp. 1423–1430, 2021.
+[14] I. R. Manchester and J.-J. E. Slotine, “Control contraction metrics:
+Convex and intrinsic criteria for nonlinear feedback design,” IEEE
+Transactions on Automatic Control , vol. 62, no. 6, pp. 3046–3053,
+2017.
+[15] Y . Chow, A. Tamar, S. Mannor, and M. Pavone, “Risk-sensitive
+and robust decision-making: a cvar optimization approach,” 2015.
+[Online]. Available: https://arxiv.org/abs/1506.02188
+[16] P. Krokhmal, J. Palmquist, and S. Uryasev, “Portfolio optimization
+with conditional value-at-risk objective and constraints,” Journal of
+Risk, vol. 4, 05 2003.
+[17] M. Ahmadi, U. Rosolia, M. D. Ingham, R. M. Murray, and
+A. D. Ames, “Risk-averse decision making under uncertainty,” arXiv
+preprint arXiv:2109.04082, 2021.
+[18] Y .-L. Chow and M. Pavone, “A framework for time-consistent, risk-
+averse model predictive control: Theory and algorithms,” in 2014
+American Control Conference . IEEE, 2014, pp. 4204–4211.
+[19] A. Ruszczy ´nski, “Risk-averse dynamic programming for markov de-
+cision processes,” Mathematical programming , vol. 125, no. 2, pp.
+235–261, 2010.
+[20] P. Artzner, F. Delbaen, J.-M. Eber, D. Heath, and H. Ku, “Coherent
+multiperiod risk adjusted values and bellman’s principle,” Annals of
+Operations Research, vol. 152, no. 1, pp. 5–22, 2007.
+[21] K. Okamoto and P. Tsiotras, “Optimal stochastic vehicle path planning
+using covariance steering,” IEEE Robotics and Automation Letters ,
+vol. 4, no. 3, pp. 2276–2281, 2019.
+[22] S. Samuelson and I. Yang, “Safety-aware optimal control of stochastic
+systems using conditional value-at-risk,”American Control Conference
+(ACC), pp. 6285–6290, 2018.
+[23] Y .-L. Chow and M. Pavone, “Stochastic optimal control with dynamic,
+time-consistent risk constraints,” American Control Conference , pp.
+390–395, 06 2013.
+[24] O. C ¸ avus ¸ and A. Ruszczy´nski, “Risk-averse control of undiscounted
+transient markov models,” SIAM Journal on Control and Optimization ,
+vol. 52, no. 6, pp. 3935–3966, 2014.
+[25] A. Deo and K. Murthy, “Efﬁcient black-box importance sampling for
+var and cvar estimation,” in Winter Simulation Conference (WSC) .
+IEEE, 2021, pp. 1–12.

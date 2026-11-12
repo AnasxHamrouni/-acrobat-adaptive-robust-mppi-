@@ -1,0 +1,1116 @@
+=== PAGE 1 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+A Signal Compensation-Based Robust Swing-up
+and Balance Control Method for the Pendubot
+Cui Wei, Tianyou Chai, Fellow, IEEE, Xin Xin, Senior Member, IEEE,
+Xinkai Chen, Senior Member, IEEE, Liangyong Wang, and Y e-Hwa Chen
+Abstract—This paper proposes a novel robust swing-
+up and balance control method using data-driven compen-
+sation signals for the Pendubot system, which is under-
+actuated and subject to dynamic friction, backlash, and
+modeling uncertainty. The method involves three major
+developments. First, the uncertainty of the system is de-
+scribed by a previous sampled unknown nonlinear term
+and its changing rate. Compensation signals are then de-
+signed to eliminate the inﬂuence of the previous sampled
+unknown nonlinear term and its changing rate on the out-
+puts of the controlled plant. Second, based on the Lya-
+punov stability theory, a robust swing-up control method
+is proposed. Third, in order to eliminate the limit cycle
+phenomenon caused by the uncertainty near the unstable
+equilibrium point, a proportional-derivative (PD) balance
+controller based on compensation signals is proposed. The
+stability and tracking error analysis show that the com-
+pensation signals can effectively eliminate the inﬂuence of
+dynamic friction, backlash and modeling uncertainty on the
+system. Experimental results verify the effectiveness of the
+proposed method by showing signiﬁcant improvements in
+production rate, accuracy, and cost.
+Index Terms —Dynamic friction, Pendubot system, ro-
+bust swing-up and balance control, signal compensation
+method, tracking error.
+I. I NTRODUCTION
+U
+NDERACTUATED systems are systems with less con-
+trol inputs than the degrees of freedom [1]. Such systems
+widely exist in industry, such as manipulators, unmanned
+This work was supported in part by the National Natural Sci-
+ence Foundation of China under Grant 61991400, Grant 61991404,
+Grant U1813201, Grant 61673095, Grant 61973077, the 2020 Sci-
+ence and T echnology Major Project of Liaoning Province under Grant
+2020JH1/10100008, the Japan Society for the Promotion of Science
+under Grant C-18K04212, and the Fundamental Research Funds for
+the Central Universities under Grant 300102258306. (Corresponding
+author: Tianyou Chai).
+C. Wei, T . Chai and L. Wang are with the State Key Laboratory
+of Synthetical Automation for Process Industries, Northeastern Uni-
+versity , Shenyang 110819, China (e-mail: weicui@stumail.neu.edu.cn;
+tychai@mail.neu.edu.cn; lywang@mail.neu.edu.cn).
+X. Xin is with the Faculty of Computer Science and Systems Engineer-
+ing, Okayama Prefectural University , Soja, Okayama 719-1197, Japan
+(e-mail: xxin@cse.oka-pu.ac.jp).
+X. Chen is with the Department of Electronic Information Systems,
+Shibaura Institute of T echnology , Saitama 337-8570, Japan (e-mail:
+chen@sic.shibaura-it.ac.jp).
+Y .H. Chen is with the Key Laboratory of Road Construction T ech-
+nology and Equipment of MOE, Chang’an University , Xi’an, Shaanxi
+710065, P .R. China and the George W. Woodruff School of Mechanical
+Engineering, Georgia Institute of T echnology , Atlanta, GA, 30332, USA
+(e-mail: yehwa.chen@me.gatech.edu).
+aerial vehicles, surface vessels, marine vehicles, hovercrafts,
+cranes, inverted pendulum systems [2]–[9], etc. The Pendubot
+is a classical two-link underactuated mechanical system with
+an actuated ﬁrst (shoulder) link and an unactuated second
+(elbow) link [10]. The control objective is to swing up both
+of the two links from the stable initial position toward the
+unstable upright equilibrium point (UEP) and stabilize them
+at that position under the action of the motor. However, even
+if the actuated link is controlled at the target position, it is an
+arduous task to ensure the stability of the unactuated link [11].
+Therefore, the control of the Pendubot system has become an
+active research subject. There have been profound research
+results.
+In [10], [12], [13], and [14], nonlinear control methods are
+adopted to realize the swing-up and balance control of the
+Pendubot system. However, none of these works takes into
+account the friction in the actual system. Friction often leads to
+limit cycle oscillations and steady-state errors, which severely
+degrade the performance of a control system. To eliminate
+the inﬂuence of the friction, [15] and [16] present friction
+compensation schemes based on the static friction model. [17]
+achieves dynamic friction compensation by using the LuGre
+model [18]. However, the structure of the friction model is
+assumed to be known. For the Pendubot with dynamic friction,
+[19] and [20] introduce nonlinear observers to estimate the
+non-measurable friction state and the disturbance. [21] uses
+fuzzy logic to estimate the uncertainties. [22] designs a sliding
+mode controller to cope with an unknown disturbance, but the
+upper bound of the disturbance is assumed to be known. In
+[23] and [24], the neural network and fuzzy neural network
+are introduced to estimate the upper bound of the friction. In
+[25], a parameter adaptation law is designed to estimate the
+upper bound of the friction in the robust swing-up control,
+and a nonlinear disturbance observer is developed to estimate
+the friction in the robust balancing control. To deal with
+the unknown disturbance, there are some other methods. For
+example, [26]–[29] adopt a sliding mode control to overcome
+the time-varying disturbance with a known upper bound. In
+[30] and [31], nonlinear disturbance observers are employed to
+compensate unknown disturbances, but they are limited to con-
+stant disturbances or simple forms of disturbances. All of the
+aforementioned methods use observers or parameter estimation
+to estimate frictions and other uncertain disturbances, which
+will produce estimation errors. Once the estimation errors are
+introduced into the controller, the dynamic performance of the
+control system will be affected.
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 2 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+In order to improve the dynamic performance of the control
+system, in this paper, we propose a robust swing-up and bal-
+ance control method using data-driven compensation signals
+for the swing-up and balance stage of Pendubot system subject
+to dynamic friction, backlash, and modeling uncertainty. The
+major contributions are threefold. First, the uncertainty of
+the system is described by the previous sampled unknown
+nonlinear term and its changing rate. By using the input and
+output data to accurately calculate the previously sampled
+unknown nonlinear term, a compensation signal is established
+to eliminate its inﬂuence on the controlled outputs. Second,
+based on the passivity property of the Pendubot and Lyapunov
+stability theory, another compensation signal which aims to
+eliminate the inﬂuence of the unknown nonlinear term chang-
+ing rate on the controlled outputs is developed. With these
+two compensation signals, a robust swing-up control method
+is proposed. Third, on the basis of [32], a compensation signal
+based PD balance control method is proposed by representing
+the Pendubot as a linear model with an unknown nonlinear
+term. The discrete Ziegler-Nichols tuning method is adopted
+to design the PD controller. A PD closed-loop control system
+with the compensation signal as input and the tracking error as
+output is established. Based on the feedforward control as well
+as a one-step optimal control law, the compensation signals
+are then designed to eliminate the inﬂuence of the unknown
+nonlinear term on the tracking error. Experiments are carried
+out to validate the effectiveness of the proposed method. The
+results show that, in laboratory testing, the proposed method
+demonstrates signiﬁcant improvements over production rate,
+accuracy, and cost.
+The rest of this paper is organized as follows: Section II
+presents the control problem; Section III proposes a robust
+swing-up control approach for the Pendubot with dynamic
+friction, backlash, and modeling uncertainty; Section IV de-
+signs a compensation signal-based PD balance control method;
+Section V veriﬁes the effectiveness of the proposed method
+through physical experiments; Section VI provides conclusion-
+s.
+II. C ONTROL PROBLEM FORMULATION
+A. Dynamics of the Pendubot
+The diagram of the Pendubot is shown in Fig. 1, where u is
+the motor torque, y1 denotes the angle of link 1 relative to the
+horizontal direction, y2 denotes the angle of link 2 relative to
+link 1,m1 andm2 are the masses of links 1 and 2, respectively,
+l1 is the length of link 1, lc1 and lc2 are the distances to the
+center of mass of links 1 and 2, J1 and J2 are the moments
+of inertia of links 1 and 2 about their centroids, respectively.
+The dynamic model of the Pendubot system with friction can
+be expressed as follows [25]:
+D(y)¨y +C(y, ˙y) ˙y +G(y) +F (y, ˙y) =U, (1)
+wherey = [y1,y 2]⊺∈ R2 is the angle vector of the Pendubot,
+˙y = [ ˙y1, ˙y2]⊺ ∈ R2 is the angular velocity vector, U =
+[u, 0]⊺∈ R2 denotes the input torque vector, D(y)∈ R2×2
+represents the inertia matrix, which is symmetric and positive
+deﬁnite, C(y, ˙y) ˙y ∈ R2 stands for the centrifugal/Coriolis
+x
+y1
+y2
+y
+u
+ x
+y1
+y2
+y
+u
+Fig. 1. Diagram of the Pendubot.
+torque vector, G(y) ∈ R2 denotes the gravitational torque
+vector, F (y, ˙y)∈ R2 represents the system uncertainty such
+as dynamic and static friction, backlash, and modeling errors.
+The coefﬁcient matrices are as follows:
+D(y) =
+[ θ1 +θ2 + 2θ3 cos(y2) θ2 +θ3 cos(y2)
+θ2 +θ3 cos(y2) θ2
+]
+,
+C(y, ˙y) =
+[ −θ3 ˙y2 −θ3 ( ˙y1 + ˙y2)
+θ3 ˙y1 0
+]
+sin(y2),
+G(y) =
+[ θ4g cos(y1) +θ5g cos (y1 +y2)
+θ5g cos (y1 +y2)
+]
+, (2)
+F (y, ˙y) =
+[
+f1 (y, ˙y)
+0
+]
+,
+where θ1 = m1l2c1 + m2l21 + J1, θ2 = m2l2c2 + J2, θ3 =
+m2l1lc2, θ4 =m1lc1 +m2l1, θ5 =m2lc2,f1 (y, ˙y) represents
+the uncertainty of link 1.
+Since D(y) is invertible, (1) can be rewritten as
+¨y = Φ(y, ˙y) + Ψ(y)(u−f1(y, ˙y)), (3)
+where
+Φ(y, ˙y) =
+[Φ1(y, ˙y)
+Φ2(y, ˙y)
+]
+=
+[φ1(y, ˙y)
+Θ(y)
+φ2(y, ˙y)
+Θ(y)
+]
+, Θ(y) =θ1θ2−θ23cos2(y2),
+φ1(y, ˙y) =θ2θ3 sin (y2) ( ˙y1 + ˙y2)2 +θ23 cos (y2) sin (y2) ˙y21
++θ3θ5g cos (y1 +y2) cos(y2)−θ2θ4g cos(y1),
+φ2(y, ˙y) =−θ3 (θ2 +θ3 cos(y2)) sin (y2) ( ˙y1 + ˙y2)2
+− (θ1 +θ3 cos(y2))θ3 sin (y2) ˙y21 (4)
++ (θ2 +θ3 cos(y2))θ4g cos(y1)
+− (θ1 +θ3 cos(y2))θ5g cos (y1 +y2),
+Ψ(y) =
+[Ψ1(y)
+Ψ2(y)
+]
+=
+[ θ2
+Θ(y)
+−θ2+θ3 cos(y2)Θ(y)
+]
+.
+B. Control Objective
+We propose to design a robust swing-up and balance con-
+troller for the controlled plant given in (1) and (2), with the
+motor torque u as the control input, the actuated link angle
+y1 and the unactuated link angle y2 as the outputs. When the
+Pendubot system is subject to uncertainty, the control system
+should be able to swing both two links from the initial stable
+downward position toward the unstable UEP and stabilize
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 3 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+them within their target ranges near that position; that is, when
+t>T s,
+|y1sp−y1(t)| =|e1(t)|<δ 1,
+|y2sp−y2(t)| =|e2(t)|<δ 2
+(5)
+where Ts is the time when the two links are swung up near
+the UEP, y1sp = π/2, y2sp = 0 are the set points of y1 and
+y2, δ1 and δ2 are the upper limit of the tracking errors of y1
+and y2, respectively.
+III. S IGNAL COMPENSATION BASED ROBUST SWING -U P
+CONTROL
+A. Design of Signal Compensation Based Robust Swing-
+up Controller
+To start with, the unknown nonlinear term f1(y, ˙y) in (3)
+is expressed by the previous sampled unknown nonlinear
+term f1 (y ((k− 1)T ), ˙y ((k− 1)T )) and its changing rate
+∆f1 (y, ˙y), that is,
+f1 (y (t), ˙y (t)) =f1 (y ((k− 1)T ), ˙y ((k− 1)T )) (6)
++ ∆f1 (y (t), ˙y (t)),k = [t/T ] + 1,t≥ 0,
+where T represents the sampling period, [t/T ] denotes the
+greatest integer less than or equal to t/T .
+From (3), we obtain
+f1(y, ˙y) =u− ¨y− Φ1(y, ˙y)Ψ1(y) . (7)
+Euler method in [33] is used to discretize (7). At
+the time of sampling period T , the sampling values
+u ((k− 1)T ),y ((k− 1)T ),y ((k− 2)T ) of the input u
+and the output vector y can be acquired. With these
+sampled data, we can obtain the approximate value of
+f1 (y ((k− 1)T ), ˙y ((k− 1)T )) as follows
+f1(k− 1) =u((k− 1)T )
+− y1(kT )− 2y1((k− 1)T ) +y1((k− 2)T )T 2Ψ1(y((k− 1)T ))
+(8)
++ Φ1(y((k− 1)T ), ˙y((k− 1)T ))Ψ1(y((k− 1)T )) ,
+where
+Ψ1 (y ((k− 1)T )) = θ2θ1θ2−θ23cos2y2 ((k− 1)T ),
+Φ1 (y ((k− 1)T ), ˙y ((k− 1)T ))
+=φ1 (y ((k− 1)T ), ˙y ((k− 1)T ))θ1θ2−θ23cos2y2 ((k− 1)T ) , (9)
+˙y ((k− 1)T ) = y ((k− 1)T )−y ((k− 2)T )T .
+Based on these, (3) can be expressed as
+¨y = Φ(y, ˙y) + Ψ(y)(u−f1(k− 1)− ∆f1). (10)
+where ∆f1 includes ∆f1 (y (t), ˙y (t)) and the approximate
+error between f1(k−1) andf1 (y ((k− 1)T ), ˙y ((k− 1)T )).
+Sincef1(k− 1) can be accurately obtained, it is introduced
+to improve the method in [25]. The swing-up controller is
+designed by utlizing the passivity property of the energy of
+the Pendubot system. From (1) and (2), ˙D(y)− 2C(y, ˙y) is a
+skew-symmetric matrix, which leads to
+z⊺[ ˙D(y)− 2C(y, ˙y)]z = 0,∀z. (11)
+The total energy of the Pendubot is deﬁned as
+E (y, ˙y) = 12 ˙y⊺D (y) ˙y +θ4g sin(y1) +θ5g sin (y1 +y2).
+(12)
+Then from (12), (11) and (10), we can obtain
+˙E (y, ˙y) = ˙y⊺D (y) ¨y + 12 ˙y⊺ ˙D (y) ˙y + ˙y⊺G (y)
+= ˙y1(u−f1(k− 1)− ∆f1).
+(13)
+Integrating both sides of (13), we get
+∫ t
+t0
+˙y1 (u−f1 (k− 1)− ∆f1)dt =E (t)−E (t0). (14)
+where t0 is the initial time, E(t) ≥ 0 and E(t0) ≥ 0 is
+the total energy of the Pendubot system at time t and initial
+time t0, respectively. Therefore, the Pendubot is passive with
+u−f1(k− 1)− ∆f1 as input and ˙y1 as output. To achieve
+the control objective, the total energy of the Pendubot is set as
+E0 = (θ4 +θ5)g for the UEP
+(
+(y1,y 2, ˙y1, ˙y2) = (π2, 0, 0, 0)).
+In order for the two links to reach the UEP, ~E(~E =E−E0),
+e1, and ˙y1 should all be zero, the signal compensation based
+robust swing-up controller is given by
+u =u1 +u2 +u3, (15a)
+where
+u1 =− ˙y1 +kPe1−kDΦ1
+kE~E +kDΨ1
+, (15b)
+u2 is the compensation signal which aims at eliminating the
+inﬂuence of f1(k− 1) on the controlled output,
+u2 =f1(k− 1), (15c)
+u3 is the compensation signal aiming at eliminating the
+inﬂuence of ∆f1 on the controlled output, which is
+u3 =−ˆMsat ( ˙y1/dw)kE~E +kDΨ1 , (15d)
+where ˆM is determined by the following adaptive law
+˙ˆM =k1 (|ef| +dw), (15e)
+wherekE,kP andkD are positive constants and satisfy kDkE >
+2θ1 (θ4 +θ5)g [25], M and ˆM denote the upper bound of
+|−(kE~E +kDΨ1)∆f1| and its estimate, respectively, k1 and
+dw are positive constants that respectively determine the adap-
+tive rate and dead zone width, and ef = ˙y1−dwsat( ˙y1/dw)
+is the dead zone error. To reduce the chattering phenomenon,
+it is necessary to replace the sign function with the saturation
+function ˆMsat( ˙y1/dw) in (15d). We introduce the dead zone
+into the parameter adaptation law (15e) to avoid the continuous
+increase of ˆM when ˙y1 is not equal to zero.
+Remark 1: In [25], the upper bound of|−(kE~E +kDΨ1)f1|
+is estimated. However, in this paper, the upper bound of
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 4 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+|−(kE~E +kDΨ1)∆f1| is estimated using the same adaptive
+law as in [25]. Since |∆f1| <|f1|, the estimation error is
+reduced and a superior compensation effect can be obtained.
+Remark 2: In order to obtain the input and output data to
+accurately calculate the prior sampled unknown nonlinear term
+to design its compensator, u2 adopts a discrete-time control
+scheme, while u1 and u3 adopt a continuous-time control
+scheme.
+B. Stability Analysis
+The stability result is given in the following theorem.
+Theorem 1: Consider the Pendubot system with dynamic
+friction, backlash, and modeling uncertainty in (3). If the initial
+conditions satisfy|~E|≤ min (2θ4g, 2θ5g), under the action of
+the robust swing-up control law u (15a)-(15d) and the param-
+eter adaptation law (15e), then the solution of the closed-loop
+system converges to the invariant set given by the homoclinic
+orbit 12θ2 ˙y22 =θ5g (1− cos(y2)) with (y1, ˙y1) =(π2, 0).
+Proof. The passivity property of the Pendubot suggests the
+choice of the Lyapunov function by using the total energy E.
+In order to show the convergence (to zero) of ~E, e1, and ˙y1,
+the Lyapunov function candidate is selected as follows:
+V (y, ˙y) = 12kE~E2 + 12kD ˙y21 + 12kPe12 + 12k−11 ~M2, (16)
+where ~M=M−ˆM is the parameter adaptation error.
+Taking the derivative of (16) along the trajectory (10) and
+with (13), we obtain
+˙V =kE~E ˙E +kD ˙y1¨y1−kPe1 ˙y1 +k−11 ~M ˙~M
+=kE~E ˙y1 (u−f1 (k− 1)− ∆f1) +kD ˙y1¨y1
+−kPe1 ˙y1 +k−11 ~M ˙~M
+= ˙y1
+{
+kE~E (u−f1 (k− 1)− ∆f1) +kD (17)
+× [Φ1 + Ψ1 (u−f1 (k− 1)− ∆f1)]−kPe1
+}
++k−11 ~M ˙~M
+= ˙y1
+{
+(kE~E +kDΨ1)u− (kE~E +kDΨ1)f1 (k− 1)
+−(kE~E +kDΨ1)∆f1 +kDΦ1−kPe1} +k−11 ~M ˙~M.
+When| ˙y1|>d w, sat ( ˙y1/dw) = sgn (ef), hence ˙y1 =ef +
+dwsgn (ef); when| ˙y1|≤ dw, ef = 0. Substituting the control
+input in (15a)-(15d) into (17), one has
+˙V = ˙y1{− ˙y1−ˆMsgn (ef)− (kE~E +kDΨ1)∆f1} +k−11 ~M ˙~M
+≤− ˙y21−{ef +dwsgn (ef)}ˆMsgn (ef)
++|ef +dwsgn (ef)|M +k−11 ~M ˙~M
+=− ˙y21−{|ef| +dw}ˆM +|ef +dwsgn (ef)|M +k−11 ~M ˙~M
+≤− ˙y21− (|ef| +dw)ˆM + (|ef| +dw)M +k−11 ~M ˙~M
+=− ˙y21 + (|ef| +dw)~M +k−11 ~M ˙~M. (18)
+With the adaptation law in (15e), (18) becomes
+˙V ≤− ˙y21≤ 0. (19)
+Integrating both sides of (19) yields
+∫ t
+0
+˙y21dτ≤V (0)−V (t)≤V (0)<∞,∀t≥ 0, (20)
+which means that ˙y1∈L2∩L∞ and ~E,e 1, ˙y1, ˙y2,~M∈L∞,
+then Φ1, Ψ1,u∈L∞, thus ¨y1∈L∞. Therefore, according to
+Barbalat’s lemma [34], when t→∞, ˙y1→ 0. As shown in
+[12], the solution of the closed-loop system with the control
+law (15a)-(15d) converges to the invariant set given by the
+homoclinic orbit 12θ2 ˙y22 = θ5g (1− cos(y2)) with (y1, ˙y1) =(π
+2, 0
+)
+. The rest stability analysis follows the same steps in
+[12], so it is omitted here.
+C. T racking Error Analysis
+By substituting the proposed control algorithm (15a)-(15d)
+into the controlled plant (10), the following output equation
+of the closed-loop system is obtained:
+¨y = Φ− Ψ ˙y1−kPe1 +kDΦ1
+kE~E +kDΨ1
+− Ψ
+ˆMsat ( ˙y1/dw)
+kE~E +kDΨ1
+− Ψ∆f1.
+(21)
+Let e = ysp− y. From (21), the tracking error of the
+proposed swing-up control method is
+¨e =− ¨y =~e + Ψ
+ˆMsat ( ˙y1/dw)
+kE~E +kDΨ1
++ Ψ∆f1, (22)
+where~e =−Φ + Ψ ˙y1−kPe1+kDΦ1
+kE ~E+kDΨ1 .The robust swing-up control in [25] is
+u =− ˙y1 +kPe1−kDΦ1− ˆDsat ( ˙y1/dw)
+kE~E +kDΨ1
+, (23)
+where ˆD is the estimate of the upper bound of
+|−(kE~E +kDΨ1)f1| and ˆM is the estimate of the upper
+bound of |−(kE~E +kDΨ1)∆f1|. Since |f1| >|∆f1|, ˆD >
+ˆM. Following the same procedure, the tracking error of the
+control method in [25] is obtained as
+¨e =~e + Ψ
+ˆDsat ( ˙y1/dw)
+kE~E +kDΨ1
++ Ψf1 (k− 1) + Ψ∆f1. (24)
+From (22) and (24), one has that Ψf1 (k− 1) in the
+tracking error (24) is eliminated by u2 and the inﬂuence
+of Ψ
+ˆDsat( ˙y1/dw)
+kE ~E+kDΨ1 on the tracking error in (24) is reduced to
+Ψ
+ˆMsat( ˙y1/dw)
+kE ~E+kDΨ1 by u3.
+IV. C OMPENSATION SIGNAL BASED PD B ALANCE
+CONTROL
+A. Design of Compensation Signal Based PD Balance
+Controller
+Once the Pendubot moves around the UEP at the balance
+stage, the model (3) can be studied by linearization and
+discretization (near that position). By using the method in [32],
+(3) can be expressed by a linear part and an unknown nonlinear
+term:
+(1−z−1)A(z−1)y (k + 1) =B(z−1) 12×1u (k) +v (k),
+(25)
+where y(k) = [y1(k), y2(k)]⊺, A(z−1) and B(z−1) are left
+coprime,
+A
+(
+z−1) =I +A1z−1,B(z−1) =B0+B1z−1, (26)
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 5 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+Fig. 2. Overall structure of the proposed Pendubot control system.
+where I is a second-order identity matrix, A1 =
+diag (a11, a21), B0 = diag(b10,b 20), B1 = diag(b11,b 21),
+a11, a21, b10, b20, b11, b21 are constants, 12×1 = [1, 1]⊺,
+v(k) = [v1(k), v2(k)]⊺ represents the unknown nonlinear ter-
+m such as static and dynamic friction, backlash, and modeling
+errors, andv(k) is bounded. The unknown nonlinear termv(k)
+in (25) can be expressed as
+v (k) =v (k− 1) + ∆v(k). (27)
+From (25), v(k− 1) can be calculated from
+v (k− 1) = (1−z−1)A(z−1)y (k)−B(z−1) 12×1u (k− 1).
+(28)
+From (27), ∆v(k− 1) can be expressed as
+∆v (k− 1) =v (k− 1)−v (k− 2). (29)
+Since v(k− 1) can be obtained by (28), the feedforward
+compensation signal u2(k) is designed to eliminate the inﬂu-
+ence ofv(k−1) on the controlled variable. Although ∆v(k) is
+unmeasurable, the tracking error e(k) caused by ∆v(k) to the
+system output is measurable and ∆v(k− 1) can be obtained
+from (29). As a result, we can utilize ∆v(k− 1) and e(k)
+to design the compensation signal u3(k) for the purpose of
+eliminating the inﬂuence of ∆v(k) one(k). The compensation
+signalsu2(k) andu3(k) are superimposed on the outputu1(k)
+of the PD controller. A compensation signal-based PD balance
+control system is thus proposed and is shown in Fig. 2.
+From Fig. 2, the PD balance controller based on the
+compensation signal can be obtained as
+u (k) =u1 (k) +u2 (k) +u3 (k), (30)
+where u1(k) is the output of the PD controller, u2(k) is the
+feedforward compensation signal for v(k− 1) and u3(k) is
+the compensation signal for ∆v(k).
+1) PD Controller Design: The incremental PD controller
+is
+12×1u1 (k) =12×1u1 (k− 1) +KP [e (k)−e (k− 1)]
++KD [e (k)− 2e (k− 1) +e (k− 2)], (31)
+where e(k) = ysp(k)− y(k) is the tracking error, KP =
+diag(kP1,kP2) and KD = diag(kD1,kD2) denote the pro-
+portional gain and the differential gain of the PD controller.
+By using the discrete Ziegler-Nichols tuning algorithm in
+[35], the PD controller parameters kP1,kP2,kD1,kD2 can be
+selected. For the balance stage of the Pendubot, the method
+in [35] can be used to determine the ultimate gains KPK 1,
+KPK 2 and the ultimate periods TK1,TK2. The parameters of
+the PD controller are given as
+kP1 = 0.6KPK 1, kD1 = KPK 1TK120T ,
+kP2 = 0.6KPK 2, kD2 = KPK 2TK220T . (32)
+2) Design of Signal Compensator: Introducing (30) and
+(31) to (25) yields the following closed-loop control system
+equation
+[(
+1−z−1)A(z−1) +z−1B(z−1)G(z−1)]e (k + 1)
+=
+(
+1−z−1)A(z−1)ysp (k + 1)
+−
+[
+B
+(
+z−1) 12×1u2 (k) +v (k− 1)] (33)
+−B(z−1)12×1u3 (k)− ∆v(k),
+where G(z−1) = (KP +KD)−KDz−1.
+The compensate signal u2(k) of eliminating the effect of
+v(k− 1) on e(k + 1) is designed as
+12×1u2 (k) =−K
+(
+z−1)v (k− 1), (34)
+whereK
+(
+z−1) =diag( 1b10− b11b210+b211z−1, 1b20− b21b220+b221z−1).With these, from (33) and (34), the closed-loop system
+equation is established with u3(k) as the input and y(k + 1)
+as the output:
+~A(z−1)y (k + 1) =~ysp(k) +~v(k− 1) (35)
++B
+(
+z−1) 12×1u3 (k) +∆v(k),
+where
+~A(z−1) =(1−z−1)A(z−1) +z−1B(z−1)G(z−1),
+~ysp(k) =B(z−1)G(z−1)ysp(k),
+~v(k− 1) =
+[
+I−B(z−1)K(z−1)]v(k− 1).
+By using the performance index of the one-step optimal
+control law
+J = min||e(k + 1) +Q12×1u3 (k)||2, (36)
+whereQ =λI,λ is the weighted parameter, the compensation
+signal u3(k) can be designed as
+[
+λI +B(z−1)] 12×1u3(k) =G′(z−1)e(k)−~v(k− 1)
+− ∆v(k− 1) +
+(
+1−z−1)A(z−1)ysp(k + 1), (37)
+where G′(z−1) = z[I− ~A(z−1)], and λ is chosen to satisfy
+det{λ~A(z−1) +B(z−1)}⁄= 0,|z|> 1.
+The output u(k) of the PD balance controller based on the
+compensation signal is obtained by (30), in which the output
+u1(k) of the PD controller is given by (31), PD parametersKP
+and KD are obtained by (32), and the compensation signals
+u2(k) and u3(k) are obtained from (34) and (37).
+Remark 3: Since v(k− 1) can be accurately obtained from
+(28), the feedforward compensator (34) is used to eliminate its
+inﬂuence on the controlled plant. Although ∆v(k) is unknown,
+e(k),~v(k−1), ∆v(k−1) andysp(k+1) can be used to design
+the compensation signal u3 (37) to compensate its inﬂuence
+on the controlled plant.
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 6 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+B. Stability Analysis
+In this section, the stability of the system is analyzed.
+Using (30), (31), (34), (37), and (25), the output equation
+of the closed-loop system is obtained as follows
+[
+λ~A(z−1) +B(z−1)]y(k) =B(z−1)ysp(k) +λ~ysp(k− 1)
++λ~v(k− 2) +
+[
+λI + (1−z−1)B(z−1)] ∆v(k− 1). (38)
+From (37), [λ~A(z−1) + B(z−1)] is stable. From (38),
+ysp(k),~ysp(k− 1),~v(k− 2), and ∆v(k− 1) are bounded, by
+adopting the Lemma 3 in [36], it can be concluded that the
+output y(k) is bounded. From (30), (31), (34), and (37), the
+input equation can be obtained as
+[
+λ~A(z−1) +B(z−1)] 12×1u (k)
+=
+[
+λ~A(z−1) +B(z−1)]G(z−1)e (k)
++
+(
+1−z−1)A(z−1)ysp(k + 1) (39)
+−
+[
+I+λ~A(z−1)K(z−1)]v (k− 1)
+−
+[
+~A(z−1) +G′(z−1)] ∆v (k− 1).
+From (37), [λ~A(z−1) +B(z−1)] is stable. From (38), y(k)
+is bounded, hence e(k) is bounded. Since ysp(k+1),v (k−1),
+and ∆v(k− 1) are bounded, from (39) and the Lemma 3 in
+[36], it can be concluded that the input u(k) is bounded.
+V. E XPERIMENTAL RESULTS
+To validate the effectiveness of the signal compensation-
+based swing-up and balance control method, experiments were
+carried. Furthermore, our method was compared with the
+methods in [23] and [25] on an actual Pendubot system,
+where there exist dynamic friction, backlash, and unmodeled
+dynamics. As shown in Fig. 3, the Pendubot experimental
+system consists of three parts: a PC monitor, an embedded
+controller and the Pendubot. The actuated link of the Pendubot
+is driven by a DC servo motor with no-load speed of 2000
+r/min and rated voltage of 90 V . The control scheme is
+implemented on the embedded controller with the PowerPC
+processor at 1 GHz. The angles of the actuated link and the
+unactuated link are measured by two encoders of 1250 pulses
+per revolution installed on the motor shaft and the bearing
+between the two links, respectively.
+By using the identiﬁcation method in [37], the parameters of
+the Pendubot in (3) are identiﬁed asθ1 = 0.0096 kg· m2,θ2 =
+0.0054 kg· m2, θ3 = 0.0046 kg· m2, θ4 = 0.0679 kg· m2,
+θ5 = 0.0332 kg · m2, g = 9.8 m /s2, the initial position
+is (y1,y 2, ˙y1, ˙y2) =
+(
+−π2, 0, 0, 0). The parameters of the
+proposed signal compensation based swing-up control method
+are kP = 66 .35, kD = 9.45, kE = 1 , T = 2 ms,
+k1 = 0.005, dw = 0.001. The switching conditions are:
+|y1−π/2|≤ 0.26,|y2|≤ 0.26.
+Select the sampling period T = 2 ms to sample the output
+angle of the actuated link y1(k), the output angle of the
+unactuated link y2(k) and the input torque of the motor u(k)
+to obtain the sampling data. With the actual sampling data, the
+Fig. 3. The Pendubot experimental system.
+least squares identiﬁcation algorithm is utilized to estimate the
+parameters of the linear model (25) as follows
+A
+(
+z−1) =I +[ −0.99 00 −1.01 ]z−1,
+B
+(
+z−1) =[ 3.576× 10−4 00 −4.659× 10−4 ] (40)
++
+[ −3.76× 10−4 0
+0 6.35 × 10−4
+]
+z−1.
+According to (32), the parameters of PD controller are
+selected as KP = diag(−10.6384,−9.4484), KD =
+diag(−944.05,−585.15). The compensation signals of the PD
+balance controller are designed by using model parameters
+of (40) and PD controller parameters. The parameters of
+compensators for v(k− 1) and ∆v(k) are obtained from (34)
+and (37), respectively.
+K
+(
+z−1) =diag(2796.4 + 1396.5z−1,−2146.4− 1023.7z−1),
+G′(z−1) =[ 2.3314 0.2126−0.4448 1.733 ]+[ −1.6866 −0.43281.046 −0.3598 ]z−1
++
+[ 0.355 0.22
+−0.5995 −0.3716
+]
+z−2, λ= 0.001.
+The parameters of the neural-network-friction
+compensation-based swing-up and balance controller in
+[23] are as follows: the swing-up control parameters kP ,
+kD, kE are the same as those in this paper, and the
+parameters of the neural network compensator are the
+same as those in [23]. The balance controller adopts
+a linear quadratic regulator (LQR) with control gain
+K = [−10.6384,−9.4483,−1.8882,−1.1704].
+The parameters of the robust swing-up and balance con-
+troller in [25] are as follows: the robust swing-up control
+parameters kP , kD, kE are the same as those in this paper,
+dw = 0.05, δ = 0.3, and the parameters of the robust balance
+controller are: the LQR control parameter K is the same as
+that in [23], ks = 500, α = 250, µ = 1× 10−5.
+The experimental results of the proposed swing-up and
+balance control method are shown in Fig. 41. The experimental
+results of the swing-up and balance control in [23] are shown
+in Fig. 5 2. The experimental results of the swing-up and
+balance control in [25] are shown in Fig. 6 3.
+1The video link is https://www.bilibili.com/video/BV155411n72v
+2The video link is https://www.bilibili.com/video/BV1sp4y1x7Lb
+3The video link is https://www.bilibili.com/video/BV1uv411x7wK
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 7 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+0 2 4 6 8 10
+-100
+0
+100
+ y1/deg
+ y1sp
+ y1
+0 2 4 6 8 10
+-100
+-50
+0
+ y2/deg
+ y2sp
+ y2
+0 2 4 6 8 10
+ t/s
+-2
+0
+2
+4
+ u/Nm
+Fig. 4. Experimental results of the proposed swing-up and balance
+control method.
+0 2 4 6 8 10
+-100
+0
+100
+ y1/deg
+ y1sp
+ y1
+0 2 4 6 8 10
+-100
+-50
+0
+ y2/deg
+ y2sp
+ y2
+0 2 4 6 8 10
+ t/s
+-2
+0
+2
+4
+ u/Nm
+Fig. 5. Experimental results of the swing-up and balance control method
+in [23].
+To evaluate the performance of the swing-up control, the
+time that the actuated link converges to steady state ty1, the
+maximum overshoot σ%, and the integral of absolute error
+(IAE) are employed. The IAE evaluation index is deﬁned
+in (41). Evaluation results of the proposed method and the
+methods in [23] and [25] are shown in Table I.
+To evaluate the performance of the swing-up and balance
+control, the average tracking errorL2[e], the maximal absolute
+value of the tracking error during the last two seconds eF and
+the average control input L2[u] are employed. The deﬁnitions
+of performance indexesL2[e],eF andL2[u] are given in (42a),
+(42b) and (42c), respectively. The evaluation results of the
+three control methods are shown in Table II.
+IAE =
+∫ Tf
+0
+|e (t)|dt (41)
+L2 [e] =
+√
+1
+Tf
+∫ Tf
+0
+|e|2dt (42a)
+0 2 4 6 8 10
+-100
+0
+100
+ y1/deg
+ y1sp
+ y1
+0 2 4 6 8 10
+-100
+-50
+0
+ y2/deg
+ y2sp
+ y2
+0 2 4 6 8 10
+ t/s
+-2
+0
+2
+4
+ u/Nm
+Fig. 6. Experimental results of the swing-up and balance control method
+in [25].
+T ABLE I
+PERFORMANCE EVALUATION TABLE OF THE PROPOSED SWING -UP
+CONTROL METHOD AND THE METHODS IN [23] AND [25]
+Swing-up ty1 σ% IAE1
+IAE2
+The
+method in [23] 1.512 11.429 433.368 470.304
+The method in [25] 1.418 10.267 346.896 324.864
+The proposed method 1.032 10.087 318.168 292.752
+T ABLE II
+PERFORMANCE EVALUATION TABLE OF THE PROPOSED SWING -UP AND
+BALANCE CONTROL METHOD AND THE METHODS IN [23] AND [25]
+Swing-up
+and balance L2[e1] L2[e2] eF 1 eF 2 L2[u]
+The
+method in [23] 26.386 20.628 9.792 12.24 0.182
+The method in [25] 26.192 20.1 3.528 5.112 1.096
+The proposed method 26.079 19.6 1.728 1.944 0.572
+eF = maxTf−2≤t≤Tf{|e (t)|} (42b)
+L2 [u] =
+√
+1
+Tf
+∫ Tf
+0
+|u|2dt (42c)
+where Tf is the total running time.
+From Fig. 4, Fig. 5, Fig. 6, and Table I, it can be seen
+that, compared with the swing-up control methods in [23] and
+[25], the convergence time is reduced by 31.75% and 27.22%,
+the maximum overshoot of the actuated link is reduced by
+11.74% and 1.75%, respectively. We stress that the reduction
+of the convergence time by over a quarter of the total time
+means, if the Pendubot is used in manufacturing assembly,
+the production rate would be increased by over one-third! In
+addition, the IAE of the actuated link (IAE1) is reduced by
+26.58% and 8.28%, the IAE of the unactuated link (IAE2)
+is reduced by 37.75% and 9.88%, respectively. This stands
+for a signiﬁcant improvement over the accuracy of the link
+positions. It is interesting to note that the performance of
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 8 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+the unactuated link, which is often the more difﬁcult part of
+the underactuated system to control, supersedes that of the
+actuated link under our control method.
+From Table II, we can see that, compared with the swing-
+up and balance control methods in [23] and [25], the average
+tracking error of the actuated link L2[e1], the average tracking
+error of the unactuated linkL2[e2], the maximal absolute value
+of the tracking error of the actuated link during the last two
+seconds eF1, and the maximal absolute value of the tracking
+error of the unactuated link during the last two seconds eF2
+are reduced by 1.16% and 0.43%, 4.98% and 2.49%, 82.35%
+and 51.02%, 84.12% and 61.97%, respectively. The average
+control input L2[u] is increased compared with [23]. The
+main reason is that there is no compensator for the friction
+and uncertainties in the balance controller of [23]. Compared
+with [25], L2[u] is reduced by 47.81%. The decrease of the
+maximal absolute values of both (actuated and unactuated)
+links by over 50% shows the increase of the production rate
+(as per the decrease of the convergence time shown above)
+is not compromised by the accuracy. In fact, we demonstrate
+that using the new control method, both the production rate
+and accuracy are signiﬁcantly improved. Finally, we show that
+the average control input is reduced by close to one-half, a
+demonstration of a signiﬁcant reduction of the cost.
+VI. C ONCLUSION
+This paper presents a novel signal compensation based
+robust swing-up and balance control method. Different from
+the existing swing-up and balance control methods using es-
+timators and observers to compensate for the uncertainty, this
+paper describes the system uncertainty as the previous sampled
+unknown nonlinear term and its changing rate. Compensa-
+tion signals aim to eliminate the inﬂuence of the unknown
+nonlinear term and its changing rate on the tracking error
+are designed to compensate for friction, system uncertainty
+and external disturbances. The stability and tracking error
+analysis lay out the theoretical foundation for this new method.
+Furthermore, experimental results showed that this control
+method, when compared with a previously established control
+methods, demonstrates a signiﬁcant improvement in all three
+fronts of performance requirements in industrial applications:
+production rate, accuracy, and cost.
+REFERENCES
+[1] M. W. Spong, “Underactuated mechanical systems,” in Control Problems
+in Robotics and Automation, pp. 135–150. Springer, 1998.
+[2] J. Wu, J. She, Y . Wang, and C.-Y . Su, “Position and posture control
+of planar four-link underactuated manipulator based on neural network
+model,” IEEE Trans. Ind. Electron., vol. 67, no. 6, pp. 4721–4728, 2020.
+[3] B. Xian, S. Wang, and S. Yang, “An online trajectory planning approach
+for a quadrotor uav with a slung payload,” IEEE Trans. Ind. Electron.,
+vol. 67, no. 8, pp. 6669–6678, 2020.
+[4] L. Chen, R. Cui, C. Yang, and W. Yan, “Adaptive neural network control
+of underactuated surface vessels with guaranteed transient performance:
+Theory and experimental results,” IEEE Trans. Ind. Electron., vol. 67,
+no. 5, pp. 4024–4035, 2020.
+[5] N. Wang and C. K. Ahn, “Hyperbolic-tangent LOS guidance-based
+ﬁnite-time path following of underactuated marine vehicles,” IEEE
+Trans. Ind. Electron., vol. 67, no. 10, pp. 8566–8575, 2020.
+[6] S. Jeong and D. Chwa, “Coupled multiple sliding-mode control for
+robust trajectory tracking of hovercraft with external disturbances,”IEEE
+Trans. Ind. Electron., vol. 65, no. 5, pp. 4103–4113, 2018.
+[7] N. Sun, Y . Wu, X. Liang, and Y . Fang, “Nonlinear stable transportation
+control for double-pendulum shipboard cranes with ship-motion-induced
+disturbances,” IEEE Trans. Ind. Electron., vol. 66, no. 12, pp. 9467–
+9479, 2019.
+[8] J. Huang, M. Zhang, S. Ri, C. Xiong, Z. Li, and Y . Kang, “High-order
+disturbance-observer-based sliding mode control for mobile wheeled
+inverted pendulum systems,” IEEE Trans. Ind. Electron., vol. 67, no. 3,
+pp. 2030–2041, 2020.
+[9] X. Yang and X. Zheng, “Swing-up and stabilization control design
+for an underactuated rotary inverted pendulum system: Theory and
+experiments,” IEEE Trans. Ind. Electron., vol. 65, no. 9, pp. 7229–7238,
+2018.
+[10] M. W. Spong and D. J. Block, “The pendubot: A mechatronic system
+for control research and education,” in Proc. 34th IEEE Conf. Decis.
+and Control., pp. 555–556, 1995.
+[11] M. Reyhanoglu, A. van der Schaft, N. H. McClamroch, and I. Kol-
+manovsky, “Dynamics and control of a class of underactuated mechani-
+cal systems,” IEEE Trans. Autom. Control, vol. 44, no. 9, pp. 1663–1671,
+1999.
+[12] I. Fantoni, R. Lozano, and M. W. Spong, “Energy based control of the
+pendubot,” IEEE Trans. Autom. Control, vol. 45, no. 4, pp. 725–729,
+2000.
+[13] T. Albahkali, R. Mukherjee, and T. Das, “Swing-up control of the
+pendubot: an impulse–momentum approach,” IEEE Trans. Rob., vol. 25,
+no. 4, pp. 975–982, 2009.
+[14] C. Van Kien, N. N. Son, and H. P. H. Anh, “A stable lyapunov approach
+of advanced sliding mode control for swing up and robust balancing im-
+plementation for the pendubot system,” in AETA 2015: Recent Advances
+in Electrical Engineering and Related Sciences, pp. 411–425. Springer,
+2016.
+[15] K. Verbert, R. T´ oth, and R. Babuˇ ska, “Adaptive friction compensation:
+A globally stable approach,” IEEE/ASME Trans. Mechatron., vol. 21,
+no. 1, pp. 351–363, 2016.
+[16] T. Yang, N. Sun, H. Chen, and Y . Fang, “Observer-based nonlinear
+control for tower cranes suffering from uncertain friction and actuator
+constraints with experimental veriﬁcation,” IEEE Trans. Ind. Electron.,
+in press, DOI: 10.1109/TIE.2020.2992972, 2020.
+[17] W.-F. Xie, “Sliding-mode-observer-based adaptive control for servo
+actuator with friction,” IEEE Trans. Ind. Electron., vol. 54, no. 3, pp.
+1517–1527, 2007.
+[18] C. C. De Wit, H. Olsson, K. J. Astr ¨om, and P. Lischinsky, “A new
+model for control of systems with friction,” IEEE Trans. Autom. Control,
+vol. 40, no. 3, pp. 419–425, 1995.
+[19] I. Gandarilla, V . Santibanez, J. Sandoval, and R. Campa, “Joint position
+regulation of a class of underactuated mechanical systems affected by
+LuGre dynamic friction via the IDA-PBC method,”Int. J. Control, pp. 1–
+24, 2020.
+[20] J. Wu, Y . Wang, W. Ye, and C.-Y . Su, “Control strategy based on Fourier
+transformation and intelligent optimization for planar Pendubot,” Inf.
+Sci., vol. 491, pp. 279–288, 2019.
+[21] M. M. Azimi and H. R. Kooﬁgar, “Adaptive fuzzy backstepping con-
+troller design for uncertain underactuated robotic systems,” Nonlinear
+Dyn., vol. 79, no. 2, pp. 1457–1468, 2015.
+[22] A. G. Loukianov, J. R. Dominguez, and B. Castillo-Toledo, “Robust
+sliding mode regulation of nonlinear systems,” Automatica, vol. 89,
+pp. 241–246, 2018.
+[23] D. Xia, L. Wang, and T. Chai, “Neural-network-friction compensation-
+based energy swing-up control of pendubot,” IEEE Trans. Ind. Electron.,
+vol. 61, no. 3, pp. 1411–1423, 2014.
+[24] D. Xia, T. Chai, and L. Wang, “Fuzzy neural-network friction
+compensation-based singularity avoidance energy swing-up to nonequi-
+librium unstable position control of pendubot,” IEEE Trans. Control
+Syst. Technol., vol. 22, no. 2, pp. 690–705, 2014.
+[25] M. Eom and D. Chwa, “Robust swing-up and balancing control using
+a nonlinear disturbance observer for the pendubot system with dynamic
+friction,” IEEE Trans. Rob., vol. 31, no. 2, pp. 331–343, 2015.
+[26] J. Fei and H. Wang, “Experimental investigation of recurrent neural
+network fractional-order sliding mode control of active power ﬁlter,”
+IEEE Trans. Circuits Syst. Express Briefs, vol. 67, no. 11, pp. 2522–
+2526, 2019.
+[27] J. Fei and Y . Chen, “Fuzzy double hidden layer recurrent neural terminal
+sliding mode control of single-phase active power ﬁlter,” IEEE Trans.
+Fuzzy Syst., in press, DOI: 10.1109/TFUZZ.2020.3012760, 2020.
+[28] J. Fei and Y . Chen, “Dynamic terminal sliding-mode control for single-
+phase active power ﬁlter using new feedback recurrent neural network,”
+IEEE Trans. Power Electron., vol. 35, no. 9, pp. 9906–9924, 2020.
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 9 ===
+0278-0046 (c) 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission. See http://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+This article has been accepted for publication in a future issue of this journal, but has not been fully edited. Content may change prior to final publication. Citation information: DOI 10.1109/TIE.2021.3065621, IEEE
+Transactions on Industrial Electronics
+IEEE TRANSACTIONS ON INDUSTRIAL ELECTRONICS
+[29] J. Fei and Z. Feng, “Fractional-order ﬁnite-time super-twisting sliding
+mode control of micro gyroscope based on double-loop fuzzy neu-
+ral network,” IEEE Trans. Syst. Man Cybern: Syst., in press, DOI:
+10.1109/TSMC.2020.2979979, 2020.
+[30] W.-H. Chen, D. J. Ballance, P. J. Gawthrop, and J. O’Reilly, “A
+nonlinear disturbance observer for robotic manipulators,” IEEE Trans.
+Ind. Electron., vol. 47, no. 4, pp. 932–938, 2000.
+[31] K.-S. Kim, K.-H. Rew, and S. Kim, “Disturbance observer for estimating
+higher order disturbances in time series expansion,” IEEE Trans. Autom.
+Control, vol. 55, no. 8, pp. 1905–1911, 2010.
+[32] C. Wei, T. Chai, Y . Jia, and L. Wang, “Compensation signal driven
+adaptive balance control of the pendubot,” Acta Autom. Sin., vol. 45,
+no. 6, pp. 1146–1156, 2019.
+[33] D. J. Higham, “An algorithmic introduction to numerical simulation of
+stochastic differential equations,” SIAM Rev., vol. 43, no. 3, pp. 525–546,
+2001.
+[34] H. K. Khalil, Nonlinear Systems, 3rd ed. Prentice Hall Upper Saddle
+River, NJ, 2002.
+[35] V . Bob ´al and P. Chalupa, Self-tuning Controllers Simulink Library,
+Department of Control Theory, Tomas Bata University in Zl ´ın, Zl ´ın,
+Czech Republic, 2003.
+[36] G. Goodwin, P. Ramadge, and P. Caines, “Discrete-time multivariable
+adaptive control,” IEEE Trans. Autom. Control, vol. 25, no. 3, pp. 449–
+456, 1980.
+[37] D. J. Block and M. W. Spong, “Mechanical design and control of
+the pendubot,” SAE Technical Paper Series, in Proc. of 46th Annual
+Earthmoving Industry Conf., pp. 36–43, 1995.
+Cui Wei received the B.S. degree from Henan
+University of Science and T echnology , Luoyang,
+China, in 2009, and the M.S. degree from Xi’an
+Jiaotong University , Xi’an, China, in 2012. From
+2012 to 2014, she was with the Huawei T ech-
+nologies Co. Ltd., Xi’an, China, as a R&D Engi-
+neer. She is currently working toward the Ph.D.
+degree in control theory and engineering in the
+State Key Laboratory of Synthetical Automation
+for Process Industries, Northeastern University ,
+Shenyang, China. Her research interests include
+underactuated mechanical systems and nonlinear control.
+Tianyou Chai (M’90-SM’97-F’08) received the
+Ph.D. degree in control theory and engineering
+in 1985 from Northeastern University , Shenyang,
+China, where he became a Professor in 1988.
+He is the founder and Director of the Center
+of Automation, which became a National Engi-
+neering and T echnology Research Center and
+a State Key Laboratory . He is a member of
+Chinese Academy of Engineering, IFAC Fellow
+and IEEE Fellow. He has served as director of
+Department of Information Science of National
+Natural Science Foundation of China from 2010 to 2018.
+His current research interests include modeling, control, optimization
+and integrated automation of complex industrial processes.
+He has published 260 peer reviewed international journal papers.
+His paper titled Hybrid intelligent control for optimal operation of shaft
+furnace roasting process was selected as one of three best papers for
+the Control Engineering Practice Paper Prize for 2011-2013. He has
+developed control technologies with applications to various industrial
+processes. For his contributions, he has won 5 prestigious awards of
+National Natural Science, National Science and T echnology Progress
+and National T echnological Innovation, the 2007 Industry Award for Ex-
+cellence in T ransitional Control Research from IEEE Multiple-conference
+on Systems and Control, and the 2017 Wook Hyun Kwon Education
+Award from Asian Control Association.
+Xin Xin received the B.S. degree in 1987 from
+the University of Science and T echnology of Chi-
+na, Hefei, China, and the Ph. D. degree in 1993
+from the Southeast University , Nanjing, China.
+From 1991 to 1993, he did his Ph.D. studies
+in Osaka University as a co-advised student of
+China and Japan with the Japanese Govern-
+ment Scholarship. He also received the Doctor
+degree in engineering in 2000 from T okyo Insti-
+tute of T echnology . From 1993 to 1995, he was
+a postdoctoral researcher and then became an
+associate professor of Southeast University . From 1996 to 1997, he was
+with the New Energy and Industrial T echnology Development, Japan
+as an advanced industrial technology researcher. From 1997 to 2000,
+he was an assistant professor of T okyo Institute of T echnology . From
+2000, he has been with Okayama Prefectural University as an associate
+professor, where he is now a professor since 2008. He has over 210
+publications in journals, international conferences and book chapters.
+He received the division paper award of SICE (Society of Instrument and
+Control Engineers) 3rd Annual Conference on Control Systems in 2004.
+His current research interests include robotics, dynamics and control of
+nonlinear and complex systems. He is now an associate editor of IEEE
+Control Systems Letters, T ransactions of the Society of Instrument and
+Control Engineers.
+Xinkai Chen (M’95-SM’02) received his Ph.D.
+degree in engineering from Nagoya University ,
+Japan, in 1999. He is currently a professor in the
+Department of Electronic and Information Sys-
+tems, Shibaura Institute of T echnology , Japan.
+His research interests include adaptive control,
+smart materials, hysteresis, sliding mode con-
+trol, machine vision, and observer. Dr. Chen
+has served as Associate Editor of several jour-
+nals, including IEEE T ransactions on Automatic
+Control, IEEE T ransactions on Control Systems
+T echnology , IEEE T ransactions on Industrial Electronics, IEEE/ASME
+T ransactions on Mechatronics, European Journal of Control, etc. He
+has also severed for international conferences as organizing committee
+members including General Chairs, Program Chairs, etc.
+Liangyong Wang received the B.Eng., M.Eng.,
+and Ph.D. degrees in control theory and
+engineering from Northeastern University ,
+Shenyang, China, in 2001, 2004, and 2009,
+respectively . He is currently a Professor with the
+Research Center of Automation and the State
+Key Laboratory of Synthetical Automation for
+Process Industries, Northeastern University .
+His current research interests include robotics,
+nonlinear adaptive control, and neural networks.
+Ye-Hwa Chen received his Ph.D. degree from
+the University of California, Berkeley in 1985, is
+currently a professor in the George W. Woodruf-
+f School of Mechanical Engineering, Georgia
+Institute of T echnology . His research interests
+include robotics, fuzzy dynamical systems, fuzzy
+reasoning, and modeling and control of mechan-
+ical systems. Dr. Chen has been serving as a
+Regional Editor and/or an Associate Editor for
+six journals. He received the IEEE T ransactions
+on Fuzzy Systems Outstanding Paper Award,
+the Sigma Xi Best Research Paper Award, and the Sigma Xi Junior
+Faculty Award.
+Authorized licensed use limited to: Central Michigan University. Downloaded on May 14,2021 at 04:33:15 UTC from IEEE Xplore.  Restrictions apply. 

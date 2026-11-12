@@ -1,0 +1,54 @@
+{
+  "direct": [
+    {
+      "cite": "hou2022olmppi",
+      "ok": false,
+      "source": null,
+      "info": "not pdf b'<HTML><HEAD>\\n<TITLE>Access Denied</TITLE>\\n</HEAD><BODY>\\n<H1>Access Denied</H1>\\n \\nYou don\\'t have permission to access \"ht'"
+    },
+    {
+      "cite": "wiebe2024ram",
+      "ok": true,
+      "source": "unpaywall:submittedVersion:repository-chalmers",
+      "info": 2830890
+    },
+    {
+      "cite": "du2026ekf",
+      "ok": false,
+      "source": null,
+      "info": "not pdf b'\\n\\n\\n\\n<html>\\n  <head>\\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\\n    <title>Preparing to d'"
+    },
+    {
+      "cite": "yin2023shield",
+      "ok": true,
+      "source": "arxiv-author-ms:2302.11719",
+      "info": 2846364
+    }
+  ],
+  "arxiv_hits": {
+    "williams2017icra": [],
+    "williams2017jgcd": [
+      [
+        "2607.06950v1",
+        "Residual-Conservative Model Predictive Path Integral Control"
+      ],
+      [
+        "2412.17118v1",
+        "Transformer-Based Model Predictive Path Integral Control"
+      ],
+      [
+        "2112.09988v8",
+        "Smooth Model Predictive Path Integral Control without Smoothing"
+      ]
+    ],
+    "pravitra2020l1": [
+      [
+        "2004.00152v1",
+        "L1-Adaptive MPPI Architecture for Robust and Agile Control of Multirotors"
+      ]
+    ],
+    "xin2012rda": [],
+    "zhang2025da": [],
+    "yoon2023risk": []
+  }
+}

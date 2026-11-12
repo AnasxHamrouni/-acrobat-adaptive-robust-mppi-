@@ -1,0 +1,721 @@
+
+
+===== PAGE 1/6 =====
+
+THEORETICAL AND EXPERIMENT AL RESUL TS
+OF ENERGY BASED SWINGING UP CONTROL
+FOR A REMOTEL Y DRIVEN ACROBOT
+Xin XIN Masahiro KANEDA T aiga Y AMASAKI
+Kazuhisa OMASA
+Department of Communication Engineering
+Faculty of Computer Science and System Engineering
+Okayama Prefectural University
+111 Kuboki, Soja, Okayama 719-1197, JAPAN
+Email: {xxin,kaneda,taiga}@c.oka-pu.ac.jp
+Abstract: The swinging up control for a remotely driven Acrobot (RDA) is studied and
+an energy based controller is designed via the Lyapunov stability theory. The analysis
+of convergence of the energy as well as the motion of the RDA under the controller is
+presented. The conditions on control parameters for achieving a successful swinging
+up control are given. Furthermore, simulation and experimental results are provided
+to validate the presented theoretical results. Copyright c© 2005 IF AC
+Keywords: the Acrobot, Underactuated mechanical system, Swinging up control,
+Robot control, Stability, Lyapunov methods, Energy control, Attractor.
+1. INTRODUCTION
+Underactuated mechanical systems, which have
+less number of actuators than that of generalized
+coordinates, have been eagerly studied for more
+than a decade from the perspectives of lighten-
+ing weight, increasing reliability and saving en-
+ergy. However, controlling those systems is very
+challenging due to inherently complex nonlinear
+dynamics and nonholonomic behavior, see e.g.,
+(Kolmanovsky and McClamroch, 1995; Spong,
+1995).
+The Acrobot, which is a 2-link planar robot
+with the ﬁrst link being attached to a passive
+joint, has been studied as a typical example
+of underactuated mechanical systems, see e.g.,
+(Spong, 1995; Brown and Passino, 1997; Berke-
+meier and Fearing, 1999; Zergeroglu et al., 1999).
+There are two types of the Acrobot: one is the
+directly driven acrobot (DDA) (Hauser and Mur-
+ray, 1990; Spong, 1995) for which the second joint
+is directly driven, and the other is the remotely
+driven acrobot (RDA) (Bortoﬀ, 1994; Zergeroglu
+et al. , 1999; Fujiwara et al. , 2003) for which the
+second joint is remotely (indirectly) driven, e.g.,
+through a belt. Indeed, the control torque is ap-
+plied to the relative angle between two links for
+the DDA, while to the absolute angle of the second
+link to the horizontal for the RDA in (Fujiwaraet
+al., 2003).
+Many research eﬀorts have been made to inves-
+tigate the energy based control approach to con-
+trolling underactuated mechanical systems, e.g.,
+for the swinging up control of the cart-pole sys-
+tem ( ˚Astr¨om and Furuta, 2000), the Pendubot
+(Fantoni et al. , 2000; Kolesnichenko and Shiri-
+aev, 2002), the DDA (Xin and Kaneda, 2002), etc.
+To best our knowledge, the application of such
+approach to the swinging up control of the RDA
+has not been reported yet.
+Due to diﬀerent conﬁgurations of the DDA and
+the RDA, their control designs have been primar-
+ily studied separately (Hauser and Murray, 1990;
+Copyright (c) 2005 IFAC. All rights reserved
+16th Triennial World Congress, Prague, Czech Republic
+ 241
+
+===== PAGE 2/6 =====
+
+Bortoﬀ, 1994). A control strategy to regulate the
+ﬁrst link at any desired position, which is applica-
+ble to both the DDA and the RDA, was proposed
+in (Zergeroglu et al., 1999); however, such strategy
+can not stabilize the upright equilibrium point
+of the robot, thus it is not appropriate for the
+swinging up control.
+The swinging up control problem for the RDA in
+(Fujiwara et al., 2003) studied in this paper is: to
+design a controller under which the RDA can be
+swung up from any initial state to an arbitrarily
+small neighborhood of the upright equilibrium
+point. This guarantees that the balancing control
+of the RDA about the vertical can then be easily
+accomplished.
+Based on the Lyapunov stability theory, an energy
+based swinging up controller is proposed. The
+analysis of convergence of the energy as well as
+the motion of the RDA under the controller is
+presented. The conditions on control parameters
+for achieving a successful swinging up control are
+given. Furthermore, simulation and experimental
+results obtained not only validate the presented
+theoretical results, but also show the fast con-
+vergence of the closed-loop solution to a desired
+homoclinic orbit.
+2. DYNAMIC MODELS OF 2-LINK
+UNDERACTUATED ROBOTS
+Consider a 2-link underactuated robot shown in
+Fig. 1. Its motion equation is described as follows:
+M(q)¨q + C(q, ˙q)˙q + G(q)=Bτ (1)
+where q =
+[ q1 q2
+[T
+, scalar τ is control input, and
+M(q)=
+] c1 + c2 +2 c3 cos q2 c2 + c3 cos q2
+c2 + c3 cos q2 c2
+]
+(2)
+C(q, ˙q)= c3 sin(q2)
+] − ˙q2 − ˙q1 − ˙q2
+˙q1 0
+]
+(3)
+G(q)=
+] c4g cos q1 + c5g cos(q1 + q2)
+c5g cos(q1 + q2)
+]
+(4)
+B =
+[ b1 b2
+[T
+(5)
+and c1,...,c 5 are
+{
+c1 = m1l2
+c1 + m2l2
+1 + I1,c 2 = m2l2
+c2 + I2,
+c3 = m2l1lc2,c 4 = m1lc1 + m2l1,c 5 = m2lc2
+Note that the control input transformation matrix
+B is diﬀerent for the following underactuated
+robots:
+1). For the Pendubot (Spong and Block, 1995)
+where only joint 1 is actuated, B =
+[
+10
+[T
+;
+q
+q
+l
+c2
+l
+I
+1
+2
+l1
+2
+2  m2
+l
+I1 m1
+c1
+,
+,
+Fig. 1. 2-link underactuated robot
+2). For the DDA shown in (Hauser and Mur-
+ray, 1990; Spong, 1995) where the relative angle
+between two links, i.e., q2 is actuated,
+B =
+[ 01 [T
+, for the DDA (6)
+3). For the remotely driven Acrobot in (Fujiwara
+et al. , 2003) where the absolute angle of the link
+2 is actuated via timing belt,
+B =
+[ 11 [T
+, for the RDA (7)
+For the RDA (Fujiwara et al. , 2003) considered
+hereafter, the following transformation
+θ1 = q1 − π
+2 ,θ 2 = q1 + q2 − π
+2 (8)
+reduces (1) with B given in (7) to
+Mθ(θ)¨θ + Cθ(θ, ˙θ) ˙θ + Gθ(θ)=
+] 0
+1
+]
+τ (9)
+where θ =
+[ θ1 θ2
+[T
+,
+Mθ(θ)=
+] c1 c3 cos(θ2 − θ1)
+c3 cos(θ2 − θ1) c2
+]
+(10)
+Cθ(θ, ˙θ)= c3 sin(θ2 − θ1)
+] 0 − ˙θ2
+˙θ1 0
+]
+(11)
+Gθ(θ)=
+] −c4g sin θ1
+−c5g sin θ2
+]
+(12)
+Moreover, the upright equilibrium point of the
+R D Ai se x p r e s s e da s(θ1,θ 2, ˙θ1, ˙θ2)=( 0 ,0,0,0).
+Note that under the generalized coordinatesq and
+θ for the DDA and the RDA in (9), respectively,
+though the control input transformation matrix
+is same, the corresponding structure of coeﬃcient
+matrices is diﬀerent.
+ 242
+
+===== PAGE 3/6 =====
+
+3. THE ENERGY BASED SWINGING UP
+CONTROLLER
+Note that the control objective is to ﬁnd a con-
+troller under which the RDA can be swung up
+from any initial state to an arbitrarily small neigh-
+borhood of the upright equilibrium point.
+To this end, by setting the potential energy of the
+RDA at the upright equilibrium point to be 0, the
+total energy of the RDA is given by
+E = 1
+2
+˙θT Mθ(θ) ˙θ + c4g(cos θ1 − 1)
++c5g (cos θ2 − 1) (13)
+In what follows, the primary goal is to design a
+controller such that
+lim
+t→∞
+θ2 =0 , lim
+t→∞
+E = Er (14)
+where constant Er is a given reference of E and
+satisfying
+Er ≥ min E = −2(c4 + c5)g (15)
+This paper will show that theoretically it suﬃces
+to choose Er = 0 for attaining the formentioned
+swinging up control objective. Nevertheless, prac-
+tically, nonzero Er is expected to increase the ro-
+bustness of the proposed control strategy against
+modeling errors.
+Deﬁne
+∆= c1c2 − c2
+3 cos2(θ2 − θ1)
+Ξ=−c 1c3 ˙θ2
+1 sin(θ2 − θ1) − 1
+2c2
+3 ˙θ2
+2 sin 2(θ2 − θ1)
+−c3c4g sin(θ1)c o s (θ2 − θ1)+c 1c5g sinθ2
+The following theorem is obtained.
+THEOREM 1. Consider the RDA described in
+(9). Let constant Er satisfying (15) be a reference
+of E. Suppose constant control parameterskD, kP ,
+kV satisfy
+kD >c 2(2(c4 + c5)g + Er) (16)
+kP > 0a n d kV > 0, respectively, then the
+following controller
+τ = −(kV ˙θ2 + kP θ2)∆ +kDΞ
+(E − Er)∆ +c1kD
+(17)
+contains no singular points, and yields
+lim
+t→∞
+θ2 = θ∗
+2, lim
+t→∞
+E = E∗ (18)
+where θ∗
+2, E∗ are constants.
+Proof. Consider the following Lyapunov function
+candidate.
+V = 1
+2(E − Er)2 + 1
+2kD ˙θ2
+2 + 1
+2kP θ2
+2 (19)
+Taking the time derivative ofV along (9), together
+with the property ˙E = ˙θ2τ, yields
+˙V = ˙θ2[(E − Er)τ + kD ¨θ2 + kP θ2]
+If τ can be chosen such that
+(E − Er)τ + kD ¨θ2 + kP θ2 = −kV ˙θ2 (20)
+then
+˙V = −kV ˙θ2
+2 ≤ 0, for kV > 0 (21)
+In what follows, whether (20) is solvable with
+respect to τ is discussed. To this end, putting
+¨θ2 =( c1τ +Ξ )/∆, which is obtained from (9),
+gives
+(E − Er + kDc1/∆) τ
+= −kV ˙θ2 − kP θ2 − kDΞ/∆ (22)
+Using E ≥− 2(c4 + c5)g and c1/∆ ≥ 1/c2 shows
+E − Er + kDc1/∆ ≥− 2(c4 + c5)g − Er + kD/c2.
+This proves inequalityE −Er +kDc1/∆ > 0 under
+the condition (16). Moreover, the controller (17)
+can be obtained from (22) directly.
+Finally, owing to (21), ˙V (t)=0a n d ˙θ2(t) = 0 will
+hold as t →∞ . Therefore, V and θ2 will converge
+to some constants. This together with Lyapunov
+function in (19) yields that E will converge to a
+constant. This completes the proof of Theorem 1.
+4. THE CONVERGENCE OF THE ENERGY
+AND THE MOTION OF THE RDA
+The convergent values E∗ and θ∗
+2 are discussed
+and the motion of the RDA under the controller
+(17) is analyzed in this section.
+First, the following theorem is attained.
+THEOREM 2. With the quantities described in
+T h e o r e m1 ,i fE∗ ⁄=Er, then the closed-loop
+solution of the RDA converges to an equilibrium
+point (θ1,θ 2, ˙θ1, ˙θ2)=( θ∗
+1,θ ∗
+2,0,0) satisfying
+θ∗
+1 =0 , or, − π (mod 2π) (23)
+kP θ∗
+2 − (E∗ − Er)c5g sinθ∗
+2 = 0 (24)
+Proof. If E∗ ⁄=Er, then it follows from (20) with
+θ2 = θ∗
+2 and E = E∗ that
+kP θ∗
+2 +( E∗ − Er)τ = 0 (25)
+ 243
+
+===== PAGE 4/6 =====
+
+This shows that τ is constant denoted as τ ∗ in
+what follows. It follows from (9) that τ ∗ satisﬁes
+c3 ¨θ1 cos(θ∗
+2 − θ1)+c 3 ˙θ2
+1 sin(θ∗
+2 − θ1)
+= τ ∗ + c5g sinθ∗
+2
+Integrating it with respect to time t yields
+c3 ˙θ1 cos(θ∗
+2 − θ1)=( τ ∗ + c5g sinθ∗
+2)t + α1 (26)
+where α1 is constant.
+Note that Lyapunov function V is bounded due
+to semi-deﬁnite positive of ˙V in (21). Thus, the
+energy E is bounded, so is ˙θ1. Therefore, since
+(26) holds for all t, then the relation
+τ ∗ = −c5g sin θ∗
+2
+must hold, otherwise there is a contradiction that
+the left side term of (26) is bounded while the right
+side term is unbounded as t →∞ . Consequently,
+c3 ˙θ1 cos(θ∗
+2 − θ1)= α1
+holds. Integrating the above equation with respect
+to time t yields
+c3 sin(θ1 − θ∗
+2)=α 1t + α2
+where α2 is constant. Since this equation holds for
+all t, then α1 =0 .T h u s ,c3 sin(θ1 −θ∗
+2)=α 2. This
+shows that θ1 is a constant noted as θ∗
+1. Again
+from the dynamic model of the RDA in (9), one
+obtains −c4g sinθ∗
+1 = 0. This shows (23). Finally,
+putting τ = τ ∗ into (25) gives (24).
+Next, deﬁne
+η(θ∗
+1,θ ∗
+2)=
+[c4g(cos θ∗
+1 − 1) +c5g(cos θ∗
+2 − 1) − Er]s i nθ∗
+2
+θ∗
+2
+(27)
+The following theorem is provided.
+THEOREM 3. In addition to the quantities de-
+s c r i b e di nT h e o r e m1 ,i fEr ≥ 0 and control
+parameter kP satisﬁes
+kP >c 5gη∗ (28)
+where
+η∗ = max{η(−π,θ ∗
+2):θ ∗
+2 ∈ [π, 2π]} > 0 (29)
+then under the energy based controller (17), for
+any initial condition of the RDA, either of the
+following two statements holds:
+i) E∗ = Er holds, and the closed-loop solution of
+the RDA converges to
+˙θ2
+1 = 2c4g
+c1
+(1 − cos θ1)+ 2Er
+c1
+(30)
+(θ2, ˙θ2)=( 0 ,0) (31)
+ii) E∗ ⁄=Er holds, and the closed-loop solution of
+the RDA converges either to the upright equilib-
+rium (θ1,θ 2, ˙θ1, ˙θ2)=( 0 ,0,0,0) or to the down-
+up (link 1 is down and link 2 is up) equilibrium
+point (θ1,θ 2, ˙θ1, ˙θ2)=( −π, 0,0,0). Moreover, such
+down-up equilibrium point is unstable.
+Proof. i)I f E∗ = Er, it follows from (24) that
+θ∗
+2 = 0 holds. Thus, (30) is obtained by using
+formula of energy E in (13).
+ii)I f E∗ ⁄=Er, Theorem 2 shows that the closed-
+loop solution converges to an equilibrium point
+satisfying (23) and (24). Under the condition (28),
+such equilibrium point is to be either the upright
+or the down-up equilibrium point. To show this,
+putting E∗ = c4g(cos θ∗
+1 −1)+ c5g(cos θ∗
+2 −1) into
+(24) gives
+kP θ∗
+2 − c5g[c4g(cos θ∗
+1 − 1)
++ c5g(cos θ∗
+2 − 1) − Er]s i nθ∗
+2 = 0 (32)
+Obviously θ∗
+2 = 0 is a solution of the above
+equation; it suﬃces to show the unique solution
+under the condition (28). To show this, rewrite
+(32) with η(θ∗
+1,θ ∗
+2) in (27) as
+θ∗
+2[kP − c5gη (θ∗
+1,θ ∗
+2)] = 0 (33)
+Therefore, θ∗
+2 = 0 is the unique solution of (33) if
+and only if
+kP >c 5g sup
+θ∗
+1 ∈{0, −π},θ ∗
+2 ⁄=0
+η(θ∗
+1,θ ∗
+2)
+Since η(θ∗
+1,θ ∗
+2) is an even function with respect to
+θ∗
+2,a n dc4g(cos θ∗
+1 − 1) +c5g(cos θ∗
+2 − 1) − Er ≤ 0
+for Er ≥ 0, therefore,
+0 < sup
+θ∗
+1 ∈{0, −π},θ ∗
+2 ⁄=0
+η(θ∗
+1,θ ∗
+2)
+=s up
+θ∗
+1 ∈{0,π },θ ∗
+2 ∈[2(n−1)π,(2n−1)π]
+η(θ∗
+1,θ ∗
+2)
+which is a strictly decreasing function of positive
+integer n. Consequently,
+sup
+θ∗
+1 ∈{0, −π},θ ∗
+2 ⁄=0
+η(θ∗
+1,θ ∗
+2)= η∗ > 0
+Therefore, under (28), θ∗
+2 = 0 is the unique
+solution of (33).
+To complete the proof of the statement ii), it
+suﬃces to show that the down-up equilibrium
+point (DUEP) is unstable. Consider an initial
+state (θ1,θ 2, ˙θ1, ˙θ2)=( −π + ϵ1,0,ϵ2,0) near the
+DUEP. Denoted its energy as Eϵ. From (13),
+ 244
+
+===== PAGE 5/6 =====
+
+Eϵ = c1ϵ2
+2/2 − c4g(cosϵ1 +1 ) > −2c4g
+Since there exists ϵ>0 such that Eϵ − Er < 0
+holds for any (ϵ1,ϵ2) satisfying 0 <ϵ2
+1 + ϵ2
+2 <ϵ2,
+then there exist ϵ1, ϵ2 such that
+V (−π + ϵ1,0,ϵ2,0) <V (−π, 0,0,0)
+no matter how smallϵis. SinceV is non-increasing
+under the control law (17), therefore, starting from
+(θ1,θ 2, ˙θ1, ˙θ2)=( −π + ϵ1,0,ϵ2,0), the closed-loop
+solution will not converge to the DUEP. This
+shows that the DUEP is unstable.
+Finally, consider the case Er = 0. The following
+results follow directly from Theorem 3.
+COROLLARY 1. With the quantities described
+in Theorem 3 if Er = 0, then under the energy
+based controller (17), for any initial condition of
+the RDA, either of the following statements holds:
+i) E∗ = 0 holds, and the closed-loop solution of
+the RDA converges to
+˙θ2
+1 = 2c4g
+c1
+(1 − cos θ1) (34)
+(θ2, ˙θ2)=( 0 ,0)
+ii) E∗ ⁄= 0 holds, and the closed-loop solution of
+the RDA converges to the down-up equilibrium
+point. Moreover, the down-up equilibrium point is
+unstable.
+REMARK 1. (34) is a homoclinic orbit with
+θ1 = 0 (mod 2 π), ˙θ1 =0
+being its equilibrium point. Since the RDA can not
+be maintained at the DUEP in practice, according
+to the statement i) of Corollary 1, starting from
+any initial state , the closed-loop solution will con-
+verge to the homoclinic orbit; this shows that the
+RDA will eventually be swung up to an arbitrar-
+ily small neighborhood of the upright equilibrium
+point. The locally stabilizing controller can be
+switched on once the RDA enters to a prescribed
+small neighborhood of the upright equilibrium
+point.
+REMARK 2. If Er = 0, owing to deﬁnition of
+η∗ deﬁned in (29), inequality η∗ < 2(c4 + c5)g/π
+holds. Therefore, inequality (28) on kP can be
+replaced by a simpliﬁed condition
+kP ≥ 2(c4 + c5)c5g2/π (35)
+5. SIMULATION AND EXPERIMENTAL
+RESULTS
+The validity of the developed theoretical results
+is veriﬁed via simulation and experimental inves-
+tigation to the RDA described in (Fujiwara et
+al., 2003).
+For the RDA, c1 =0 .1467, c2 =0 .1131, c3 =
+0.0904, c4 =0 .3950, c5 =0 .3160 and the main
+mechanical parameters of the RDA are described
+in Table 1.
+Table 1. Main Parameters of the RDA
+m1 0.72[kg] m2 1.29[kg]
+l1 0.30[m] l2 0.50[m]
+Here g =9 .8[m/s2] is taken. The initial condition
+of the RDA is θ1(0) = θ2(0) = −π, ˙θ1(0) =
+˙θ2(0) = 0. This means that the RDA is in the
+downward position.
+Take Er = 0. According to (16) and (28), the
+conditions on kD and kP become kD > 1.57 and
+kP > 7.97. The following control parameters are
+chosen: kD =1 .8, kP =9 .7, kV =6 .0.
+The simulation results under controller (17) with
+the above control parameters are depicted in Figs.
+2, 3. It is shown from Fig. 2 thatθ2 converges to 0,
+and link 1 is swung up quickly close to the vertical.
+It follow from Fig. 3 thatE converges to zero, and
+(θ1, ˙θ1) converges to homoclinic orbit (34).
+The experiment of the swinging up control for
+the RDA has been carried out. The experimental
+results match the simulation ones in some degree,
+see Fig. 4; the RDA has been shown to swung up
+quickly and close to the vertical position. Some
+diﬀerence between the simulation and experimen-
+tal results may be caused by modelling error such
+as unmodelled dynamics of friction term and un-
+certainty of mechanical parameters.
+As to the role of energy referenceEr, the following
+observation has been obtained. Simulation results
+show that appropriate nonzero Er can lessen the
+eﬀect of unmodelled friction to the swinging up
+control objective; indeed, in contrast to Er =0 ,
+the RDA can be swung up closer to the upright
+equilibrium point for appropriate nonzeroEr.T h e
+experiment results exhibit that a swinging pattern
+of the RDA occurred for zeroEr can be changed to
+a rotational pattern for a positiveEr. The further
+numerical and experimental investigation is being
+carried out.
+6. CONCLUSIONS
+The energy based controller for the swinging up
+the remotely driven Acrobot (RDA) has been
+provided and the analysis of the convergence of
+the energy and the motion of the robot have
+been completed. The conditions on the control
+parameters for achieving a successful swinging up
+for the RDA have been provided. Moreover, this
+ 245
+
+===== PAGE 6/6 =====
+
+paper has not only proved theoretically that the
+energy based control is eﬀective for swinging up
+the RDA, but also shown through the simulation
+and experimental results that a quick swinging up
+can be achieved.
+7. REFERENCES
+˚Astr¨om, K.J. and K. Furuta (2000). Swinging up
+a pendulum by energy control. Automatica
+36, 287–295.
+Berkemeier, M.D. and R.S. Fearing (1999). Track-
+ing fast inverted trajectories of the underactu-
+ated acrobot. IEEE Transactions on Robotics
+and Automation 15, 740–750.
+Bortoﬀ, S. A. (1994). Advanced nonlinear robotic
+control using digital signal processing. IEEE
+Transactions on Industrial Electronics 41,3 2
+– 39.
+Brown, S.C. and K.M. Passino (1997). Intelligent
+control for an acrobot. Journal of Intelligent
+& Robotic Systems 18, 209–248.
+Fantoni, I., R. Lozano and M.W. Spong (2000).
+Energy based control of the pendubot. IEEE
+Transactions on Automatic Control 45, 725–
+729.
+Fujiwara, M., X. Xin, T. Yamasaki and M. Kaneda
+(2003). Mechanical design and controller in-
+terface of an acrobat robot.Proceedings of the
+46th Japan Joint Automatic Control Confer-
+ence pp. 1060–1062 (In Japanese).
+Hauser, J. and R. M. Murray (1990). Nonlinear
+controllers for non-integrable systems: the ac-
+robot example. Proceedings of American Con-
+trol Conference pp. 669–670.
+Kolesnichenko, O. and A. S. Shiriaev (2002).
+Partial stabilization of underactuated euler-
+lagrange systems via a class of feedback
+transformations. Systems & Control Letters
+45, 121–132.
+Kolmanovsky, I. and N.H. McClamroch
+(1995). Developments in nonholonomic con-
+trol problems. IEEE Control Systems Maga-
+zine 15, 20–36.
+Spong, M. W. (1995). The swing up control prob-
+lem for the acrobot. IEEE Control Systems
+Magazine 15, 49–55.
+Spong, M. W. and D.J. Block (1995). The pen-
+dubot: A mechatronic system for control re-
+search and education. Proceedings of the 34th
+IEEE Conference on Decision and Control,
+pp. 555–556.
+Xin, X. and M. Kaneda (2002). The swing up con-
+trol for the acrobot based on energy control
+approach. Proceedings of the 41st IEEE Con-
+ference on Decision and Control pp. 3261–
+3266.
+Zergeroglu, E., W.E. Dixon, D.M. Dawson and
+A. Behal (1999). Lyapunov-based set point
+control of the acrobot. International Journal
+of Robotics & Automation 14, 161–170.
+0 1 2 3 4 5 6 7 8 9 10
+−6
+−4
+−2
+0
+θ1
+0 1 2 3 4 5 6 7 8 9 10−4
+−2
+0
+2
+θ2
+0 1 2 3 4 5 6 7 8 9 10
+−10
+0
+10
+θ1 dot
+0 1 2 3 4 5 6 7 8 9 10
+0
+5
+10
+t
+θ2 dot
+Fig. 2. Time responses of states of the RDA:
+Simulation results
+0 1 2 3 4 5 6 7 8 9 10
+−10
+0
+10
+τ
+t
+0 1 2 3 4 5 6 7 8 9 10−15
+−10
+−5
+0
+E
+t
+−6 −5 −4 −3 −2 −1 0
+−10
+−5
+0
+5
+10
+θ1 dot
+θ1
+Fig. 3. Time responses of τ, E and phase plot of
+(θ1, ˙θ1): Simulation results
+0 1 2 3 4 5 6 7 8 9 10
+−10
+0
+10
+τ
+t
+0 1 2 3 4 5 6 7 8 9 10−15
+−10
+−5
+0
+E
+t
+−6 −5 −4 −3 −2 −1 0
+−10
+−5
+0
+5
+10
+θ1 dot
+θ1
+Fig. 4. Time responses of τ, E and phase plot of
+(θ1, ˙θ1): Experimental results
+ 246

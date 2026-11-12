@@ -28,6 +28,7 @@ BAND = (236, 241, 246)
 
 def plain(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text).replace("`", "")
+    text = text.replace("**", "")
     text = (
         text.replace("\u2212", "-")
         .replace("\u2248", "~")
@@ -105,6 +106,8 @@ class Report(FPDF):
             widths = [38, 32, usable - 70]
         elif cols == 4:
             widths = [usable * w for w in (0.12, 0.40, 0.20, 0.28)]
+        elif cols == 5 and rows[0][0].lower().startswith("paper"):
+            widths = [usable * w for w in (0.22, 0.24, 0.18, 0.16, 0.20)]
         elif cols == 5:
             widths = [usable * w for w in (0.34, 0.14, 0.14, 0.14, 0.24)]
         else:

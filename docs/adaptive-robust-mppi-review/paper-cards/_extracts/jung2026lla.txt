@@ -1,0 +1,1271 @@
+
+
+===== PAGE 1/8 =====
+
+LLA-MPPI: Rapidly Adaptive Whole-body Control of Legged Robots
+with GPU-Accelerated Parallel Simulations
+Sebin Jung ⋆ Maitham F. AL-Sunni ⋆,‡ Juan Alvarez-Padilla
+Zachary Manchester Changliu Liu John M. Dolan
+⋆Co-first authors (equal contribution) ‡Project lead
+𝐭
+=
+𝟎
+	
+𝐬
+ 𝐭
+≈
+𝟕
+	
+𝐬
+Add 2.3kg
+𝐭
+≈
+𝟐𝟏
+	
+𝐬
+𝐭
+≈
+𝟏𝟓
+	
+𝐬
+Start
+(B)
+𝐭
+≈
+𝟕
+	
+𝐬
+𝐭
+=
+𝟎
+	
+𝐬
+Goal
+Add Mass
+ Goal
+𝟑
+.
+𝟒
+	
+𝐤𝐠
+ 𝟔
+.
+𝟒
+	
+𝐤𝐠
+Add Mass
+Initial Contact
+Start
+ 𝟔
+.
+𝟒
+	
+𝐤𝐠
+𝐭
+=
+𝟎
+	
+𝐬
+𝐭
+=
+𝟎
+	
+𝐬
+𝐭
+≈
+𝟏𝟐
+	
+𝐬
+𝐭
+≈
+𝟏𝟒
+	
+𝐬
+𝐭
+≈
+𝟐𝟒
+	
+𝐬
+𝐭
+≈
+𝟐𝟕
+	
+𝐬
+𝐭
+≈
+𝟕𝟒
+	
+𝐬
+𝐭
+≈
+𝟏𝟔𝟔
+	
+𝐬
+(A) LLA-MPPI
+Nominal MPPI
+𝐭
+=
+𝟎
+	
+𝐬
+ 𝐭
+≈
+𝟓
+	
+𝐬
+ 𝐭
+≈
+𝟏𝟏
+	
+𝐬
+Leg Fail (
+𝐭
+≈
+𝟖
+	
+𝐬
+) 
+𝐭
+≈
+𝟕𝟎
+	
+𝐬
+𝐭
+=
+𝟎
+	
+𝐬
+ 𝐭
+≈
+𝟖
+	
+𝐬
+𝐭
+≈
+𝟓
+	
+𝐬
+Goal
+Start(C)
+Fig. 1: Hardware experiments on the Unitree Go2 withLLA-MPPI(green) and nominal MPPI (red).(A)The robot delivers a box to a goal while mass
+is added on top of it on the fly;LLA-MPPIfinishes in around74 sversus166 s.(B)A2.3 kgpayload is added on one side mid-walk; onlyLLA-MPPI
+reaches the goal.(C)The rear-left leg is disabled mid-walk; onlyLLA-MPPIreaches the goal. Videos of the full runs are on the project’s website.
+Abstract— Real-time whole-body controllers for legged robots
+typically plan through a fixed nominal model and degrade when
+the deployed dynamics change. Adaptive methods typically
+require model structure that contact dynamics do not provide,
+or they need offline training for each anticipated condition. We
+present Look-back and Look-ahead Adaptive Model Predictive
+Path Integral control (LLA-MPPI). The method converts whole-
+body adaptation into selection over a bank of GPU-batched
+contact simulators with different physical or structural param-
+eters. Windowed prediction errors select the simulator that best
+explains recent motion. A whole-body MPPI planner optimizes
+controls through the selected model. The framework requires
+no offline training, and its selected hypotheses are physically
+interpretable. Across four simulated tasks, it achieves97.5%
+success while the strongest baseline reaches74%and an oracle
+with the true model reaches98.5%. Hardware validation on a
+Unitree Go2 shows the robot walking under a payload added
+mid-run, walking after one leg is disabled, and pushing a box
+to its goal while increasing its mass on the fly. Code, videos,
+and project details are available at:
+https://lla-control.github.io
+I. INTRODUCTION
+Legged robots encounter dynamics that change during
+operation: payloads shift, ground friction varies, terrain tilts,
+and actuators degrade. Real-time whole-body control has
+become practical [1, 2, 3, 4], but such controllers typically
+plan through a fixed nominal model and degrade under model
+S. Jung⋆, M. F. AL-Sunni⋆,‡, C. Liu, and J. M. Dolan are with Carnegie
+Mellon University, Pittsburgh, PA, USA. Email:{sebinj, malsunni,
+cliu6, jdolan}@andrew.cmu.edu
+J. Alvarez-Padilla and Z. Manchester are with Massachusetts In-
+stitute of Technology, Cambridge, MA, USA. Email:{jralvare,
+zacm}@mit.edu
+mismatch. Existing remedies either reduce the model until
+a classical estimator applies, losing contact-mediated and
+structural uncertainty, or train policies offline whose adapta-
+tion is implicit and bounded by the training distribution.
+A. Related Work
+In adaptive control of legged systems, the identification
+model is typically coarser than the control model. Estimators
+recover a small number of inertial parameters on floating-
+base, single-rigid-body, or centroidal models [5, 6]; lump
+mismatch into an external wrench [7]; or absorb it into a
+black-box error model [8, 9]. Within sampling-based control,
+adaptation has instead targeted controller gains [10] or pre-
+designed gait modes [11], rather than the dynamics model.
+This reduction reflects the structure required by classi-
+cal estimators. Model-reference andL 1 adaptive control,
+recursive least squares, disturbance observers, and recursive
+Bayesian filters respectively require matched uncertainty [12,
+13], an affine regressor [14], a discrepancy representable
+as a generalized force [15], or a fixed parameterization
+with sufficient excitation [16]. Whole-body contact dynamics
+generally do not provide these structures, leaving contact-
+mediated uncertainty such as foot–ground friction and struc-
+tural uncertainty such as actuator failure outside the identi-
+fication model.
+Multiple-model adaptive control (MMAC) removes the
+regressor requirement by scoring a finite set of candidate
+models against observed data [17]. Recent work recasts this
+principle as massively parallel model selection for ground
+and aerial vehicles. A large bank of models is scored using
+arXiv:2610.10465v1  [cs.RO]  7 Oct 2026
+
+===== PAGE 2/8 =====
+
+one-step prediction error over a look-back window, and the
+selected model is passed to a look-ahead predictive controller
+or safety filter. This approach was introduced for autonomous
+racing in simulation [18], subsequently deployed on an
+F1TENTH vehicle [19], and extended to safety-critical con-
+trol of an F1TENTH vehicle and a Crazyflie quadrotor [20].
+Unlike classical MMAC, these methods maintain thousands
+of candidate models, score only recent transitions, and use
+the selected model directly in the look-ahead stage rather
+than choosing among pre-designed controllers.
+However, extending this principle to whole-body legged
+control is not straightforward. Prior formulations rely on low-
+dimensional models of known functional form and on motion
+that sufficiently excites the uncertain dynamics. Neither
+assumption holds generally for contact-rich locomotion. The
+whole-body transition map changes across contact modes
+and admits no single smooth closed-form description, while
+candidate models may become indistinguishable whenever
+motion does not excite the corresponding uncertainty.
+A parallel line of work uses reinforcement learning instead
+of explicit model-based adaptation. Domain randomization
+trains policies across distributions of dynamics [21, 22],
+teacher–student methods infer latent environment representa-
+tions [23], and mixtures of specialized policies cover discrete
+failure modes [24]. These methods can perform well within
+their training distributions, but additional anticipated modes
+generally require retraining, the inferred latent is not a
+physical quantity, and out-of-distribution degradation may
+occur without an explicit indication of model mismatch.
+To remove the model-structure assumptions above, we
+perform adaptation directly over simulation-fidelity contact
+dynamics using GPU-batched model selection. Candidate
+hypotheses need only be steppable by the physics engine;
+no differentiable, affine, or closed-form parameterization
+is required. GPU-parallel physics makes this practical by
+advancing thousands of independently parameterized worlds
+concurrently. We introduceLook-back and Look-ahead
+Adaptive MPPI (LLA-MPPI), which maintains a bank
+of full-contact simulators in MuJoCo Warp [25] spanning
+physical and structural hypotheses. A windowed prediction
+residual selects the model that best explains recent motion,
+while a switching margin retains the incumbent when inter-
+mittent excitation makes hypotheses difficult to distinguish.
+A whole-body MPPI controller [26] then plans directly
+through the selected model. Relative to prior multiple-model
+formulations, LLA-MPPI removes the requirement for a low-
+dimensional model of known functional form and regularizes
+online selection under intermittent contact excitation. The
+method requires no offline policy training, and its selected
+hypotheses retain direct physical meaning.
+B. Contributions
+Our contributions are threefold:
+1) A whole-body adaptive control framework that performs
+online identification over a bank of full-contact sim-
+ulators under intermittent contact excitation, covering
+parametric and structural uncertainty in a common hy-
+pothesis space without requiring differentiable, affine,
+or closed-form dynamics.
+2) A decoupled heterogeneous architecture that runs GPU-
+batched identification concurrently with CPU whole-
+body planning, so increasing model-set resolution pri-
+marily consumes GPU throughput rather than increasing
+the planner’s critical-path latency.
+3) An evaluation across four contact-rich locomotion and
+loco-manipulation tasks against model-based adaptive-
+control baselines, together with a comparison to
+domain-randomized RL.
+II. PROBLEMFORMULATION
+We consider real-time whole-body control of a robot
+whose dynamics may change during operation. Letx k =
+[q⊤
+k,v⊤
+k ]⊤ ∈ Xdenote the state at time stepk, where
+qk andv k are the generalized configuration and velocity.
+For loco-manipulation tasks,x k also includes the states of
+manipulated objects. The inputu k ∈ Uis the vector of
+desired joint positions tracked by low-level PD servos, where
+U= [u min,u max]is the set of admissible commands. These
+bounds limit the commands and do not by themselves bound
+the actuator torques. The state evolves as
+xk+1 =f k (xk,uk),(1)
+and two properties of the transition mapf k shape the prob-
+lem. First,f k describes whole-body motion under unilateral
+contact. The map changes character whenever the active
+contact set changes (e.g., as feet and manipulated objects
+make and break contact, and as frictional contacts transi-
+tion between sticking and slipping), sof k is non-smooth
+in(x k,uk)and admits no single closed-form expression
+valid across contact modes. Second,f k is unknown to the
+controller and piecewise constant in time. It may change
+abruptly at unknown moments during an episode.
+What is available at design time is anadaptation class. A
+parameterized family of candidate modelsef(x,u;θ),θ∈Θ,
+chosen to cover the anticipated variation and its physically
+plausible range. Elements ofΘmay be continuous physical
+parameters (e.g., payload mass, ground friction), or discrete
+structural conditions, such as leg impairment. Each candidate
+inherits the contact structure of (1). efis itself a non-smooth
+transition map, required only to be evaluable forward in time,
+but not to be differentiable, nor affine inθ. The true dynamics
+need not coincide with any single element of the class,
+and the controller’s task is to determine which hypothesis
+currently explains the robot’s motion best, online and from
+measured transitions alone.
+At each control step, the controller commits to a hypothe-
+sisbθk∈Θand applies the first input of the planned sequence
+U⋆
+k∈arg min
+Uk
+H−1X
+h=0
+ℓ( ¯xh+1,uh,h),(2)
+s.t. ¯xh+1 = ef
+
+¯xh,uh; bθk
+
+, ¯x0 =x k,
+uh∈U, h= 0,...,H−1,
+
+===== PAGE 3/8 =====
+
+Decoupling Layer
+Look-Ahead Sampling-Based Model Predictive Control (on CPU)
+Look-Back Rapid Adaptation (on GPU)
+Apply the first input in the sequence
+Model DepositModel Swap
+Windowed
+Error
+Parallel
+Physics Stepping
+Unitree Go2
+Control History
+State History
+Best Model:
+ModelData Multi-Threading
+Control Sampling
+u
+t
+u
+t
+Sim Thread
+Parallel Rollouts
+MoCap
+Actual Robot
+MJ World
+Predict 
+Last Step
+One-step Predictions
+MJWarp
+Go2 robots with 
+different parameters
+MuJoCo
+State
+Actual State      Evolution
+Fig. 2: Overview of theLLA-MPPIframework. The GPU-parallel look-back stage selects the model that best explains recent state transitions, while the
+CPU-parallel look-ahead stage uses the selected model to solve the MPPI. The two stages operate asynchronously to provide real-time adaptive control.
+2 4 8 16 32 64 128 256 512 1024 2048 4096 819216384
+Model Bank Size
+10−1
+100
+101
+102
+LLA Update Time (ms)
+100Hz
+CPU fails to scale
+(Out of Memory)
+GPU (MJWarp)
+CPU (MuJoCo)
+Fig. 3: Look-back update time versus bank sizeKfor the GPU-batched
+MJWarp bank and a CPU MuJoCo baseline. Markers and error bars denote
+mean and spread across runs. Performed on an NVIDIA RTX 4070 Laptop
+GPU (8 GB) and an AMD Ryzen 9 8945HS CPU (8 cores / 16 threads).
+whereU k ={u 0,...,u H−1}is a control sequence over
+the planning horizonH, ¯xh denotes states predicted by the
+planner, andℓis the task stage cost, which may depend on
+the horizon stephthrough time-varying references. The input
+constraint reflects actuation limits and is enforced exactly.
+Requirements on the motion itself (e.g., tracking accuracy,
+posture regulation, task progress) are encoded inℓ.
+The problem addressed in this work is to choosebθk rapidly
+enough to track both parametric and structural changes,
+without policy training or offline data collection, and at real-
+time rates—while (2) itself must be solved through non-
+smooth contact dynamics that provide neither gradients nor
+convex structure to exploit.
+III. LOOK-BACK ANDLOOK-AHEADADAPTIVEMPPI
+LLA-MPPIsolves the problem in Section II using a
+single computational primitive:batched forward simulation
+of contact dynamics. The framework maintains a bank of
+Kcandidate physics models specified at design time, cor-
+responding toKhypotheses inΘ. At every control step, it
+uses this primitive in two parallelized simulation workloads,
+as illustrated in Fig. 2. In thelook-backstage, all candidates
+predict the transition most recently executed by the robot.
+A sliding window of one-step prediction errors selects the
+candidate that best predicts the observed transitions, yielding
+the parameter estimate bθk. In thelook-aheadstage, an MPPI
+controller approximates (2) by rolling out sampled control
+sequences through the selected model. In this way, online
+model estimation reduces to selection over the simulator
+bank: the candidate that best explains the recently observed
+transitions supplies the model parameterization used for
+subsequent planning rollouts.
+A. A Bank of Physics Models
+The candidate family of Section II cannot be built from an-
+alytic models with the parameter structure that conventional
+estimators require. efmust reproduce non-smooth whole-
+body contact dynamics, whose contact forces are themselves
+the output of a numerical solver. We therefore represent each
+candidate directly as a physics simulator.
+LetM(θ)denote a simulator instantiated with hypothesis
+θ∈Θ, and let ef(x,u;θ)denote one integration step
+underM(θ). We construct a finite hypothesis setΘ K =
+{θ(i)}K
+i=1 by uniformly discretizing continuous parameter
+ranges, enumerating discrete structural conditions, and tak-
+ing their Cartesian product. Instantiating one simulator per
+hypothesis yields the bank
+F:=
+n
+ef(·,·;θ (i))
+oK
+i=1
+.(3)
+All candidates share the same simulator structure and
+execution graph, while their physical or structural parameters
+
+===== PAGE 4/8 =====
+
+Algorithm 1: LLA-MPPI
+Input:bankΘ K ={θ (i)}K
+i=1; indexi nom of the nominal
+hypothesis; residual weightingS k; windowW; switching
+marginγ; MPPI parametersN,H,J,λ,Σ ϵ,ρ
+instantiate the bankF(3) asKMJWarp worlds on the GPU
+initialize the score buffersE (i)
+0 ←0,∀i
+i†
+−1←i nom, bθ−1←θ (inom)
+initialize the nominal sequence{µ h}H−1
+h=0
+fork= 0,1,2,...do
+measurex k
+// Look-back worker (GPU, batched)
+ifk≥1then
+broadcast(x k−1,uk−1)to allKworlds
+{ex(i)
+k }K
+i=1←F xk−1,uk−1 (4)
+r(i)
+k ←weighted residual score,∀i(5)
+E (i)
+k ←E (i)
+k−1 +
+ 
+r(i)
+k −r (i)
+k−W
+
+/W,∀i(6)
+ifk≥Wthen
+i⋆
+k←arg miniE (i)
+k (6)
+ifE
+(i⋆
+k)
+k <γE
+(i†
+k−1)
+k (7)then
+i†
+k←i⋆
+k
+synchronize bθk←θ (i†
+k) with the planner
+else
+i†
+k←i†
+k−1, bθk←bθk−1
+else
+i†
+k←i†
+k−1, bθk←bθk−1
+// Look-ahead worker (CPU threads)
+sample{u (n)
+h }N
+n=1 by spline perturbation of{µ h}and clip
+toU
+¯x(n)
+h+1← ef( ¯x(n)
+h ,u (n)
+h ; bθk), ¯x(n)
+0 ←xk (8)
+Ln←rollout cost,∀n(9)
+ωn←normalized weights,∀n(10)
+µh←PN
+n=1ωnu(n)
+h , h= 0,...,H−1(11)
+applyu k←µ 0 and shift{µ h}forward
+vary across worlds. MJWarp represents the bank asK
+worlds within one batched model, with per-world fields such
+as mass, inertia, friction, and actuator limits assigned at
+initialization. Dependent quantities are updated consistently
+with each hypothesis, such as scaling payload inertia with
+mass under fixed geometry. The complete simulation step is
+captured as a CUDA graph and replayed once per control
+step. Consequently, advancing the entire bank only requires
+one CUDA graph launch per control step, independent ofK.
+B. Look-Back: Selection under Intermittent Excitation
+As each new measured transition(x k,uk,xk+1)becomes
+available, the look-back stage produces one-step predictions
+in parallel by evaluating allKcandidate models from the
+measured pre-transition statex k:
+Fxk,uk =
+n
+ef
+
+xk,uk;θ (i)
+oK
+i=1
+=
+n
+ex(i)
+k+1
+oK
+i=1
+.(4)
+HereF x,u denotes the bank evaluated at(x,u). The mea-
+sured state and applied command are broadcast to all can-
+didate worlds, which are advanced by one batched MJWarp
+step. Each candidate’s prediction error and scalar score are
+e(i)
+k+1 =ex(i)
+k+1−xk+1, r (i)
+k+1 =
+q 
+e(i)
+k+1
+⊤
+Sk+1e(i)
+k+1,
+(5)
+whereS k+1⪰0is diagonal and specifies the state channels
+used for identification and their relative scaling. It may assign
+uniform weights, restrict the score to selected coordinates,
+or normalize heterogeneous channels using exponentially
+smoothed cross-candidate RMS errors, in which case it varies
+slowly over time.
+Candidate predictions and residual reduction remain on
+the GPU, and only theKscalar scores return to the CPU.
+To reduce sensitivity to individual contact events, the scores
+are averaged over a sliding window ofWtransitions:
+E(i)
+k = 1
+W
+kX
+τ=k−W+1
+r(i)
+τ , i ⋆
+k = arg min
+i
+E(i)
+k .(6)
+The scores are stored in a fixed-length buffer withr (i)
+τ = 0
+forτ≤0, and selection begins once the window is full.
+Leti †
+k−1 denote the incumbent hypothesis. A challenger
+is accepted only if
+E(i⋆
+k)
+k <γE
+(i†
+k−1)
+k , γ∈(0,1],(7)
+and, when enabled, the same challenger satisfies this con-
+dition for a prescribed number of consecutive evaluations.
+Upon acceptance,i †
+k =i ⋆
+k; otherwise,i †
+k =i †
+k−1. With
+γ= 1and persistence disabled, the rule reduces to immedi-
+ate minimum-error selection while retaining the incumbent
+under exact ties. The active parameter estimate is therefore
+bθk =θ (i†
+k). Before the window is full, fork < W, the
+incumbent is the nominal hypothesisi nom.
+Candidate distinguishability depends on whether the ex-
+ecuted motion excites the corresponding uncertainty. Fric-
+tion becomes informative when contact mobilizes tangential
+forces, whereas an object’s mass is unobservable while it
+remains stationary and out of contact. The look-back window
+and switching margin retain the incumbent during weakly
+informative phases, suppressing noise-driven switches while
+preserving a physically consistent planning hypothesis.
+C. Look-Ahead: Model Predictive Path Integral Control
+At control stepk, let bθk denote the latest selected hypoth-
+esis available to the whole-body MPPI planner [1]. Starting
+from the measured state ¯x(n)
+0 =x k, the planner propagates
+Nsampled control sequences over a horizon ofHsteps:
+¯x(n)
+h+1 = ef
+
+¯x(n)
+h ,u (n)
+h ;bθk
+
+, h=0,...,H−1,
+n=1,...,N. (8)
+The planner maintains a nominal control sequence
+{µh}H−1
+h=0 . Following [1, 27], temporally smooth samples
+are generated by perturbingJcontrol points of the nom-
+inal sequence with zero-mean Gaussian noise of diagonal
+covarianceΣϵ and evaluating the resulting cubic spline along
+the horizon. The sampled commands are then clipped to the
+admissible setU.
+Each rollout is evaluated using the task-dependent stage
+costℓ(x,u,h) =ℓ track(x,x ref,h)+ℓ cmd(x,u)+ϕ task(x,h).
+Here,ℓ track =∥e pose∥2
+Q +∥p−p ref∥1,Qp combines a
+quadratic penalty one pose, which stacks the quaternion,
+joint, and velocity tracking errors, with theQ p-weightedℓ 1
+
+===== PAGE 5/8 =====
+
+error of the base positionp. The command cost isℓ cmd =
+∥τPD∥2
+R, whereτ PD =K p(u−q jnt)−K d ˙qjnt penalizes
+the commanded PD torque, with measured joint statesq jnt
+and servo gainsK p andK d. The termϕ task contains task-
+specific objectives, such as the weightedℓ 1 object-position
+error used for loco-manipulation. The rollout cost is
+Ln =
+H−1X
+h=0
+ℓ
+
+¯x(n)
+h+1,u (n)
+h ,h
+
++ (ρ−1)ℓ
+
+¯x(n)
+H ,u (n)
+H−1,H−1
+
+,(9)
+whereρ≥1is a task-dependent terminal multiplier. Setting
+ρ= 1recovers the unweighted rollout cost, whileρ >1
+emphasizes the final stage.
+The rollout costs are min-max normalized as eLn = (Ln−
+Lmin)/(Lmax−L min), withL min = minnLn andL max =
+maxnLn, and converted into exponential weights
+ωn = exp
+ 
+−eLn/λ
+
+PN
+m=1 exp
+ 
+−eLm/λ
+,(10)
+whereλ >0is the temperature andω n = 1/Nwhen
+Lmax =L min. The nominal sequence is then updated as
+µh =
+NX
+n=1
+ωnu(n)
+h , h= 0,...,H−1.(11)
+The first commandµ 0 is applied, and the updated sequence is
+shifted forward to warm-start the next planning step. Because
+Uis a box and the samples are clipped into it, this weighted
+mean remains admissible, so the applied command satisfies
+the input constraint of (2) exactly.
+The selected hypothesis is transferred to the planner
+without fitting, linearization, or projection onto a surro-
+gate dynamics class. Continuous hypotheses directly update
+the physical fields of the MuJoCo rollout model, whereas
+discrete structural hypotheses replace the planner’s com-
+piled model and remain per-world field changes within the
+batched bank. When specified by a hypothesis, associated
+cost weights or sampling parameters are also synchronized,
+while the task reference and cost structure remain fixed.
+D. Computational Structure
+Thelook-backandlook-aheadstages have complementary
+computational structures. Thelook-backworkload is wide
+and shallow, comprisingKindependent one-step simulations
+initialized from the same measured state and control input
+and evaluated as parallel worlds in MJWarp [25]. In contrast,
+thelook-aheadworkload is narrow and deep.Ntrajectories
+are evaluated in parallel across CPU worker threads, while
+each trajectory advances sequentially through theH-step
+planning horizon under the selected model in MuJoCo [28].
+The architecture therefore assigns each workload to the
+computing resource suited to its parallel structure.
+The two workloads are decoupled to keep identification
+outside the real-time planning path. The GPU model bank
+runs asynchronously in a background worker using the latest
+measured transition, while the CPU planner proceeds with
+Slope
+and
+Friction
+Leg
+Lock
+Asymmetric
+Payload
+Box
+Push
+0
+25
+50
+75
+100
+Success Rate (%)
+MPPI
+Oracle-MPPI
+LLA-MPPI
+DOB
+CPE
+Fig. 4: Success rates over 50 randomized trials per task. Error bars denote
+95% Wilson confidence intervals. Success is defined as reaching the task
+goal within the episode.
+the most recently completed model selection. The selection
+used by the planner may therefore lag the newest transition
+by up to one look-back cycle. Model changes are synchro-
+nized between rollout calls so that each MPPI update uses a
+consistent simulator. Increasing the bank resolution enlarges
+the parallel GPU batch without increasing its simulation
+depth. Consequently, it primarily consumes GPU throughput
+rather than MPPI solve time. As shown in Fig. 3, the bank
+evaluation time remains nearly constant withKuntil the
+GPU becomes saturated.
+IV. EXPERIMENTALVALIDATION
+In this section, we evaluateLLA-MPPIthrough two
+complementary comparisons. First, we compare it with fixed-
+model MPPI, two online adaptation baselines, and an ora-
+cle across four simulated dynamics variations:asymmetric
+payload,leg lock,variable-mass box pushing, and coupled
+slope and frictionvariation. The oracle is always given the
+true model and therefore represents instant adaptation, the
+perfect-model reference that any adaptive method aims for.
+This study comprises50randomized trials per task and
+controller, totaling1,000simulated episodes. We further
+compareLLA-MPPIwith fixed-model MPPI on hardware
+for the payload, leg-lock, and box-pushing tasks. Second,
+we compareLLA-MPPIwith domain-randomized PPO to
+examine performance relative to offline-trained robustness.
+All simulated experiments use the Unitree Go2 model
+in MuJoCo with the controller running online in real time.
+The ground-truth environment applies task-specific dynamics
+changes that are not disclosed to the controllers. Within each
+task, all MPPI-based methods are initialized with the same
+planning configuration, but subsequent model-dependent up-
+dates follow each method’s adaptation mechanism. All re-
+alized conditions lie within the corresponding model-bank
+ranges, although continuous values are not required to coin-
+cide with discrete bank points.
+A. Comparison with Model-Based Adaptation Baselines
+We compareLLA-MPPIwith three baselines and an
+oracle. Nominal MPPI retains its initial dynamics model
+throughout the episode. Oracle-MPPI implements the or-
+acle as an MPPI planner that receives the true model at
+every step, including each scheduled change. Disturbance-
+observer-based MPPI (DOB) estimates a lumped disturbance
+from the whole-body inverse-dynamics residual between
+the generalized force that the nominal model requires to
+
+===== PAGE 6/8 =====
+
+MPPI(n=2)
+Oracle-MPPI
+(n=50)LLA-MPPI(n=50)
+DOB
+(n=0)
+CPE
+(n=50)
+5.0
+7.5
+10.0
+12.5
+15.0
+Time to goal (s)
+Slope and Friction
+MPPI(n=0)
+Oracle-MPPI
+(n=47)LLA-MPPI(n=46)
+DOB
+(n=0)
+CPE
+(n=31)
+5
+10
+15
+20
+25
+Leg Lock
+MPPI(n=1)
+Oracle-MPPI
+(n=50)LLA-MPPI(n=50)
+DOB
+(n=49)
+CPE
+(n=24)
+15.0
+17.5
+20.0
+22.5
+25.0
+Asymmetric Payload
+MPPI
+(n=48)
+Oracle-MPPI
+(n=50)LLA-MPPI(n=49)
+DOB
+(n=36)
+CPE
+(n=43)
+10
+15
+20
+25
+Box Push
+Fig. 5: Time-to-goal on successful trials only (failed runs are excluded). Boxes show the interquartile range (IQR), red horizontal lines indicate medians,
+whiskers extend to the most extreme points within1.5×IQR. Sample sizenis the number of successful trials out of 50.
+Method Success rate(%)Tasks≥90%Fall rate(%)Solve time(ms)Explicit ID
+MPPI 25.5[20.0,32.0]1/4 65.3[57.4,72.5]16.57—
+Oracle-MPPI 98.5[95.7,99.5]4/4 0.0[0.0,2.5]17.77true model (given)
+LLA-MPPI 97.5[94.3,98.9]4/4 0.0[0.0,2.5]17.60discrete bank
+DOB 42.5[35.9,49.4]1/4 33.3[26.3,41.2]15.43—
+CPE 74.0[67.5,79.6]1/4 21.3[15.5,28.6]18.54continuousθ
+TABLE I: Aggregate results over four tasks with 50 trials each (200 episodes per method). All trials were run on a single workstation (Intel Core i9-9980XE,
+18 cores / 36 threads; NVIDIA RTX 2080 Ti, 11 GB; Ubuntu 22.04; MuJoCo 3.4.0 with MuJoCo-Warp 1.12.0), using one GPU per run. Brackets denote
+95% Wilson confidence intervals. Fall rates exclude the leg-lock task, where falls are not defined by the protocol. Solve time is the mean synchronous
+controller-update latency, and Explicit ID indicates whether a method produces a physical parameter estimate. Bold marks the best value per column among
+the realizable methods, and the gray row is the oracle reference.
+5 10 15 20
+time (s)
+10−1
+100
+windowed prediction error
+3.5kg on right
+3.5kg shifted to left
+Selected Model
+Bank Min-Max
+Disturbance
+Fig. 6: Windowed one-step prediction error during theasymmetric-payload
+task. The shaded region spans the minimum-to-maximum error across the
+model bank, and dashed lines indicate payload changes.
+reproduce the measured motion and the applied actuator
+force [29, 30]. The residual is low-pass filtered and its six
+floating-base components are saturated to form an estimated
+external wrench. The wrench is held constant along each
+MPPI rollout. DOB therefore compensates additively without
+changing the rollout model parameters.
+The continuous parameter estimator (CPE) is a bootstrap
+particle filter over the continuous parameter space [16].
+Each particle parameterizes one world in the same batched
+MJWarp simulator used byLLA-MPPIand evolves through
+a bounded Gaussian random walk. At every step the particles
+are reweighted according to their one-step prediction resid-
+uals and are resampled when the effective sample size falls
+below a threshold. The posterior mean is then transferred to
+the MPPI rollout model. CPE therefore uses the same number
+of simulator worlds and the same residuals asLLA-MPPI
+but maintains a continuous estimate instead of selecting from
+a fixed hypothesis bank.
+For theasymmetric payload,leg lock, andvariable-mass
+box pushingtasks, paired hardware demonstrations further
+illustrateLLA-MPPIagainst nominal MPPI on the Unitree
+Go2 (Fig. 1). On hardware, OptiTrack measures the base
+0 1 2 3 4 5 6 7
+x (m)
+0
+1
+2
+y (m)
+MPPI  (1/50)
+Oracle-MPPI  (50/50)
+LLA-MPPI  (50/50)
+DOB  (49/50)
+CPE  (24/50)
+Reference
+Failure Mean
+start goal
+0 10 20
+time (s)
+0
+1
+2
+3left (kg)
+0 10 20
+time (s)
+0
+1
+2
+3right (kg)
+Ground Truth
+LLA-MPPI
+CPE
+Fig. 7:Asymmetric-payloadresults. Top: mean planar trajectories relative
+to the reference path, with parentheses indicating successful trials out of 50
+and dotted curves denoting mean failed trajectories. Bottom: estimated left
+and right payload masses fromLLA-MPPIand CPE.
+position, orientation, and linear and angular velocities, while
+onboard encoders provide the joint states. OptiTrack also
+tracks the box during pushing. Specific cost configurations
+are used, but no model parameters are calibrated offline.
+1) Asymmetric payload:In simulation, the robot walks
+toward a goal while an initially balanced payload becomes
+asymmetric and subsequently shifts between sides of the
+body. The model bank varies the left and right payload
+masses to represent both the magnitude and spatial distri-
+bution of the inertial change. The bank comprisesK=
+10,000hypotheses on a100×100grid over the left- and
+right-side payload masses, each spanning[0,4] kg. Model
+selection usesW= 20,γ= 0.999, and RMS-normalized
+configuration-and-velocity residuals, with no persistence re-
+quirement. Fig. 6 shows that the selected hypothesis follows
+the model with the lowest prediction error, while Fig. 7
+shows thatLLA-MPPIadapts faster than CPE after each
+
+===== PAGE 7/8 =====
+
+0 1 2 3 4 5 6 7
+x (m)
+0
+1
+y (m)
+MPPI  (2/50)
+Oracle-MPPI  (50/50)
+LLA-MPPI  (50/50)
+DOB  (0/50)
+CPE  (50/50)
+Reference
+Failure Mean
+start goal
+0 10 20
+time (s)
+0.25
+0.50
+0.75friction
+0 10 20
+time (s)
+0
+5
+10slope (deg)
+Ground Truth
+LLA-MPPI
+CPE
+Fig. 8: Results for theslope and frictiontask. Top: mean planar trajectories.
+Bottom: friction and terrain-slope estimates relative to ground truth.LLA-
+MPPIand CPE track both changes and complete all trials, whereas nominal
+MPPI and DOB largely fail.
+transition. On hardware,LLA-MPPIreaches the goal after a
+2.3 kgright-side payload is added mid-run, whereas nominal
+MPPI falls toward the loaded side, as shown in Fig. 1(B).
+2) Leg lock:One leg becomes mechanically restricted
+during locomotion without an explicit fault signal. This
+disturbance changes the effective actuation structure and
+cannot be represented solely as an additive external wrench.
+The model bank therefore includes distinct hypotheses for
+the possible impaired legs, allowing recent prediction errors
+to determine the compatible structural model. The bank
+comprisesK= 5hypotheses: the nominal model and one
+variant per leg with its three actuators disabled. Selection
+usesW= 10,γ= 0.5, three-step persistence, and unnor-
+malized joint-position residuals. On hardware,LLA-MPPI
+maintains balance and reaches the goal after the rear-left leg
+is disabled, whereas nominal MPPI falls immediately toward
+the impaired leg, as shown in Fig. 1(C).
+3) Slope and friction:The robot traverses a fixed incline
+while the foot-ground friction coefficient decreases during
+the episode. The model bank spans both terrain inclination
+and friction, requiring it to distinguish coupled changes in
+gravitational loading and tangential contact behavior. The
+bank comprisesK= 10,000hypotheses on a100×100
+grid over terrain inclination in[0,20]◦ and friction coefficient
+in[0.1,1.0]. Selection usesW= 20,γ= 0.99, and
+RMS-normalized configuration-and-velocity residuals, with
+no persistence requirement. The identification traces in Fig. 8
+show thatLLA-MPPIselects hypotheses consistent with
+the active conditions and retains its incumbent during less
+informative phases of locomotion.
+4) Variable-mass box pushing:The robot pushes a box
+whose mass increases over successive segments, extending
+adaptation to uncertain object dynamics coupled through
+intermittent contact. The bank comprisesK= 100models
+with box mass uniformly spanning[1,15] kgand fixed ge-
+ometry and friction. Selection usesW= 20,γ= 0.999, and
+unnormalized configuration residuals, with no persistence
+requirement. The rollout objective augments whole-body
+tracking with a weightedℓ 1 box-position error; forLLA-
+MPPI, this weight is scaled by the ratio of the selected to
+0.02 0.05 0.20
+MAE ↓
+1
+2
+3
+5
+8
+12
+20
+25
+38
+50
+75
+100
+150
+200
+Lookback window W (steps)
+3
+5
+9
+17
+33
+65
+129
+257Bank size K
+1
+2
+3
+5
+8
+12
+20
+25
+38
+50
+75
+100
+150
+200
+Lookback window W (steps)
+0.00
+0.05
+0.10Friction MAE
+K=33
+K=257 (min)
+Fig. 9: Ablation of lookback windowWand bank sizeKon theslope-
+frictiontask with noisy state measurements. Results show mean friction-
+estimation error over 10 paired seeds, with 95% confidence intervals. The
+star marks the minimum over the tested settings at(K,W) = (257,25).
+0 1 2 3 4 5 6 7
+x (m)
+0
+1
+2
+y (m)
+reference
+MPPI
+LLA-MPPI
+PPO
+PPO-DR nominal
+PPO-DR heavy
+3.5 kg on right (T//8)
+transfer to left (3T//8)
+endpoint
+fall
+start goal
+Fig. 10: Representative trajectories for theasymmetric-payloadRL compar-
+ison. Markers show the3.5 kgright-side payload addition, its transfer to
+the left, endpoints, and falls.LLA-MPPIand both PPO-DR policies reach
+the goal, whereas nominal MPPI and PPO fall.
+nominal box mass.LLA-MPPIresponds rapidly to mass
+transitions, while CPE converges more gradually, consistent
+with the aggregate results in Table I. On hardware,LLA-
+MPPIcompletes the task substantially faster than nominal
+MPPI under two successive increases in box mass, as shown
+in Fig. 1(A).
+The aggregate simulation results are reported in Fig. 4,
+Fig. 5, and Table I. Across the four tasks,LLA-MPPI
+achieves a97.5%success rate, compared with25.5%for
+nominal MPPI,42.5%for DOB, and74.0%for CPE. Oracle-
+MPPI succeeds in98.5%of episodes, soLLA-MPPIis
+within one percentage point of the oracle, with overlapping
+confidence intervals. Among the realizable methods,LLA-
+MPPIis the only one to reach at least90%success on
+every task. Its mean controller update time is17.60 ms,
+only1.03 msabove nominal MPPI, because the model-bank
+evaluation runs outside the controller’s critical path.
+Fig. 9 ablates the look-back windowWand the bank size
+Kon theslope and frictiontask with noisy state measure-
+ments. The friction-estimation error follows a U shape in
+W. A short window makes the identification sensitive to
+measurement error, while a long window lets outdated data
+from before a dynamics change influence the selection. An
+intermediate window balances the two. Refining the bank
+reduces the error further, with the best setting at(K,W) =
+(257,25), close to theW= 20used in the main experiments.
+B. Comparison with Domain-Randomized RL
+We compareLLA-MPPIwith three PPO policies on
+theasymmetric-payloadtask: one trained without payload
+randomization (PPO), and two trained under payload domain
+randomization of different breadths—PPO-DR (nominal) and
+
+===== PAGE 8/8 =====
+
+PPO-DR (heavy), which randomize the left and right payload
+masses independently over[0,3] kgand[0,5] kgper side,
+respectively. Nominal MPPI is included as a reference.
+All methods traverse the same waypoint sequence and are
+evaluated in the same simulator with the same task geometry,
+payload schedule, and success, completion-time, and fall
+criteria, while each method uses its own control interface.
+For PPO, the active waypoint is converted into the body-
+velocity and yaw-rate command used during training. This
+experiment contrasts explicit online model selection with
+robustness learned through offline domain randomization.
+Representative trajectories are shown in Fig. 10. As the
+payload changes in mass and lateral placement,LLA-MPPI
+updates its rollout model from observed transitions. PPO
+receives no payload estimate and must accommodate these
+changes through robustness encoded in its policy.
+The computational requirements are summarized in Ta-
+ble II. PPO requires no online trajectory optimization,
+but each policy is trained using200million simulated
+steps. In contrast,LLA-MPPIrequires no offline policy
+training and performs model selection and trajectory opti-
+mization online. The table also reports the training sam-
+ples required to reach each fraction of the final mean
+velocity-tracking return ¯Rfinal
+vel . For each evaluation rollout,
+Rvel =P999
+t=0 exp
+
+−∥vcmd
+xy,t−v body
+xy,t∥2
+2/0.25
+
+, wherev cmd
+xy,t
+andv body
+xy,t are the commanded and measured planar body ve-
+locities; the bar denotes averaging across evaluation rollouts,
+and “final” denotes the final training checkpoint.
+Method Offline 90% 95% 99% Online
+PPO-DR (nominal) 48.5min46M46M69M<1ms
+PPO-DR (heavy) 54.7min92M115M161M<1ms
+LLA-MPPI – – – –14.4±1.2ms
+TABLE II: Training and online computational cost for theasymmetric pay-
+loadcomparison. The percentage columns report the first PPO checkpoint
+reaching the indicated fraction of its final mean velocity-tracking return.
+Offline denotes PPO training wall time on an RTX 4070 Laptop GPU;
+online denotes computation per control step, including MPPI and model-
+bank computation forLLA-MPPI.
+V. CONCLUSIONS ANDFUTUREWORK
+We presentedLLA-MPPI, a whole-body adaptive control
+framework operating directly on simulation-fidelity contact
+dynamics. It combines GPU-batched model selection with
+a decoupled MPPI planner. Simulation experiments and
+hardware demonstrations showed adaptation to continuous
+physical variations and discrete structural changes without
+closed-form dynamics or offline policy training.
+The method is limited by its finite, design-time hypothesis
+bank and by the distinguishability of candidate models from
+recent motion. Future work includes adaptive bank refine-
+ment, uncertainty-aware planning over multiple candidates,
+and hardware validation under diverse contact conditions.
+REFERENCES
+[1] J. Alvarez-Padilla, J. Z. Zhang, S. Kwok, J. M. Dolan, and Z. Manchester,
+“Real-time whole-body control of legged robots with model-predictive path
+integral control,” in2025 IEEE International Conference on Robotics and
+Automation (ICRA), 2025, pp. 14 721–14 727.
+[2] H. Xue, C. Pan, Z. Yi, G. Qu, and G. Shi, “Full-order sampling-based mpc
+for torque-level locomotion control via diffusion-style annealing,” in2025
+IEEE International Conference on Robotics and Automation (ICRA), 2025,
+pp. 4974–4981.
+[3] J. Z. Zhang et al., “Whole-body model-predictive control of legged robots
+with mujoco,” in2026 IEEE International Conference on Robotics and
+Automation (ICRA), 2026, pp. 17 478–17 485.
+[4] G. Turrisi, V . Modugno, L. Amatucci, D. Kanoulas, and C. Semini, “On the
+benefits of GPU sample-based stochastic predictive controllers for legged
+locomotion,” in2024 IEEE/RSJ International Conference on Intelligent
+Robots and Systems (IROS), 2024.
+[5] J. Haack, F. Stark, S. Vyas, F. Kirchner, and S. Kumar, “Adaptive model-
+based control of quadrupeds via online system identification using kalman
+filter,” in2025 IEEE/RSJ International Conference on Intelligent Robots and
+Systems (IROS), 2025, pp. 5039–5044.
+[6] M. Sombolestan and Q. Nguyen, “Adaptive-force-based control of dynamic
+legged locomotion over uneven terrain,”IEEE Transactions on Robotics,
+vol. 40, pp. 2462–2477, 2024.
+[7] B. Li, W. Zhang, X. Huang, L. Zhu, and H. Ding, “A whole-body disturbance
+rejection control framework for dynamic motions in legged robots,”IEEE
+Robotics and Automation Letters, vol. 10, no. 10, pp. 9774–9781, 2025.
+[8] X. Zeng, H. Zhang, L. Yue, Z. Song, L. Zhang, and Y .-H. Liu, “Adaptive
+model predictive control with data-driven error model for quadrupedal loco-
+motion,” in2024 IEEE International Conference on Robotics and Automation
+(ICRA), 2024, pp. 5731–5737.
+[9] H. Zhou, X. Zhang, and V . Tzoumas, “Adaptive legged locomotion via online
+learning for model predictive control,”IEEE Robotics and Automation Letters,
+vol. 11, no. 2, pp. 1778–1785, 2025.
+[10] Y . Wu, H. Wang, R. Liu, and K. Hashimoto, “Adaptive model predictive path
+integral control for path tracking of legged robots,” in2025 5th International
+Conference on Advanced Algorithms and Neural Networks (AANN), 2025,
+pp. 571–576.
+[11] J. Kang, B.-I. Ham, S. Han, H. Kim, and K.-S. Kim, “Adaptive gait
+pattern switching under external disturbances using multi-modal mpc,” in
+2025 34th IEEE International Conference on Robot and Human Interactive
+Communication (RO-MAN), 2025, pp. 134–140.
+[12] K. S. Narendra and A. M. Annaswamy,Stable Adaptive Systems. Prentice-
+Hall, 1989.
+[13] N. Hovakimyan and C. Cao,L 1 Adaptive Control Theory: Guaranteed
+Robustness with Fast Adaptation. SIAM, 2010.
+[14] L. Ljung,System Identification: Theory for the User, 2nd ed. Prentice-Hall,
+1999.
+[15] A. De Luca and R. Mattone, “Actuator failure detection and isolation using
+generalized momenta,” in2003 IEEE International Conference on Robotics
+and Automation (ICRA), 2003, pp. 634–639.
+[16] N. J. Gordon, D. J. Salmond, and A. F. M. Smith, “Novel approach
+to nonlinear/non-Gaussian Bayesian state estimation,”IEE Proceedings F
+(Radar and Signal Processing), vol. 140, no. 2, pp. 107–113, 1993.
+[17] K. S. Narendra and J. Balakrishnan, “Adaptive control using multiple models,”
+IEEE Transactions on Automatic Control, vol. 42, no. 2, pp. 171–187, 1997.
+[18] M. F. AL-Sunni, H. Almubarak, K. Horng, and J. M. Dolan, “LLA-MPC:
+Fast adaptive control for autonomous racing,” in2025 IEEE/RSJ International
+Conference on Intelligent Robots and Systems (IROS), 2025, pp. 1969–1976.
+[19] H. Z. Liao, M. F. AL-Sunni, and J. M. Dolan, “LLA-MPC on embedded
+hardware: Rapid adaptive control with thousands of parallel models,”arXiv
+preprint arXiv:2610.03616, 2026.
+[20] M. F. AL-Sunni et al., “LBA-CBF: Rapidly adaptive safety filters via parallel
+dynamics inference,”arXiv preprint arXiv:2610.08765, 2026.
+[21] J. Lee, J. Hwangbo, L. Wellhausen, V . Koltun, and M. Hutter, “Learning
+quadrupedal locomotion over challenging terrain,”Science Robotics, vol. 5,
+no. 47, eabc5986, 2020.
+[22] N. Rudin, D. Hoeller, P. Reist, and M. Hutter, “Learning to walk in minutes
+using massively parallel deep reinforcement learning,” inConference on robot
+learning, 2022, pp. 91–100.
+[23] A. Kumar, Z. Fu, D. Pathak, and J. Malik, “RMA: Rapid motor adaptation
+for legged robots,” inRobotics: Science and Systems (RSS), 2021.
+[24] G. Turrisi, O. Pali, L. Oneto, and C. Semini, “Mixture-of-experts rl for fault-
+tolerant legged locomotion,”arXiv preprint arXiv:2606.25965, 2026.
+[25] Google DeepMind and NVIDIA,Mujoco warp, 2025.
+[26] G. Williams, A. Aldrich, and E. A. Theodorou, “Model predictive path
+integral control: From theory to parallel computation,”Journal of Guidance,
+Control, and Dynamics, vol. 40, no. 2, pp. 344–357, 2017.
+[27] T. Howell, N. Gileadi, S. Tunyasuvunakool, K. Zakka, T. Erez, and Y . Tassa,
+“Predictive sampling: Real-time behaviour synthesis with MuJoCo,”arXiv
+preprint arXiv:2212.00541, 2022.
+[28] E. Todorov, T. Erez, and Y . Tassa, “MuJoCo: A physics engine for model-
+based control,” in2012 IEEE/RSJ International Conference on Intelligent
+Robots and Systems (IROS), 2012, pp. 5026–5033.
+[29] K. Ohnishi, M. Shibata, and T. Murakami, “Motion control for advanced
+mechatronics,”IEEE/ASME Transactions on Mechatronics, vol. 1, no. 1,
+pp. 56–67, 1996.
+[30] J. Kang, H.-B. Kim, B.-I. Ham, and K.-S. Kim, “External force adaptive
+control in legged robots through footstep optimization and disturbance
+feedback,”IEEE Access, vol. 12, pp. 157 531–157 539, 2024.

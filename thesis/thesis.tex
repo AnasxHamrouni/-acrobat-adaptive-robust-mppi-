@@ -1,0 +1,174 @@
+%% Innopolis University BS thesis. Based on the university LaTeX template (2024).
+%% The preamble is the university format: do not change fonts, margins, spacing,
+%% captions, or headings. Local additions are marked "%% LOCAL:".
+%% Build: scripts/thesis/build.sh   Export for Overleaf: scripts/thesis/export_overleaf.py
+\documentclass[oneside,final,14pt,a4paper]{extreport}
+
+\usepackage{tempora} % Times New Roman alike font  
+
+\usepackage{vmargin}
+\setpapersize{A4}
+\setmarginsrb{2.5cm}{2.2cm}{2.2cm}{2.2cm}{0pt}{10mm}{0pt}{13mm}
+\usepackage{setspace}
+\setstretch{1.5}
+\usepackage{indentfirst}
+\parindent=1.25cm
+
+%%%%% ADDED TO SUPPORT TT BOLD FACES %%%%
+\DeclareFontShape{OT1}{cmtt}{bx}{n}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmttb10}{}
+\renewcommand{\ttdefault}{pcr}
+%%%%% END %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
+
+\usepackage{atbegshi,picture}
+\usepackage[T1,T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+
+\usepackage[english]{babel}
+\usepackage[backend=biber,style=ieee,autocite=inline]{biblatex}
+\bibliography{ref.bib}
+\DefineBibliographyStrings{english}{%
+  bibliography = {References},}
+\usepackage{blindtext}
+
+\usepackage{pdfpages}
+\newenvironment{bottompar}{\par\vspace*{\fill}}{\clearpage}
+\usepackage{amsmath,amsfonts}
+\usepackage{url}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\theoremstyle{remark}
+\newtheorem*{example}{Example}
+
+\usepackage{float}
+\usepackage{graphicx}
+\graphicspath{{figs/}} %path to images
+\usepackage{array}
+\usepackage{multirow,array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black}
+\usepackage{paralist}
+\usepackage{listings}
+\usepackage{zed-csp}
+\usepackage{fancyhdr}
+\usepackage{csquotes}
+\usepackage{color}
+% \usepackage{anyfontsize}
+% \usepackage{mathptmx}
+% \usepackage{t1enc}
+
+\usepackage{chngcntr}
+\usepackage{upgreek} 
+\usepackage{bm}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage[font=singlespacing, labelfont=bf]{caption}
+%Hints
+\newcommand\pic[1]{(Fig. \ref{#1})} %Ref on figure
+\newcommand\tab[1]{(Tab. \ref{#1})} %Ref on table
+
+\setlength{\headheight}{32.0976pt}
+\usepackage{enumitem}
+\newlist{inlinelist}{enumerate*}{1}
+\setlist*[inlinelist,1]{%
+  label=(\arabic*),
+}
+
+% \setcounter{secnumdepth}{4}
+\captionsetup[table]{labelfont={normalfont}, name={TABLE}, labelsep={newline}}
+\setlength{\parindent}{2em} 
+\DeclareCaptionLabelSeparator{figSep}{.\quad}
+\captionsetup[figure]{labelfont={normalfont}, name={Fig.}, labelsep=period}
+\counterwithin{figure}{chapter}
+
+% \usepackage{titlesec}
+% \titleformat{\section}[hang]{\fontsize{20}{24}\selectfont\filcenter}{\Roman{section}}{1em}{}
+% \titleformat{\subsection}[hang]{\itshape}{\Alph{subsection}.}{1em}{}[]
+% \titleformat{\subsubsection}[runin]{\itshape}{\arabic{subsubsection})}{1em}{}[$:$]
+% \titlespacing{\subsubsection}{1em}{1em}{1em}
+% \titleformat{\paragraph}[runin]{\itshape}{\alph{paragraph})}{1em}{}[$:$\quad]
+% \titlespacing{\paragraph}{2em}{1em}{1em}
+
+\usepackage{placeins} % for \FloatBarrier
+
+%% LOCAL: the printed number of the first Chapter 1 page must equal its physical page
+%% (title page = 1). \ChapterOneStartPage is set below; the build prints a warning when it is wrong.
+\usepackage{zref-user,zref-abspage}
+\makeatletter
+\newcommand{\ChapterOneStartPage}{4}
+\AtEndDocument{%
+  \edef\@chapOneAbs{\zref@extractdefault{chapter-one-start}{abspage}{0}}%
+  \ifnum\@chapOneAbs=\ChapterOneStartPage\relax\else
+    \PackageWarningNoLine{thesis}{Chapter 1 starts on physical page \@chapOneAbs, but
+      \string\ChapterOneStartPage\space is \ChapterOneStartPage. Update it in thesis.tex}%
+  \fi}
+\makeatother
+
+\pagestyle{fancyplain}
+
+% remember section title
+\renewcommand{\chaptermark}[1]%
+	{\markboth{\chaptername~\thechapter~--~#1}{}}
+
+% subsection number and title
+\renewcommand{\sectionmark}[1]%
+	{\markright{\thesection\ #1}}
+
+\rhead[\fancyplain{}{\bf\leftmark}]%
+      {\fancyplain{}{\bf\thepage}}
+\lhead[\fancyplain{}{\bf\thepage}]%
+      {\fancyplain{}{\bf\rightmark}}
+\cfoot{} %bfseries
+
+
+\newcommand{\dedication}[1]
+   {\thispagestyle{empty}
+     
+   \begin{flushleft}\raggedleft #1\end{flushleft}
+}
+
+\begin{document}
+
+% Title placeholder for page numbering. Local builds replace this page with the
+% untouched Google-Doc file thesis/title.pdf via scripts/thesis/splice_title.py
+% (pdfpages alone reboxes the form and misaligns it). Do not run build_title.sh
+% over title.pdf while using the Google-Doc form.
+\includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{title.pdf}
+\tableofcontents
+% No tables or figures yet; re-enable when Chapter 3+ adds them.
+% \listoftables
+% \listoffigures
+\newpage
+
+% Abstract is still empty; re-enable when drafting it.
+% \include{chapters/abstract}
+\setcounter{page}{\ChapterOneStartPage} %% LOCAL: value is defined in the preamble
+% The number from which Chapter 1 starts is set manually (university template).
+% Example from the template: title page 1, contents 2-3, list of tables 4,
+% list of figures 5, abstract 6, Chapter 1 on page 7.
+% The contents, tables, and figures lists grow with the thesis, so the number changes:
+% when the build warns "Chapter 1 starts on physical page N", set \ChapterOneStartPage to N.
+
+%% LOCAL: only completed chapters are included. Uncomment as each chapter is drafted.
+\include{chapters/chapter1}
+\include{chapters/chapter2}
+% \include{chapters/chapter3}
+% \include{chapters/chapter4}
+% \include{chapters/chapter5}
+% \include{chapters/chapter6}
+
+
+%% REFERENCES
+\printbibliography[heading=bibintoc,title={Bibliography cited}]
+% \include{chapters/appex}
+\end{document}

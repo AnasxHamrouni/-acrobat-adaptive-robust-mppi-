@@ -1,0 +1,1073 @@
+
+
+===== PAGE 1/8 =====
+
+DA-MPPI: Disturbance-Aware Model Predictive Path Integral via
+active disturbance estimation and compensation
+Haodi Zhang 1, Jinya Su 1, Jun Yang 2, IEEE Fellow and Shihua Li 1, IEEE Fellow
+Abstract—Model Predictive Path Integral (MPPI) controllers
+are drawing increasing attention for their ability to efficiently
+handle complex systems by leveraging GPU acceleration while
+with flexible prediction models and cost functions. However, their
+performance generally degrades with low-quality prediction mod-
+els and unknown external disturbances. Existing methods that
+rely solely on feedforward disturbance compensation are limited
+by the assumption of matched disturbances, which rarely holds
+in practice due to the complex lumped disturbances. To this end,
+we propose a novel Disturbance-Aware (DA-) MPPI framework,
+which seamlessly integrates an Extended high-order Sliding Mode
+Observer (ESMO) into MPPI. The ESMO provides accurate
+estimates of uncertainties and external disturbances, which are
+directly incorporated into the MPPI rolling dynamics to improve
+prediction and therefore tracking control performance. The pro-
+posed algorithm is verified against the baseline MPPI in AirSim
+simulation environment by stochastic simulation. Comparatively
+statistical experiments show that incorporating ESMO within the
+MPPI framework significantly enhances tracking performance,
+with the RMSE reduction in term of mean by 8.0%, 17.7%,
+6.17%, 12.9% and in term of standard variance by 11.5%, 26.0%,
+10.4%, and 9.2% in four representative scenarios. The effects of
+target velocity and prediction horizon on control performance
+are also systematically evaluated. These results validate the
+robustness and accuracy of the DA-MPPI controller in complex
+and uncertain environments. 1
+Index Terms—MPPI, Disturbance Estimation, UA V trajectory
+control, Crazyflie.
+I. INTRODUCTION
+Model Predictive Path Integral (MPPI), a promising
+sampling-based variant of Model Predictive Control (MPC),
+is gaining increasing attention in robotics and automation
+systems (e.g., path planning, locomotion and control) due to
+its capability to fully exploit the parallel processing power of
+Graphics Processing Units (GPUs), flexible prediction models
+and cost functions [1], [2]. However, as a typical model-based
+approach, its performance heavily depends on the accuracy
+of the surrogate model describing the actual plant. Inaccurate
+*This work was supported by the National Natural Science Foundation
+of China under Grant 62303110, the Start-Up Research Fund of Southeast
+University under Grant RF1028623226, Nanjing Major Science and Tech-
+nology Special Project under grant number 202309017, and the Taihu Lake
+Innovation Fund for the School of Future Technology of Southeast University.
+Corresponding author: Prof. Jinya Su.
+1Haodi Zhang, Jinya Su, and Shihua Li are with School of Au-
+tomation, Key Laboratory of Measurement and Control of CSE, Min-
+istry of Education, and Institute of Intelligent Unmanned Systems, South-
+east University, Nanjing 210096, China. 220232102@seu.edu.cn;
+sucas@seu.edu.cn; lsh@seu.edu.cn
+2Jun Yang is with Department of Aeronautical and Automotive
+Engineering, Loughborough University, LE11 3TU, United Kingdom.
+j.yang3@lboro.ac.uk
+1The video demonstration of this work is available at https://drive.google
+.com/file/d/1ZfMAzc4rRRdnglIav775urZT2UMbJHFt/view?usp=drive link.
+prediction models, arising from model reduction approxi-
+mation, high-order nonlinearity omission, system parameter
+variations and unknown environmental disturbances [3], can
+significantly degrade MPPI’s effectiveness, constraining its
+applicability in real-world scenarios that demand high-end
+control performance [4], [5]
+Significant efforts have been made to enhance MPC perfor-
+mance under system uncertainties and external disturbances.
+The intuitive approach is to establish a more accurate predic-
+tion model via classical or popular machine learning based
+model identification methods [6]. However, model uncer-
+tainties still persist due to unmodeled dynamics (e.g., UA V
+aerodynamics), parameters that cannot be precisely measured
+or identified (e.g., inertia), and unknown external disturbances
+(e.g., wind) [7]. Additionally, the use of an accurate (e.g.,
+high-dimensional) system model may lead to an increased
+computational burden in optimization. Another widely adopted
+approach involves improving prediction model accuracy by
+estimating lumped disturbances in real time and then in-
+corporating their estimation into model predictions, such as
+Disturbance OBserver (DOB) based MPC and the references
+therein [8], [9]. However, the existing DOB-aided MPCs are
+generally based on explicit optimization-based MPC instead of
+sampling-based approach (i.e., MPPI in this study), where the
+former generally relies the gradient of the objective function
+[10] and can not exploit the advantages of GPU acceleration,
+either [2]. This motivates us to develop improved MPPI algo-
+rithm to make it work in complex and uncertain environments.
+Building on recent advancements [4], this study integrates
+an Extended high-order Sliding Mode Observer (ESMO) [11],
+[12] for real-time state and disturbance estimation into the
+MPPI, resulting in the so-called DA-MPPI framework, which
+can handle complex systems under uncertainties and unknown
+disturbances. By leveraging the optimization-based nature of
+MPPI, the proposed approach integrates disturbance estimation
+directly into the rolling dynamics, enabling seamless handling
+of mismatched disturbances. This distinguishes it from most
+existing methods, which rely on composite controllers to
+address disturbance rejection [4], [13], with nominal controller
+module and disturbance compensation module being designed
+separately. The effectiveness of the DA-MPPI is validated
+through quadrotor trajectory tracking in AirSim simulations
+under four representative scenarios, covering diverse velocity
+profiles, trajectory shapes, and disturbance forms. To the best
+of our knowledge, this is the first attempt to directly integrate
+disturbance estimation into MPPI rolling dynamics for better
+disturbance rejection control in the context of MPPI. The main
+contributions are threefold:
+
+===== PAGE 2/8 =====
+
+(1) DA-MPPI framework : The proposed DA-MPPI con-
+trol enables real-time model predictive control with
+nonlinear system dynamics and complex disturbances,
+enhancing overall tracking control performance.
+(2) ESMO for disturbance estimation : ESMO provides
+disturbance estimation in a finite time with less phase lag
+and steady-state error than other disturbance estimation
+methods such as Generalized Extended State Observer
+(GESO) [14] and Disturbance OBserver (DOB) [15].
+(3) Comparative algorithm verification : DA-MPPI is
+compared against the baseline MPPI in high-fidelity
+AirSim environment under four representative scenarios
+with Crazyflie, showing significantly improved perfor-
+mance and providing necessary evidence for further real-
+world experiment validation.
+II. R ELATED WORK
+A. MPPI in Robotics
+Advances in GPU parallel computation have propelled
+sampling-based MPC from laboratory research to diverse
+applications, particularly in scenarios with complex system
+dynamics or non-analytical models (e.g., highly nonlinear
+systems, Deep Neural Networks (DNNs) black-box models,
+commercial simulation models). The MPPI algorithm origi-
+nated in robot navigation and path planning, with the semi-
+nal work [16] demonstrating massive speedup in multi-agent
+navigation (i.e., 9 quadrotors with 144 states) through simula-
+tion. Subsequent studies expanded MPPI applications to path
+planning in dynamic environments and scenarios requiring
+aggressive, agile maneuvers (e.g., [17], [18]). MPPI has since
+gained significant attention in robot control due to its flexibility
+in system modeling and optimization problem formulation.
+For example, [19] achieves aggressive driving over uneven
+terrain using MPPI with a complex nominal model integrating
+residual dynamics, rollover, and ditch modeling—challenges
+that traditional MPC cannot address in real time. Similarly,
+[10] employs a high-fidelity black-box model as the system
+dynamics, effectively enhancing control precision. A recent
+study [20] introduces a transformer-based generalist dynamics
+model for MPPI, enabling agile control across various wheeled
+robots and representing a major step toward foundation models
+for agile robot control.
+B. Disturbance-Aware Predictive Control
+Significant research efforts have focused on achieving both
+robustness and nominal tracking performance in predictive
+control via disturbance estimation-aided design. Active dis-
+turbance rejection techniques in MPC vary in three levels,
+from simple disturbance feedforward compensation (i.e., sep-
+arate design), to enhanced prediction model with constant
+disturbance estimation, to enhanced prediction model with
+disturbance preview technologies [15]. [21] achieves notable
+disturbance rejection in small helicopters under wind by inte-
+grating disturbance feedforward compensation with an explicit
+MPC controller. [8] incorporates disturbance estimation into
+the prediction model within MPC, treating disturbance esti-
+mation as a constant value in the prediction horizon. Building
+upon this foundation, [9] further considers disturbance preview
+information in the prediction horizon, better utilizing time-
+varying disturbance information in offset-free MPC design. In
+the context of MPPI-based control, existing studies have pro-
+posed disturbance-aware controllers based on robust control
+philosophy [13], [22], yet robust design suffers from the curse
+of conservativeness, or so-called single degree of freedom
+controller. Research on active disturbance rejection for MPPI
+is relatively scarce. [4] proposes a L1-Adaptive MPPI archi-
+tecture for agile control of quadrotor, nonetheless it utilizes
+simply disturbance feedforward compensation, assuming mis-
+matched disturbance could be canceled by low-level controller,
+which confined its applications for mismatched disturbance
+scenarios, widely existing in real-world applications.
+C. Quadrotor Control
+Regarding trajectory tracking control for quadrotor, vari-
+ous control algorithms have been developed to address the
+inherent imprecision of its dynamic model [23]. [24] proposes
+groundbreaking geometric tracking controller which redefines
+the control error within SE(3) manifold, establishing it as
+a baseline attitude controller for composite control designs.
+Recently, [5] applies MPPI to agile quadrotor flight control
+with real-world experiments but does not account for external
+disturbances or model uncertainties, limiting its robustness in
+practical scenarios.
+This work advances MPPI control by addressing aggre-
+gated disturbances, including model uncertainties and external
+disturbances, through the integration of MPPI and ESMO
+(for real-time state and disturbance estimation). Although
+there are shared techniques with [4], our approach offers
+significant differences. First, while disturbance estimation in
+[4] is used for disturbance feedforward compensation, we
+incorporate it directly into the MPPI prediction dynamics to
+effectively handle mismatched disturbances. Second, unlike
+[4], our method jointly estimates states and disturbances
+through ESMO, ensuring finite-time convergence with reduced
+phase lag and steady-state error compared to conventional
+disturbance estimation strategies such as GESO and DOB.
+III. M ODELING AND PROBLEM FORMULATION
+A typical simplified quadrotor Unmanned Aerial Vehicle
+(UA V) model is generally considered as a rigid body with
+four identical rotors and propellers mounted in the vertices
+of four frame arms, providing thrust ( f) and torque ( M1:3),
+collectively denoted as the control input u (see Fig. 1). Its
+center of mass is defined as the origin of inertial reference
+frame and the body-fixed frame, and the motion of quadrotor is
+divided into rotation and translation in special Euclidean group
+SE(3) to describe the orientation of the body-fixed frame with
+respect to the inertial frame. We typically define both frames
+as right-handed coordinate frames, using {e1, e2, e3} as the
+inertial reference frame and {b1, b2, b3} as the body-fixed
+
+===== PAGE 3/8 =====
+
+frame. The direction of total thrust follows b3. The dynamics
+model of this ideal quadrotor UA V can be formulated as,
+Fig. 1. Coordinate and dynamics of the Crazyflie Quadrotor in this study.
+
+
+
+˙p = v,
+m ˙v =fRe3−mge3,
+˙R = RˆΩ,
+J ˙Ω + Ω× JΩ = M,
+(1)
+where p, v, R, Ω represent position, velocity, orientation and
+angular velocity of quadrotor,m, J denote the mass and inertia
+of quadrotor, and ˆΩ is skew-symmetric matrix of Ω. Then, the
+control input u is transformed into the target angular velocity
+u1:4 for low-level rotor speed controller, represented in Eq.
+(2), where CM,CT and r denote the torque parameter, thrust
+parameter and length of quadrotor frame arms, respectively.
+u =
+f, M1, M2, M3
+T
+=
+
+
+CT CT CT CT
+−
+√
+2
+2 rCT
+√
+2
+2 rCT
+√
+2
+2 rCT −
+√
+2
+2 rCT√
+2
+2 rCT −
+√
+2
+2 rCT
+√
+2
+2 rCT −
+√
+2
+2 rCT
+CM CM −CM −CM
+
+
+
+
+u1
+u2
+u3
+u4
+
+
+. (2)
+In real-world applications, aggregate disturbances (e.g.,
+unmodeled aerodynamics, internal parameter uncertainties,
+external wind perturbation) inevitably create discrepancies.
+For instance, the deviation in quadrotor inertia J or trans-
+formation parameter CM significantly influence the perfor-
+mance of attitude controller. Consequently, relying solely
+on disturbance feedforward compensation within the position
+controller becomes less effective, as the compensation applied
+in acceleration aligns with the direction of b3, thereby fail-
+ing to adequately address the inertia-induced discrepancies.
+Therefore, we introduce the lumped disturbance term d(t)
+into the ideal quadrotor dynamics in Eq. (1), formulating a
+disturbance-aware quadrotor dynamics (3) (where d(t) can
+be estimated by different disturbance estimation methods in
+Section. IV-B), where the lumped disturbance term mainly
+affects the trajectory tracking channel,
+
+
+
+˙p = v,
+˙v = f
+mRe3−ge3
+| {z }
+h(R,u)
++d(t),
+˙R = RˆΩ,
+J ˙Ω + Ω× JΩ = M.
+(3)
+The problem under consideration is to track a reference
+trajectory using MPPI with the simplified quadrotor nominal
+model under complex disturbances d(t) while satisfying state
+and input constraints .
+IV. M ETHODOLOGY
+A. Model Predictive Path Integral (MPPI)
+Sampling-based MPC offers the advantage of bypassing the
+need for explicit gradients of the dynamics, cost function,
+and constraints, which is typically required in traditional
+optimization-based methods such as Sequential Quadratic Pro-
+gramming. Additionally, these methods avoid the computation
+of Hessian matrix of the cost function [25]. As a promising
+variant, MPPI leverages the principles of information theory
+and stochastic optimal control, employing importance sam-
+pling to generate an optimal control sequence. Within this
+context, consider a deterministic optimal control framework,
+Previous trajectory
+Weighted Sequence
+Parallel Sample
+Sampled Input
+Weighted Input
+𝑢𝑘 −1 𝑢𝑘+𝑖|𝑘 ~𝑁(𝑢 𝑘 −1,𝛴)
+𝒁
+𝒀
+𝑶 𝑿
+Fig. 2. A simplified representation of MPPI algorithm.
+min
+u1:H
+J(u1:H) =
+HX
+i=1
+ch(xi,ui) +cf(xH+1)
+s.t. x i+1 =f(xi,ui)
+ci(xi,ui)< 0
+(4)
+where H is horizon length, ch : Rn× Rm→ R≥0 and cf :
+Rn→ R≥0 depict running and terminal cost. f : Rn× Rm→
+Rn characterizes the dynamics (e.g. Eq. (1)), and ci : Rn×
+Rm→ Rq represent constraints on states and input.
+At every time step, the classical MPC solves Eq. (4) in
+a receding-horizon manner through optimization. However,
+its performance, which depends on certain formulations like
+sequential quadratic programming (SQP), deteriorates when
+Eq. (4) is highly non-convex due to the nonlinearity of
+dynamics f or non-convex ch,cf and ci.
+To tackle the intrinsic limitations of gradient-based op-
+timization methods, MPPI solves such a problem through
+Monte-Carlo sampling utilizing the parallel ability of GPU.
+A simplified representation of MPPI algorithm is depicted in
+Fig. 2. To minimizeJ(U), MPPI samples the control sequence
+U from a Gaussian distribution: U ∼ N(Uin, Σ), where
+Uin∈ RmH is the mean (typically, the optimized control input
+at previous time step, potentially employing the assumption of
+input does not undergo sudden changes) and Σ∈ RmH×mH
+is the covariance matrix. Given N sampled control sequences,
+we can rolloutN trajectories through dynamicsf and calculate
+
+===== PAGE 4/8 =====
+
+the output control sequence Uout ∈ RmH based on each
+trajectory’s cost J(Ui),
+Uout =
+PN
+i=1Uiexp(−J(Ui)
+λ )
+PN
+i=1exp(−J(Ui)
+λ )
+,
+where λ > 0 is temperature weight commonly used in
+stochastic control. A smaller λ could induce more centralized
+output, e.g., Uout =argmin(J(Ui)) as λ→ 0.
+The main characteristics of MPPI compared to traditional
+optimization-based MPC are summarized.
+(1) Non-convex optimization. MPPI could solve highly
+non-convex optimization problem with appropriate
+number of sampled control sequence N, preclud-
+ing computation-consuming gradient based optimization
+through Monte Carlo sampling. With the increasing
+parallel computation ability of GPU, the N trajectories
+could be calculated swiftly;
+(2) Flexible dynamics, loss and constraints. Without back-
+ward gradient computation, dynamics, loss functions and
+constraints in receding horizon could be non-convex,
+discontinuous or even a black box (e.g., Neural Net-
+works modeling, simulators with different levels of
+fidelity), which enormously enhance application scopes.
+B. Disturbance Estimation
+In Section III, we analyze quadrotor dynamics under aggre-
+gated disturbances in Eq. (3). While [4] integrates disturbance
+compensation into the MPPI framework via a feedforward
+approach, it relies on the fragile assumption that mismatched
+disturbances can be indirectly mitigated by the low-level
+attitude controller. To better address real-time mismatched
+disturbance rejection, we incorporate disturbance estimation
+directly into the receding horizon of MPPI, treating the dis-
+turbance as a constant value within the prediction horizon.
+Regarding disturbance estimation, although [14] introduces
+a Generalized Extended State Observer (GESO), its linear
+observer design limits its effectiveness for the highly nonlinear
+dynamics of quadrotors. In addition, [15] proposes a nonlinear
+Disturbance Observer (NDOB) for affine nonlinear systems,
+(
+˙x =f(x) +g1(x)u +g2(x)d
+y =x , (5)
+where f(x) is the nonlinear function of state x, g1(x) and
+g2(x) are distribution functions of control input u and dis-
+turbance d, y = x means all system states can be directly
+measured, and d is assumed to be a constant, i.e., ˙d = 0
+(although also applicable to slowly time-varying disturbances).
+Then the NDOB could be formulated in Eq. (6), where z
+is an intermediate variable, l(x) is nonlinear observer gain
+function, determined by l(x) = ∂p(x)
+∂x ,
+(
+˙z = −l(x)g2(x)z − l(x)[g2(x)p(x) + f (x) + g1(x)u]
+ˆd = z + p(x) (6)
+The error dynamics ed = ˆd−d is governed by Eq. (7). It can
+be concluded from Eq. (7) the convergency of the disturbance
+estimation is determined via nonlinear observer gain l(x),
+e.g., l(x)g2(x) = constant matrix for asymptotically stable or
+l(x)g2(x) =|x|
+1
+2 for finite-time stable.
+˙ed = ˙ˆd− ˙d = ˙z + ∂p(x)
+∂x · ˙x =−l(x)g2(x)ed. (7)
+In real-world scenarios, the velocity of a quadrotor cannot
+be directly measured, rendering Eq. (7) impractical. Simply
+combining a disturbance observer with a state estimator in-
+troduces relative phase lag, which can degrade performance,
+as demonstrated with GESO (see detailed simulations in
+Section V-B). Thus, the key challenge in real-time disturbance
+estimation lies in achieving finite-time stability while jointly
+estimating both states and disturbances. Given the positional
+dynamics in the first two terms in Eq. (3), [11] introduces
+a robust Extended state high-order Sliding Mode Observer
+(ESMO), as described in Eq. (8), which achieves finite-time
+convergence and exhibits strong robustness against noise in
+partial state measurements.
+
+
+
+˙ˆ p= v1, v1 =−λ1K
+1
+3|ˆ p− p|
+2
+3sign(ˆ p− p) + ˆ v
+˙ˆ v= v2 + h(R, u),
+v2 =−λ2K
+1
+2|ˆ v− v1|
+1
+2sign(ˆ v− v1) + ˆd
+˙ˆd = v3, v3 =−λ3K·sign(ˆd− v2)
+(8)
+where λi (i = 1, 2, 3) and K are observer gains, ˆ p, ˆ vand ˆd
+are estimated position, velocity and lumped disturbance, p is
+the measurement of position, sign denotes sign function.
+Remark 1: In real-time applications, the order of ESMO (8)
+can be tuned to make a better trade-off between estimation
+performance and real-time computation [11]. An enhanced
+version of ESMO to better handle measurement noise is also
+available [26].
+C. DA-MPPI
+On top of the baseline MPPI in Section. IV-A and finite-
+time state and disturbance estimation in Section IV-B, we
+propose the DA-MPPI framework, as depicted in Fig. 3, which
+integrates an ESMO into MPPI to enable real-time disturbance
+compensation in a model-based scheme.
+Fig. 3. Framework of the proposed DA-MPPI controller, integrating distur-
+bance estimation into MPPI rolling dynamics.
+In DA-MPPI framework, sensor-based position measure-
+ments are first processed by the ESMO, generating state
+
+===== PAGE 5/8 =====
+
+estimates ˆx (position), ˆv (velocity) and disturbance estimates
+ˆd. These estimates are subsequently fed into the disturbance-
+aware rolling dynamics (3) in MPPI to compute optimal
+control inputs f and M, which are then converted into the
+angular velocities of the four rotors, denoted asu1:4. To ensure
+smooth control performance, we formulate baseline controllers
+by sampling the derivative of the control input,
+uk+i|k = uk+i−1|k + ∆uk+i−1|k, ∆u∼ N(0, Σ), (9)
+Uout =
+PN
+i=1Uiexp(−J(Ui)−β
+λ )
+PN
+i=1exp(−J(Ui)−β
+λ )
+. (10)
+Meanwhile, we utilize the numerically non-zero importance
+sampling weight in Eq. (10) to achieve numerical stability [27],
+where β is the minimum cost among N roll-out trajectories.
+For the ease of understanding, the implementation steps of the
+proposed DA-MPPI are summarized in Algorithm 1.
+Algorithm 1 Steps of DA-MPPI framework
+Input: Terminal position xr, vr.
+Initialization: Initialize system state x0, ESMO states ˆ z0,
+ˆ z1,ˆd, and current states x.
+Computation: In every time step, do:
+1: Estimate disturbance ˆd using ESMO in Eq. (8);
+2: Random sample N roll-out trajectories utilizing Eq. (3),
+with d(t) being replaced by ˆd;
+3: Parallel computing the loss function (4) for N trajectories,
+applying importance sampling (e.g., Eq. (10)) to obtain the
+optimal control uop;
+4: Apply uop and update the current states x, current input
+uop into MPPI controller.
+V. C OMPARATIVE VALIDATION
+In this section, comprehensive simulations via UA V trajec-
+tory tracking control are conducted for algorithm validation to
+answer the following questions:
+• Q1 Why do we choose ESMO for disturbance estimation?
+Can ESMO achieve better state and disturbance estima-
+tion over the existing GESO and DOB?
+• Q2 Can DA-MPPI controller achieve real-time disturbance
+rejection, outperforming the baseline MPPI under com-
+plex uncertainties and disturbances?
+A. Simulation Setup
+Our controller architecture is evaluated in high-fidelity Air-
+Sim environment by using the CrazyFlie quadrotor 2 in [28],
+which lays foundation for further real-world experiments. The
+entire controller is carried out through Pytorch functioning
+at a control frequency of 50Hz, while the ESMO operates
+the same sampling frequency of 200Hz in a 3060 Laptop
+GPU, and the quadrotor parameters are listed in Table I,
+where nominal model represent the parameters for controller
+2The customized model of Crazyflie is available here.
+TABLE I
+SYSTEM PARAMETERS IN SIMULATOR AND CONTROLLER
+Parameters Unit True model Nominal for control
+m Kg 0.030 0.028
+J 10−6 · Kg · m2 JT J0
+CT 10−10 · N/rpm2 3.16 3 .0
+CM 10−12 · N m/rpm2 7.94 8.0
+r m 0.0397 0.0397
+1 Note: JT =
+
+
+16.57 0 .83 0 .72
+0.83 16 .65 1 .80
+0.72 1 .80 29 .26
+
+ , J0 =
+
+
+18.2 0 0
+0 18 .2 0
+0 0 28 .46
+
+.
+design. We carefully select three trajectory primitives in four
+representative scenarios,
+(1) Zig-zag trajectory with constant disturbance : The
+way-points of Zig-zag are set to (1.25, 0, 2.16),
+(−0.625,−1.08, 3.41), (1.14,−1.08, 1.64), forming an-
+gles of π
+3, π
+6 and π
+4 in trajectory. The linear veloc-
+ity is set to 0.5m/s since such a trajectory is in-
+tractable. The constant external wind disturbance is set
+to
+√
+2m/s
+√
+2m/s 0
+T
+;
+(2) Lemniscate trajectory with constant disturbance: The
+reference trajectory is a Lemniscate (x2 + y2)2 =
+a2(x2−y2) with a = 10√
+2, and the linear velocity is
+set to 1.5m/s. The constant external wind disturbance is
+set to
+√
+2m/s
+√
+2m/s 0
+T
+;
+(3) Square trajectory with constant disturbance : The
+length of square in this case is set to 5m with 1m/s
+linear velocity. The constant external disturbance is set
+to
+√
+2m/s
+√
+2m/s 0
+T
+;
+(4) Square trajectory with sinusoidal disturbance :
+The parameters are the similar as case (3),
+except that the external disturbance is set to√
+2·sin( 2π
+10t)m/s
+√
+2m/s 0
+T
+.
+B. ESMO evaluation
+To answer Q1, we first evaluate the effectiveness of the
+ESMO and highlight the limitations of GESO [14] and NDOB
+[15] through a simple numerical simulation. A scalar external
+disturbance, d = 0.2m/s2 (i.e., groundtruthing), is applied
+along the X-axis to compare the performance of the three
+disturbance estimation methods. Since g2(x) = 1
+m in our case,
+to better demonstrate the deficiency of NDOB, we formulate
+a non-smooth NDOB by substituting l(x) =|x|
+1
+2 into Eq. (6)
+for finite-time convergency, noting the x here represents the
+linear velocity v since we focus on the disturbance affected
+acceleration channel ˙v = f
+mRe3−ge3 + d(t). The results,
+depicted in Fig. 4, reveal the following:
+(1) Among the three methods, NDOB achieves the fastest
+response but shows steady-state perturbations due to
+sensor noises;
+(2) GESO, due to its linear nature, exhibits a trade-off be-
+tween convergence speed and high-gain stability. GESO
+produces oscillations at steady state under relatively high
+
+===== PAGE 6/8 =====
+
+/uni00000013/uni00000018/uni00000014/uni00000013/uni00000014/uni00000018/uni00000015/uni00000013
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+/uni00000013
+/uni00000013/uni00000011/uni00000014
+/uni00000013/uni00000011/uni00000015
+/uni00000013/uni00000011/uni00000015/uni00000018d/uni00000003/uni0000000b/uni00000050/uni00000012s2/uni0000000c
+/uni0000002a/uni00000028/uni00000036/uni00000032/uni0000000b/uni0000002f/uni0000000c
+/uni0000002a/uni00000028/uni00000036/uni00000032/uni0000000b/uni0000002b/uni0000000c
+/uni00000031/uni00000027/uni00000032/uni00000025
+/uni00000028/uni00000036/uni00000030/uni00000032
+Fig. 4. Comparative disturbance estimation performance of three methods.
+gain (i.e., GESO(H)) and poor transit performance under
+low gain (i.e., GESO(L));
+(3) ESMO, while slightly slower in convergence than
+NDOB due to state estimation process, delivers smoother
+estimations and can simultaneously estimate both states
+and disturbances.
+Additionally, as discussed in Section IV-B, in real world
+realization, velocity measurements are drawn from state es-
+timators, simply concatenating NDOB with a state estimator
+compromises its convergence due to phase lag, resulting in the
+same or even worse convergency than ESMO. These findings
+confirm the effectiveness of ESMO, thereby addressing Q1.
+C. Trajectory Tracking Verification
+In this section, we compare the trajectory tracking perfor-
+mance of MPPI and DA-MPPI controllers in four representa-
+tive scenarios to answer Q2 in high-fidelity AirSim simulator.
+The controllers loss function is formulated as,
+min
+u1:H
+J(p, v,θ,ϕ,ψ ) =
+HX
+i=1
+(520· eT
+p ep+
+30· eT
+v ev + 50·ψT
+i ψi + 600·c(θi,ϕi, ui))
+(11)
+where θ,ϕ,ψ are pitch, roll and yaw angle of quadrotor
+in body frame, c(θ,ϕ, ui) = clamp(θ, π
+6 ) +clamp(ϕ, π
+6 ) +
+clamp(ui, 0,fmax) is the soft constraint limiting pitch and
+roll angle within π
+6 , and constraining the thrust input from 0
+to fmax = 0.5886N according to crazyflie’s maximum thrust
+output of 60 gram. The prediction horizonH is set to 10 steps,
+and the number of sampled trajectories N is set to 600.
+1) Qualitative evaluation: A set of comparative results of
+trajectory tracking and tracking error are shown in Figs. 5
+and 6. As shown in Figs. 5 and 6, the proposed DA-MPPI
+framework demonstrates superior performance compared to
+classical MPPI, with reduced overshoot and steady-state offset,
+particularly in the Lemniscate tracking experiment due to its
+smooth and tractable trajectory. Quantitative analysis in Table
+II further supports these findings, indicating that DA-MPPI
+reduces tracking error in term of RMSE by 18.6%, 20.9%,
+6.17%, and 12.3% across four representative scenarios. These
+results underscore the advantages of incorporating disturbance
+estimation into MPPI rolling dynamics.
+/uni0000003b/uni00000003/uni0000000b/uni00000050/uni0000000c
+-1 0 1 /uni0000003c/uni00000003/uni0000000b/uni00000050/uni0000000c-1
+0
+/uni0000003d/uni00000003/uni0000000b/uni00000050/uni0000000c
+0
+2
+4
+/uni0000000b/uni00000044/uni0000000c/uni00000003/uni0000003d/uni0000004c/uni0000004a/uni00000010/uni0000005d/uni00000044/uni0000004a
+/uni0000003b/uni00000003/uni0000000b/uni00000050/uni0000000c
+0
+10
+20 /uni0000003c/uni00000003/uni0000000b/uni00000050/uni0000000c-3
+0
+3
+/uni0000003d/uni00000003/uni0000000b/uni00000050/uni0000000c
+0
+2
+4
+/uni0000000b/uni00000045/uni0000000c/uni00000003/uni0000002f/uni00000048/uni00000050/uni00000051/uni0000004c/uni00000056/uni00000046/uni00000044/uni00000057/uni00000048
+/uni0000003b/uni00000003/uni0000000b/uni00000050/uni0000000c
+0
+2.5
+5 /uni0000003c/uni00000003/uni0000000b/uni00000050/uni0000000c0
+2.5
+5
+/uni0000003d/uni00000003/uni0000000b/uni00000050/uni0000000c2
+4
+/uni0000000b/uni00000046/uni0000000c/uni00000003/uni00000036/uni00000054/uni00000058/uni00000044/uni00000055/uni00000048
+/uni0000003b/uni00000003/uni0000000b/uni00000050/uni0000000c
+0
+2.5
+5 /uni0000003c/uni00000003/uni0000000b/uni00000050/uni0000000c0
+2.5
+5
+/uni0000003d/uni00000003/uni0000000b/uni00000050/uni0000000c2
+4
+/uni0000000b/uni00000047/uni0000000c/uni00000003/uni00000036/uni0000004c/uni00000051/uni00000010/uni00000047/uni0000004c/uni00000056/uni00000057/uni00000058/uni00000055/uni00000045/uni00000044/uni00000051/uni00000046/uni00000048
+Reference MPPI DA-MPPI
+Fig. 5. Comparative trajectories in four scenarios under MPPI and DA-MPPI.
+0 10 15
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-0.5
+-0.2
+0
+0.2
+0.3
+/uni0000003b/uni00000003/uni0000000b/uni00000050/uni0000000c
+/uni0000000b/uni00000044/uni0000000c/uni00000003/uni0000003d/uni0000004c/uni0000004a/uni00000010/uni0000003d/uni00000044/uni0000004a
+0 10 20 3035
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-1
+-0.5
+0
+0.2
+/uni0000000b/uni00000045/uni0000000c/uni00000003/uni0000002f/uni00000048/uni00000050/uni00000051/uni0000004c/uni00000056/uni00000046/uni00000044/uni00000057/uni00000048
+0 10 20
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-0.8
+-0.5
+0
+0.5
+1.2
+/uni0000000b/uni00000046/uni0000000c/uni00000003/uni00000036/uni00000054/uni00000058/uni00000044/uni00000055/uni00000048
+0 10 20
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-0.5
+0
+0.5
+1.2
+/uni0000000b/uni00000047/uni0000000c/uni00000003/uni00000036/uni0000004c/uni00000051/uni00000010/uni00000047/uni0000004c/uni00000056/uni00000057/uni00000058/uni00000055/uni00000045/uni00000044/uni00000051/uni00000046/uni00000048
+0 10 15
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-0.2
+-0.1
+0
+0.1
+/uni0000003c/uni00000003/uni0000000b/uni00000050/uni0000000c
+0 10 20 3035
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-1
+0
+1
+2
+0 10 20
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-0.8
+-0.5
+0
+0.5
+0 10 20
+/uni00000057/uni00000003/uni0000000b/uni00000056/uni0000000c
+-0.8
+-0.5
+0
+0.5
+MPPI DA-MPPI
+Fig. 6. Tracking errors of MPPI and DA-MPPI in four scenarios.
+TABLE II
+COMPARATIVE RMSE S IN FOUR SCENARIOS IN ONE EXPERIMENT .
+Methods Zig-zag Lemniscate Square Sinusoidal Disturbance
+MPPI 0.204 0.831 0.745 0.821
+DA-MPPI 0.166 0.657 0.699 0.720
+2) Robustness evaluation: For each investigated scenario,
+20 random experimental runs were conducted (80 runs in
+total), with results depicted in Fig. 7. Quantitative compar-
+isons, summarized in Table III, include the mean and standard
+deviation (Std) of RMSE across the experiments. The statistics
+indicate that integrating disturbance estimation & rejection
+into the MPPI framework improves the mean of RMSE by
+8.0%, 17.7%, 6.17%, and 12.9%, and reduces the Std of RMSE
+by 11.5%, 26.0%, 10.4%, and 9.2% across the four scenarios,
+respectively. These findings demonstrate that the proposed
+disturbance-aware framework significantly enhances both the
+precision and robustness of the MPPI-based controller.
+3) Effect of velocity and prediction horizon: Comparative
+statistical experiments were further conducted to analyze fac-
+
+===== PAGE 7/8 =====
+
+0.15
+0.18
+0.21
+0.24/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+/uni0000000b/uni00000044/uni0000000c/uni00000003/uni0000003d/uni0000004c/uni0000004a/uni00000010/uni0000005d/uni00000044/uni0000004a
+0.5
+0.75
+1
+1.1
+/uni0000000b/uni00000045/uni0000000c/uni00000003/uni0000002f/uni00000048/uni00000050/uni00000051/uni0000004c/uni00000056/uni00000046/uni00000044/uni00000057/uni00000048
+0.6
+0.7
+0.8
+0.9
+1
+/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+/uni0000000b/uni00000046/uni0000000c/uni00000003/uni00000036/uni00000054/uni00000058/uni00000044/uni00000055/uni00000048
+0.5
+0.75
+1
+1.3
+/uni0000000b/uni00000047/uni0000000c/uni00000003/uni00000036/uni0000004c/uni00000051/uni00000010/uni00000047/uni0000004c/uni00000056/uni00000057/uni00000058/uni00000055/uni00000045/uni00000044/uni00000051/uni00000046/uni00000048
+/uni00000027/uni00000024/uni00000010/uni00000030/uni00000033/uni00000033/uni0000002c/uni00000030/uni00000033/uni00000033/uni0000002c
+Fig. 7. The box plots represent the RMSE statistics for the four typical
+scenarios. The center line indicates the median, the box height represents the
+interquartile range (IQR), and the circles denote outliers.
+TABLE III
+STATISTICS OF THE RMSE S IN ROBUSTNESS TEST .
+Scenarios Methods Median Std
+Zig-zag MPPI 0.188 0.0165
+DA-MPPI 0.173 0.0146
+Lemniscate MPPI 0.788 0.0864
+DA-MPPI 0.648 0.0639
+Square MPPI 0.735 0.0925
+DA-MPPI 0.699 0.0829
+Sin-disturbance MPPI 0.832 0.163
+DA-MPPI 0.725 0.148
+tors affecting tracking performance, specifically target lin-
+ear velocity ( vr) and prediction horizon length ( N), under
+Square and Sin-disturbance scenarios, as shown in Fig. 8
+and Fig. 9, respectively. Detailed comparisons are presented
+in Table IV, where DA-MPPI consistently outperforms the
+baseline MPPI controller across all scenarios. However, its
+effectiveness diminishes with increasing target velocity. For
+instance, in the Square scenario, DA-MPPI achieves mean
+RMSE improvements of 4.9% and 0.3% over MPPI at target
+velocities of 1 m/s and 3 m/s, respectively. This is because
+higher target velocities lead to tracking errors dominated by
+system overshoot, reducing the relative enhancement of DA-
+MPPI. Nonetheless, in the sinusoidal disturbance scenario,
+the proposed disturbance-aware framework demonstrates more
+pronounced effectiveness compared to the square scenario.
+Fig. 9 illustrates how prediction horizonH influences track-
+ing performance. Increasing H results in smoother trajectories
+(i.e., lower Std in Table V), enhancing accuracy and robust-
+ness at the cost of higher computational burden. However,
+the improvement shows diminishing returns, with a marginal
+threshold observed atH = 10 for this case. Additionally, in the
+Sin-disturbance scenario, the reduction in RMSE with larger
+H is less pronounced compared to the Square scenario. This is
+attributed to the time-varying disturbance deviating from the
+constant disturbance assumption in the system model. Future
+work will focus on integrating disturbance prediction to further
+0.6
+0.7
+0.8
+0.9
+1
+/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+/uni0000000b/uni00000044/uni0000000c/uni00000003/uni00000036/uni00000054/uni00000058/uni00000044/uni00000055/uni00000048
+0.5
+0.75
+1
+1.3
+/uni0000000b/uni00000045/uni0000000c/uni00000003/uni00000036/uni0000004c/uni00000051/uni00000010/uni00000047/uni0000004c/uni00000056/uni00000057/uni00000058/uni00000055/uni00000045/uni00000044/uni00000051/uni00000046/uni00000048
+1.8
+2.0
+2.2
+2.4/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+1.8
+2.0
+2.2
+2.4
+2.8
+3
+3.2
+3.4
+3.6/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+2.8
+3
+3.2
+3.4
+3.6
+/uni00000027/uni00000024/uni00000010/uni00000030/uni00000033/uni00000033/uni0000002c/uni00000030/uni00000033/uni00000033/uni0000002c
+Fig. 8. Statistics of the RMSEs for Square trajectory tracking at different
+target linear velocities are presented. The three rows, from top to bottom,
+correspond to target velocities of 1 m/s, 2 m/s, and 3 m/s, respectively.
+/uni0000002b/uni00000020/uni00000018/uni0000002b/uni00000020/uni00000014/uni00000013/uni0000002b/uni00000020/uni00000014/uni00000018/uni0000002b/uni00000020/uni00000015/uni00000013
+0.6
+1
+1.4
+1.6/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+/uni0000000b/uni00000044/uni0000000c/uni00000003/uni00000036/uni00000054/uni00000058/uni00000044/uni00000055/uni00000048
+/uni0000002b/uni00000020/uni00000018/uni0000002b/uni00000020/uni00000014/uni00000013/uni0000002b/uni00000020/uni00000014/uni00000018/uni0000002b/uni00000020/uni00000015/uni00000013
+0.4
+0.8
+1.2
+1.6
+2
+/uni00000035/uni00000030/uni00000036/uni00000028/uni00000003/uni0000000b/uni00000050/uni0000000c
+/uni0000000b/uni00000045/uni0000000c/uni00000003/uni00000036/uni0000004c/uni00000051/uni00000010/uni00000047/uni0000004c/uni00000056/uni00000057/uni00000058/uni00000055/uni00000045/uni00000044/uni00000051/uni00000046/uni00000048
+/uni00000027/uni00000024/uni00000010/uni00000030/uni00000033/uni00000033/uni0000002c/uni00000030/uni00000033/uni00000033/uni0000002c
+Fig. 9. Statistics of the RMSEs for Square trajectory tracking with varying
+prediction horizons.
+optimize the controller’s performance.
+TABLE IV
+STATISTICS UNDER VARIOUS TARGET VELOCITIES AND SETTINGS .
+Square Scenarios Sin-disturbance Scenarios
+Methods Median Std Median Std
+vr=1m/s MPPI 0.735 0.0925 0.832 0.163
+DA-MPPI 0.699 0.0829 0.725 0.148
+vr=2m/s MPPI 2.02 0.107 2.21 0.174
+DA-MPPI 1.98 0.0845 2.07 0.141
+vr=3m/s MPPI 3.29 0.174 3.38 0.169
+DA-MPPI 3.28 0.138 3.27 0.162
+
+===== PAGE 8/8 =====
+
+TABLE V
+STATISTICS UNDER VARIOUS PREDICTION LENGTHS AND SETTINGS .
+Square Scenarios Sin-disturbance Scenarios
+Methods Median Std Median Std
+H=5 MPPI 1.17 0.242 1.31 0.226
+DA-MPPI 1.18 0.217 1.32 0.230
+H=10 MPPI 0.735 0.0925 0.832 0.163
+DA-MPPI 0.699 0.0829 0.725 0.148
+H=15 MPPI 0.727 0.0580 0.729 0.107
+DA-MPPI 0.694 0.0582 0.720 0.0888
+H=20 MPPI 0.694 0.0551 0.709 0. 0713
+DA-MPPI 0.675 0.0463 0.692 0.0965
+VI. C ONCLUSIONS
+This study investigates the application of MPPI control for
+nonlinear systems with significant model uncertainties and
+unknown disturbances. To effectively handle complex uncer-
+tainties and disturbances, we propose an DA-MPPI controller
+architecture that integrates aggregated disturbance estimation
+by ESMO into the MPPI’s rolling dynamics. The effectiveness
+of the proposed DA-MPPI is demonstrated through simulations
+of quadrotor trajectory tracking in Zig-zag, Lemniscate, and
+Square scenarios under inaccurate nominal model and exter-
+nal disturbances (e.g., constant and sinusoidal disturbances).
+Comparatively statistical experiments show that incorporating
+ESMO within the MPPI framework significantly enhances
+tracking performance, with the RMSE reduction in mean by
+8.0%, 17.7%, 6.17%, 12.9% and in standard variance by
+11.5%, 26.0%, 10.4%, and 9.2% under four representative
+scenarios. The effects of target linear velocity and prediction
+horizon length on tracking control performance are also sys-
+tematically evaluated. Future work will focus on enhancing
+disturbance rejection by incorporating disturbance preview
+information and validating the proposed framework through
+real-world experiments on the CrazyFlie quadrotor platform
+in the lab with complex disturbance form.
+REFERENCES
+[1] G. Williams, A. Aldrich, and E. A. Theodorou, “Model predictive
+path integral control: From theory to parallel computation,” Journal of
+Guidance, Control, and Dynamics , vol. 40, no. 2, pp. 344–357, 2017.
+[2] B. Vlahov, J. Gibson, M. Gandhi, and E. A. Theodorou, “Mppi-
+generic: A cuda library for stochastic optimization,” arXiv preprint
+arXiv:2409.07563, 2024.
+[3] S. Jinya, X. Pengfei, and L. Shihua, “Disturbance rejection control
+for uncertain systems with actuator saturation.” Journal of Southeast
+University (English Edition) , vol. 40, no. 2, 2024.
+[4] J. Pravitra, K. A. Ackerman, C. Cao, N. Hovakimyan, and E. A.
+Theodorou, “L1-adaptive mppi architecture for robust and agile control
+of multirotors,” in 2020 IEEE/RSJ International Conference on Intelli-
+gent Robots and Systems (IROS) . IEEE, 2020, pp. 7661–7666.
+[5] M. Minarik, R. Penicka, V . V onasek, and M. Saska, “Model predictive
+path integral control for agile unmanned aerial vehicles,” arXiv preprint
+arXiv:2407.09812, 2024.
+[6] A. Carron, E. Arcari, M. Wermelinger, L. Hewing, M. Hutter, and M. N.
+Zeilinger, “Data-driven model predictive control for trajectory tracking
+with a robotic arm,” IEEE Robotics and Automation Letters, vol. 4, no. 4,
+pp. 3758–3765, 2019.
+[7] M. O’Connell, G. Shi, X. Shi, K. Azizzadenesheli, A. Anandkumar,
+Y . Yue, and S.-J. Chung, “Neural-fly enables rapid learning for agile
+flight in strong winds,” Science Robotics, vol. 7, no. 66, p. eabm6597,
+2022.
+[8] J. Yang, W. X. Zheng, S. Li, B. Wu, and M. Cheng, “Design of a
+prediction-accuracy-enhanced continuous-time mpc for disturbed sys-
+tems via a disturbance observer,” IEEE Transactions on Industrial
+Electronics, vol. 62, no. 9, pp. 5807–5816, 2015.
+[9] S. Zhan, W.-H. Chen, T. Steffen, and J. V . Ringwood, “Computationally
+efficient infinite-horizon indefinite model predictive control with distur-
+bance preview information,” Automatica, vol. 146, p. 110667, 2022.
+[10] T. Kim, G. Park, K. Kwak, J. Bae, and W. Lee, “Smooth model predictive
+path integral control without smoothing,”IEEE Robotics and Automation
+Letters, vol. 7, no. 4, pp. 10 406–10 413, 2022.
+[11] A. Levant, “Higher-order sliding modes, differentiation and output-
+feedback control,” International journal of Control , vol. 76, no. 9-10,
+pp. 924–941, 2003.
+[12] J. Yang, S. Li, J. Su, and X. Yu, “Continuous nonsingular terminal
+sliding mode control for systems with mismatched disturbances,” Auto-
+matica, vol. 49, no. 7, pp. 2287–2291, 2013.
+[13] X. Zhang, J. Lu, Y . Hui, H. Shen, L. Xu, and B. Tian, “Rapa-planner:
+Robust and efficient motion planning for quadrotors based on parallel
+ra-mppi,” IEEE Transactions on Industrial Electronics , 2024.
+[14] S. Li, J. Yang, W.-H. Chen, and X. Chen, “Generalized extended state
+observer based control for systems with mismatched uncertainties,”
+IEEE Transactions on Industrial Electronics , vol. 59, no. 12, pp. 4792–
+4802, 2011.
+[15] W.-H. Chen, J. Yang, L. Guo, and S. Li, “Disturbance-observer-based
+control and related methods—an overview,” IEEE Transactions on
+industrial electronics, vol. 63, no. 2, pp. 1083–1095, 2015.
+[16] G. Williams, A. Aldrich, and E. Theodorou, “Model predictive path
+integral control using covariance variable importance sampling,” arXiv
+preprint arXiv:1509.01149, 2015.
+[17] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
+“Aggressive driving with model predictive path integral control,” in2016
+IEEE International Conference on Robotics and Automation (ICRA) .
+IEEE, 2016, pp. 1433–1440.
+[18] I. S. Mohamed, K. Yin, and L. Liu, “Autonomous navigation of agvs
+in unknown cluttered environments: log-mppi control strategy,” IEEE
+Robotics and Automation Letters, vol. 7, no. 4, pp. 10 240–10 247, 2022.
+[19] T. Han, A. Liu, A. Li, A. Spitzer, G. Shi, and B. Boots, “Model
+predictive control for aggressive driving over uneven terrain,” arXiv
+preprint arXiv:2311.12284, 2023.
+[20] W. Xiao, H. Xue, T. Tao, D. Kalaria, J. M. Dolan, and G. Shi, “Anycar
+to anywhere: Learning universal dynamics model for agile and adaptive
+mobility,” arXiv preprint arXiv:2409.15783 , 2024.
+[21] C. Liu, W.-H. Chen, and J. Andrews, “Tracking control of small-scale
+helicopters using explicit nonlinear mpc augmented with disturbance
+observers,” Control Engineering Practice , vol. 20, no. 3, pp. 258–268,
+2012.
+[22] M. S. Gandhi, B. Vlahov, J. Gibson, G. Williams, and E. A. Theodorou,
+“Robust model predictive path integral control: Analysis and perfor-
+mance guarantees,” IEEE Robotics and Automation Letters, vol. 6, no. 2,
+pp. 1423–1430, 2021.
+[23] T. Li, Z. Zhao, S. Ding, and J. Su, “Composite controller design
+for quadrotor uavs with uncertainties and noises based on combined
+kalman filter and gpio,” IEEE Transactions on Aerospace and Electronic
+Systems, 2023.
+[24] T. Lee, M. Leok, and N. H. McClamroch, “Geometric tracking control
+of a quadrotor uav on se (3),” in 49th IEEE conference on decision and
+control (CDC). IEEE, 2010, pp. 5420–5425.
+[25] P. T. Boggs and J. W. Tolle, “Sequential quadratic programming,” Acta
+numerica, vol. 4, pp. 1–51, 1995.
+[26] A. Levant and M. Livne, “Robust exact filtering differentiators,” Euro-
+pean Journal of Control , vol. 55, pp. 33–44, 2020.
+[27] G. Williams, N. Wagener, B. Goldfain, P. Drews, J. M. Rehg, B. Boots,
+and E. A. Theodorou, “Information theoretic mpc for model-based
+reinforcement learning,” in 2017 IEEE international conference on
+robotics and automation (ICRA) . IEEE, 2017, pp. 1714–1721.
+[28] J. F ¨orster, “System identification of the crazyflie 2.0 nano quadrocopter,”
+B.S. thesis, ETH Zurich, 2015.

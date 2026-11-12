@@ -1,0 +1,325 @@
+% !TeX root = ../thesis.tex
+\chapter{Literature Review}
+\label{chap:lr}
+
+% Written from docs/adaptive-robust-mppi-review/lr-synthesis/ (design, family notes F1-F5, claim log).
+% Check: python3 scripts/thesis/style_lint.py thesis/chapters/chapter2.tex
+%        python3 scripts/thesis/check_refs.py
+
+This chapter reviews what is known about the swing-up of an underactuated arm when the model of the arm is inexact.
+It first asks which model errors limit the swing-up of an arm with a passive joint.
+It then asks how swing-up controllers and robust or adaptive variants of model predictive path integral (MPPI) control have handled such errors, and which of these combinations have been evaluated, in particular on a remotely driven Acrobot.
+
+The chapter starts from the plant and ends with the controller.
+Section~\ref{sec:lr-swingup} identifies the errors that limit swing-up and the ways in which controllers for this class have handled them.
+Section~\ref{sec:lr-mppi} introduces MPPI and its dependence on the rollout model.
+Sections~\ref{sec:lr-nominal} and~\ref{sec:lr-estimate} sort the MPPI variants by where they handle the model error: outside the rollouts or inside them.
+Section~\ref{sec:lr-gap} compares the evidence and states the research gap.
+% Scope and search method: postponed; rewrite later before a gap claim that depends on search bounds.
+
+\section{Swing-Up of Arms with a Passive Joint}
+\label{sec:lr-swingup}
+
+This section starts from the plant.
+Section~\ref{sec:lr-limits} identifies the model errors that limit swing-up, and Section~\ref{sec:lr-handling} reviews how controllers for this class have handled them.
+
+\subsection{Model Errors That Limit Swing-Up}
+\label{sec:lr-limits}
+
+Spong~\cite{spong1995} posed the swing-up problem for the Acrobot, a two-link arm with a motor at the elbow and a passive shoulder.
+The Acrobot is not feedback linearizable by static state feedback.
+Partial feedback linearization (PFL) leaves zero dynamics, the region in which a linear quadratic regulator (LQR) can capture the arm is small, and the response depends strongly on the outer-loop gains and switching times~\cite{spong1995}.
+Every paired comparison found in this review ranks the Acrobot below the Pendubot, which has its motor at the shoulder.
+Over ten hardware episodes of 60~s with torque disturbances, a nonlinear MPC (NMPC) swung up the Pendubot in every episode and the Acrobot in 70\% of them~\cite{karydakis2026nmpc}.
+In the 2nd AI Olympics, the four finalists, all reinforcement-learning (RL) controllers, swung up the hardware Acrobot 10, 8, 1, and 0 times out of ten, and the hardware Pendubot 10, 10, 7, and 2 times~\cite{wiebe2025aiolympics}. % style-ignore: NUM02-DIGITS-BELOW-11
+Simulation studies~\cite{wiebe2024ram,burchard2025nmpc,alentev2025vimppi} and hardware trials~\cite{li2026nmpc} agree.
+A result on the Pendubot therefore does not transfer to the Acrobot by default.
+
+In most of these studies, friction at the passive joint is the model error that the Acrobot tolerates least.
+In a simulated sweep over 21 values per quantity, Coulomb friction at the Acrobot's passive joint was the least tolerated quantity for the three highest-scoring controllers, which succeeded for 1, 9, and 1 of the 21 values~\cite{wiebe2024ram}. % style-ignore: NUM02-DIGITS-BELOW-11
+The authors note that the Acrobot cannot directly compensate this friction~\cite{wiebe2024ram}.
+An NMPC study found the same weakness in simulation for both configurations~\cite{burchard2025nmpc}.
+On hardware, two NMPC controllers for the direct-drive Acrobot relied on a torque of up to 5~mNm at the passive joint~\cite{karydakis2026nmpc,li2026nmpc}, comparable to the Coulomb friction identified on that hardware, 1.72 and 3.91~mNm~\cite{li2026nmpc}. % style-ignore: NUM02-DIGITS-BELOW-11
+The rules of the 2nd AI Olympics allowed up to 0.5~N\,m at the passive joint for friction compensation~\cite{wiebe2025aiolympics}.
+In the remotely driven Acrobot, the second link is driven through a belt by a motor on the base, so the torque acts on the absolute angle of that link~\cite{xin2005ifac,xin2012rda}.
+On this arm, an energy controller with the reference energy that its theory deems sufficient did not bring the arm close to the upright, and the authors attribute the failure to unmodeled friction~\cite{xin2012rda}.
+On a servo-driven Acrobot, energy gain stopped below the level reached in simulation, which the authors attribute to pivot friction and servo timing errors~\cite{moranmacdonald2024vnhc}.
+A simulation by Franco~\cite{franco2021idapbc} shows the consequence of compensating friction at the motor alone.
+With Coulomb friction on both joints, an energy-shaping controller that compensated friction only at the actuated joint settled at $q_1 = 0.176$~rad and $q_2 = -0.431$~rad instead of the upright $q_1 = q_2 = 0$.
+When friction was estimated at both joints, the arm settled at $q_1 = 0.018$~rad and $q_2 = -0.036$~rad~\cite{franco2021idapbc}.
+Where friction matters depends on the mechanism, however.
+On an Acrobot whose elbow is driven through a timing belt from a motor on the first link, the identified Coulomb friction coefficient was 0.0728 at the actuated joint and 0.0004 at the passive joint~\cite{horibe2019acrobot}.
+Whether passive-joint friction also limits an arm driven from the base is not established by these works.
+
+Delay and noise also limit swing-up.
+In simulation, the best Acrobot controller of Wiebe et al.~\cite{wiebe2024ram} succeeded for 13 and 16 of 21 measurement delays of up to 0.04~s, depending on the model, and the delay measured on their hardware was 5--10~ms.
+Delay was the weakest category of an NMPC on the Pendubot, which tolerated up to 0.025~s, and torque noise cost the Acrobot most~\cite{burchard2025nmpc}.
+All four Acrobot finalists of the 2nd AI Olympics were most sensitive to velocity noise in simulation~\cite{wiebe2025aiolympics}.
+
+In the 2nd AI Olympics, robustness measured in simulation did not predict hardware success.
+The competition scored robustness in simulation over six categories (model parameters, velocity noise, torque noise, torque response, delay, and random perturbations), each at 21 severities except the perturbations, which used 50 random profiles.
+On hardware, each controller ran ten trials of 10~s under unknown torque perturbations~\cite{wiebe2025aiolympics}.
+On the Acrobot, the controller with the highest simulated robustness score, 0.75, swung up once in ten trials, whereas the controller with the lowest score, 0.24, succeeded in all ten.
+The authors attribute the second result to a model learned from data recorded on the real arm~\cite{wiebe2025aiolympics}.
+The same benchmark family defines robustness by varying such quantities one at a time~\cite{wiebe2024ram,burchard2025nmpc}, a protocol that the MPPI studies of Sections~\ref{sec:lr-nominal} and~\ref{sec:lr-estimate} do not use.
+For this thesis, simulated categories can therefore serve only as a screen, and a claim of robustness should rest on counted hardware trials.
+
+\subsection{How Swing-Up Controllers Handle Model Error}
+\label{sec:lr-handling}
+
+Controllers for this class have handled model error in three ways, which range from a constant set by hand to a model fixed before the run.
+The ways combine: the predictive controllers at the end of this section use the first and the third together.
+
+The simplest way is a margin set by hand on the hardware.
+Xin and Yamasaki~\cite{xin2012rda} swung up and balanced the remotely driven Acrobot only after adding an energy excess to the reference energy $E_r$.
+With $E_r = 0.5$, about 3.3\% of the potential-energy magnitude at the downward position, the arm switched to balance after 13.8~s, and values of $E_r$ up to 1.0 also worked; the theoretically sufficient $E_r = 0$ did not~\cite{xin2012rda}.
+Moran-MacDonald et al.~\cite{moranmacdonald2024vnhc} chose the parameter of their virtual nonholonomic constraint experimentally so that it overcame friction, although their theory asks for a small value.
+The NMPC studies added a small torque at the passive joint~\cite{karydakis2026nmpc,li2026nmpc}, and Wiebe et al.~\cite{wiebe2024ram} compensated motor friction and tuned gains by search in simulation.
+Spong~\cite{spong1995} already identified this tuning as the practical problem.
+In each of these works the margin is a constant chosen for one robot.
+
+Robust and adaptive designs outside predictive control bound or estimate the error instead.
+Xin and Kaneda~\cite{xin2001robust} treated the second link's velocity at the vertical crossing as the uncertainty and replaced the LQR capture stage by a quadratic-stabilization controller.
+It captured and balanced the simulated Acrobot where LQR failed, and the authors state that the difficulty of tuning the gains was eased but not removed.
+On a hardware Pendubot, Eom and Chwa~\cite{eom2015pendubot} observed that an earlier energy-based controller oscillated in a limit cycle at the top because of friction.
+Their robust swing-up law, followed by a balance law with a nonlinear disturbance observer, stabilized the arm quickly, also under an external disturbance~\cite{eom2015pendubot}.
+Wei et al.~\cite{wei2022pendubot} compared three friction-compensating swing-up controllers on one hardware Pendubot with dynamic friction and backlash, one run each.
+Their signal-compensation method converged in 1.03~s, against 1.51 and 1.42~s for the other two, and kept the maximal tracking error over the last 2~s below $2^\circ$ on both links, against $3.5^\circ$ to $12.2^\circ$~\cite{wei2022pendubot}.
+Franco~\cite{franco2021idapbc} added online estimates of Coulomb friction at both Acrobot joints to interconnection and damping assignment passivity-based control (IDA-PBC), in simulation. % style-ignore: X-ACRONYM
+Horibe and Sakamoto~\cite{horibe2019acrobot} swung up and balanced a hardware Acrobot in about 2~s with one continuous optimal controller and a nonlinear observer for Coulomb friction at the actuated joint.
+Their elbow is driven through a timing belt, but the motor rides on the first link, so the arm is not remotely driven.
+Most of these designs rely on structure of the plant to which they were applied:
+\begin{itemize}
+  \item a lemma that couples the uncertainties of the Pendubot's two equations of motion~\cite{eom2015pendubot};
+  \item the Pendubot's passivity and a fitted linear model~\cite{wei2022pendubot};
+  \item matching conditions solved for each system~\cite{franco2021idapbc};
+  \item a stable manifold computed for one Acrobot's parameters and valid in a restricted region~\cite{horibe2019acrobot}.
+\end{itemize}
+Their hardware evidence consists of single or representative runs.
+
+A third way identifies or learns a model before the run and keeps it fixed during the run.
+Li et al.~\cite{li2026nmpc} identified base parameters on one hardware cell, with a full-rollout error of $8.0^\circ$ and $10.9^\circ$ on a held-out free swing.
+Unassisted swing-up was not shown, and with the assist the Acrobot scored zero on two of the four cells~\cite{li2026nmpc}.
+In the 2nd AI Olympics, a policy trained on a simulator fitted to hardware trajectories swung up the hardware Acrobot once in ten trials~\cite{wiebe2025aiolympics}.
+The winner of the Acrobot track, Monte Carlo probabilistic inference for learning control (MC-PILCO), learned a Gaussian-process model from data recorded on the real arm and succeeded in all ten trials~\cite{wiebe2025aiolympics}. % style-ignore: X-ACRONYM
+This comparison suggests that fidelity to the real plant mattered more than robustness measured in simulation, although the comparison covers four controllers in one competition.
+The model was updated between learning iterations, not within a run.
+
+Predictive controllers also keep the model fixed, and the hardware ones add the hand-set torque of the first way.
+With the passive-joint torque, NMPC swung up the direct-drive Acrobot on hardware in every undisturbed episode and in 70\% of the disturbed ones~\cite{karydakis2026nmpc}, and reached a mean uptime of 74.61~s over 16 trials of 300~s~\cite{li2026nmpc}.
+MPPI with a variational integrator swung up the double pendulum in simulation under randomized disturbances, 20 runs per controller, with the competition's model and without identification~\cite{alentev2025vimppi}.
+Nominal MPPI has also swung up single pendulums on hardware~\cite{homburger2022furuta,nambu2026msdpinn}, as Section~\ref{sec:lr-mppi} describes.
+None of these predictive controllers represents the model error inside its prediction, and Karydakis and Chatzilygeroudis name online system identification as future work~\cite{karydakis2026nmpc}.
+
+In the works found, the remotely driven Acrobot has been swung up only with a margin set by hand.
+The energy law of Xin and Yamasaki was designed on a frictionless model with parameters taken from drawings, and no trial counts are given~\cite{xin2012rda}.
+The other records on this mechanism found by the search come from the same group and address posture control and local stabilization.
+By title and abstract, none of them is a predictive swing-up controller or estimates the model error online.
+
+Across the three ways, the error has been handled by a constant chosen for one robot, a compensation law derived for one plant, or a model fixed before the run, often with an assist.
+None of the works reviewed plans, within a run, with an explicit and updatable representation of the error on an arm with a passive joint.
+For a later comparison, these works point to two baselines: the energy law with a tuned excess on the remotely driven Acrobot, and nominal predictive control on a fixed model.
+
+\section{MPPI and Its Rollout Model}
+\label{sec:lr-mppi}
+
+MPPI control~\cite{williams2017jgcd} is a sampling-based MPC method.
+At each control step, it perturbs the current control sequence with random noise, rolls out a model of the system for each perturbed sequence, weights the sequences by their exponentiated cost, and updates the control sequence with the weighted average.
+The update needs only forward rollouts and no derivatives of the dynamics or the cost~\cite{williams2017jgcd}.
+The rollout model can therefore be analytic, a neural network trained on data~\cite{williams2017icra}, or a basis-function model~\cite{williams2018tro}, without a change to the optimizer.
+This property lets the variants of Section~\ref{sec:lr-estimate} insert an estimate of the error into the rollouts.
+
+Because the optimizer trusts whatever model it is given, errors in the model carry over to the controller.
+With a neural model, every failure of the controller on a dirt track was a clockwise lap at the 11~m/s target, where the model made the car understeer~\cite{williams2018tro}.
+Retraining the model on new data did not noticeably improve lap times~\cite{williams2017icra}.
+Under randomized parameters in simulation, nominal MPPI succeeded in 64 of 100 cart-pole runs and 10 of 100 quadrotor runs, against 100 of 100 for an MPPI with the true parameters~\cite{vahs2026prmippi}. % style-ignore: NUM02-DIGITS-BELOW-11
+Over four simulated legged tasks it succeeded in 25.5\% of trials, against 98.5\% for an oracle~\cite{jung2026lla}.
+Even the integrator matters: replacing the explicit integrator in the rollouts by a variational one raised the simulated Acrobot uptime from 27.24 to 38.6~s in MPPI with variational integration (VIMPPI)~\cite{alentev2025vimppi}.
+
+Among plants with a passive joint, the MPPI foundation papers show only the swing-up of a simulated cart-pole~\cite{williams2017icra}.
+Two hardware studies of single pendulums show where the limits lie.
+Homburger et al.~\cite{homburger2022furuta} swung up a Furuta pendulum with nominal MPPI on a dSPACE DS1104 board, which sampled 40 trajectories every 75~ms, slightly more than the 30 that simulation required.
+On hardware, an LQR was required for balance, which the authors attribute to the small sample count and to unmodeled effects.
+They injected those effects into the sampler as torque noise and name a neural model that includes the restoring force of the encoder cable as future work~\cite{homburger2022furuta}.
+Nambu and Hosoe~\cite{nambu2026msdpinn} ran MPPI at 60~Hz on an RTX 5090 graphics processing unit (GPU), with ten hardware trials per rollout model.
+Neural models slower than the control period failed, Euler rollouts were fast but degraded control, and a multi-step physics-informed neural network (PINN) matched the control of fourth-order Runge--Kutta rollouts at close to the computation time of Euler rollouts.
+Their networks were trained on the nominal model, not on hardware data~\cite{nambu2026msdpinn}.
+A related GPU sampler swung up a hardware cart-pole while planning through wall collisions included in its model~\cite{nakatani2019mcmpc}.
+
+Every variant inherits a per-step computation budget.
+A nine-quadrotor problem with 144 states and 40 inputs was not real time on the hardware of Williams et al.~\cite{williams2017jgcd}.
+The variants of Section~\ref{sec:lr-estimate}, which carry an error estimate, report computation times only on desktop or laptop GPUs.
+The rollout model and the computation budget are therefore the two quantities against which the next two sections judge each variant.
+
+\section{Robust MPPI with Nominal Rollouts}
+\label{sec:lr-nominal}
+
+The variants in this section keep the nominal model in the rollouts and change something else: the cost, the sampling distribution, feedback in the sampler, or the command applied to the plant.
+None of them represents a physical parameter inside the rollouts.
+
+\subsection{Changes to the Cost and the Sampling Distribution}
+\label{sec:lr-nominal-cost}
+
+CVaR-MPPI~\cite{yin2023cvar} replaces the expected cost by the conditional value at risk of the sampled costs.
+On a 1/28-scale car over ten laps per controller, it cut collisions from 20.3 to 9.0 per lap, while the mean lap time rose from 7.11 to 7.38~s.
+An overly strict risk constraint worsened overall performance~\cite{yin2023cvar}.
+Yoon et al.~\cite{yoon2023risk} adapt the risk level and the noise strength of risk-sensitive path integral control with RL.
+In simulation, over 20 episodes with a terminal cost of $-100$ at the goal and 100 at a collision, their controller averaged $-65.5 \pm 81.5$ on a ground vehicle.
+The best of six fixed settings averaged $-58.3 \pm 85.6$ and the others were worse; on an aerial vehicle, the best fixed setting matched the adaptive controller~\cite{yoon2023risk}.
+Biased-MPPI~\cite{trevisan2024biased} mixes ancillary controllers into the sampling distribution.
+Against an interaction-aware MPPI with the usual Gaussian proposal, it reduced collisions over 50 simulated runs from 16 to 0 with 50 samples and from 5 to 0 with 1000 samples, with slightly slower motion~\cite{trevisan2024biased}. % style-ignore: NUM02-DIGITS-BELOW-11
+
+Two recent preprints by Yoon and Kim adapt the optimizer to what the controller measures online.
+Residual-conservative MPPI~\cite{yoon2026rcmppi} tightens constraints, raises the safety penalty, contracts exploration, and raises the temperature as the one-step prediction residual grows; an extension refines the model parameters between episodes, not within one.
+In 50 paired simulation trials, it raised the success rate from 0.56 to 0.96 on a two-link arm with mass error, an actuator lag of 0.15~s, saturation, and noise.
+That arm, however, has a motor at each joint and moves in a horizontal plane~\cite{yoon2026rcmppi}.
+Covariance-adaptive MPPI~\cite{yoon2026covmppi} estimates the disturbance covariance online and samples with it.
+Over 20 simulated episodes, it reached the goal six times against four with a fixed covariance, and 16 times against 15 on a second task; the authors note that these results change with the execution hardware~\cite{yoon2026covmppi}.
+
+\subsection{Feedback and Filters on the Command}
+\label{sec:lr-nominal-feedback}
+
+Robust MPPI (RMPPI)~\cite{gandhi2021rmppi} rolls out the closed loop with an ancillary tracking controller and selects a nominal state so that the growth of the free energy stays bounded.
+The bound depends on the convergence rate of the tracker: with an iterative linear-quadratic-Gaussian tracker it was far above the observed growth, and with a contraction-metric tracker it was tight but not real time~\cite{gandhi2021rmppi}.
+On the AutoRally vehicle, with about 15 laps per controller, RMPPI reached a higher top speed than MPPI but not a shorter mean lap, 31.07 against 30.67~s, and it used a different cost from the baselines~\cite{gandhi2021rmppi}.
+Unless a large disturbance occurs, RMPPI and tube-based MPPI select the real state and behave as MPPI does~\cite{gandhi2021rmppi}.
+Tube-MPPI with covariance steering~\cite{balci2022tube} is derived for linear stochastic systems and shown numerically on a double integrator.
+Shield-MPPI~\cite{yin2023shield} repairs an unsafe command with a control barrier function.
+In simulation with a poor cost, its crash rate was 0.02, against 0.46 for MPPI and 0.15 for CVaR-MPPI.
+On hardware, with 20 samples on a central processing unit, Shield-MPPI reached 6.99~m/s maximum and 4.61~m/s average speed, against 6.31 and 4.30~m/s for MPPI with $10^4$ samples on a GPU.
+No collisions were observed, and the number of laps is not stated~\cite{yin2023shield}.
+
+L1-MPPI~\cite{pravitra2020l1} plans on the nominal model and adds an adaptive correction to the command so that a multirotor follows that model.
+In simulation, with 15 runs per case, the vehicle failed without the correction and succeeded with it for a 50\% heavier mass, a moment of 0.1~N\,m, and 40\% less thrust.
+The authors state that the L1 law compensates only the matched part of the uncertainty, which enters through the inputs, and leaves the unmatched part to the baseline controller~\cite{pravitra2020l1}.
+
+The variants of this section share the following three properties:
+\begin{itemize}
+  \item their reported gains are fewer collisions or failures, mostly on vehicles, and are typically paid for with speed or conservatism;
+  \item their guarantees belong to feedback or corrections that act through the actuators;
+  \item the word \enquote{adaptive} in their titles refers to the risk level, the sampling distribution, or the command, not to the model in the rollouts.
+\end{itemize}
+The second property matters for an arm with a passive joint, because friction at that joint is unmatched, and compensation applied only at the actuated joint left a simulated Acrobot away from the upright~\cite{franco2021idapbc}.
+None of these variants was tested on an arm with a passive joint, and direct comparisons between them are rare~\cite{yin2023shield,gandhi2021rmppi}.
+
+\section{MPPI with an Error Estimate in the Rollouts}
+\label{sec:lr-estimate}
+
+The variants in this section change the rollouts themselves.
+Their estimate of the error takes one of four forms: a lumped disturbance, a learned or identified model, a model selected from a bank, or a belief over physical parameters.
+
+In disturbance-aware MPPI (DA-MPPI), Zhang et al.~\cite{zhang2025da} estimate a lumped disturbance with a sliding-mode observer and hold it constant over the rollout horizon. % style-ignore: X-ACRONYM
+They argue that compensation on the command assumes matched disturbances, so the estimate belongs inside the prediction.
+In simulation, with 20 runs in each of four scenarios, the mean tracking error fell by 6.17\% to 17.7\% relative to plain MPPI; the variant was not compared with L1-MPPI~\cite{zhang2025da}.
+
+Hou et al.~\cite{hou2022olmppi} update a learned process model online; on a physical peeling robot, their controller finished the 20th peel in 7.1~s, against 10.4 and 13.5~s for two baselines.
+Du et al.~\cite{du2026ekf} identified a model with a dual extended Kalman filter (EKF) and then retuned its parameters by hand because of hysteresis.
+On their robot, MPPI was not uniformly better than LQR: the pitch error of MPPI against LQR was $2.65^\circ$ against $2.54^\circ$ on one trajectory and $2.17^\circ$ against $2.78^\circ$ on another~\cite{du2026ekf}.
+
+Jung et al.~\cite{jung2026lla} score a bank of simulators on recent motion and plan on the best one.
+Their simulated legged tasks suggest that the form of the estimate has to fit the error.
+A lumped-disturbance observer succeeded in 49 of 50 trials with an asymmetric payload but in none of 50 with a changed slope and friction.
+Continuous parameter estimation succeeded in all 50 friction trials but only in 24 payload trials.
+The model bank succeeded in 46 to 50 of 50 trials on every task~\cite{jung2026lla}.
+
+In parameter-robust MPPI (PRMPPI), Vahs et al.~\cite{vahs2026prmippi} update a particle belief over physical parameters online by Stein variational gradient descent, roll out sampled parameters, and keep a backup plan for safety.
+On a simulated quadrotor with a suspended payload, out of 100 runs, the particle belief succeeded in 100, an unscented-Kalman-filter belief in 97, a Gaussian-process residual model in 78, a fixed prior in 74, and the nominal model in 10.
+A robust MPPI with the fixed prior was overly conservative on a cart-pole, with a root-mean-square error of 5.57 against 0.59 at equal success.
+The safety guarantee holds only if the parameters are sampled from the true posterior; moreover, the cart-pole task is balance rather than swing-up, and the hardware flights are not counted~\cite{vahs2026prmippi}.
+
+Learning the error requires motion that excites it.
+Vahs et al.~\cite{vahs2026prmippi} suggest that their lower parameter accuracy on the cart-pole \enquote{could be because the pendulum mass becomes unobservable in the upright pole position}.
+Jung et al.~\cite{jung2026lla} note that candidate models become indistinguishable without excitation, and they keep the current model behind a switching margin.
+For swing-up, the swinging phase may therefore inform an estimator, while the balance phase may not.
+
+The hardware evidence in this group consists of single or uncounted runs, per-task results, or per-trajectory results~\cite{jung2026lla,vahs2026prmippi,hou2022olmppi,du2026ekf}.
+Computation times were reported only on desktop or laptop GPUs.
+They were 9.2 to 11.4~ms per step on an RTX 5090~\cite{vahs2026prmippi} and 15 to 18~ms per solve on an RTX 2080 Ti~\cite{jung2026lla}.
+Zhang et al.~\cite{zhang2025da} ran their loop at 50~Hz on a laptop GPU, in simulation.
+None of these variants was tested on an arm with a passive joint.
+Vahs et al.~\cite{vahs2026prmippi} remain the closest prior work: an MPPI with an online parameter belief, shown for constant parameters on a quadrotor.
+
+\section{Synthesis and Research Gap}
+\label{sec:lr-gap}
+
+Table~\ref{tab:lr-mppi} summarizes the MPPI evidence, and Table~\ref{tab:lr-swingup} summarizes the swing-up evidence.
+Read together, they show that the two lines of work have not met.
+
+% style-off
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}}
+\caption{MPPI variants: where the change acts, the error represented, and the evidence.}\label{tab:lr-mppi}\\
+\toprule
+Work & Where it acts & Error represented & Plant and task & Evaluation \\
+\midrule
+\endfirsthead
+\toprule
+Work & Where it acts & Error represented & Plant and task & Evaluation \\
+\midrule
+\endhead
+CVaR-MPPI~\cite{yin2023cvar} & Cost & Tail of the sampled costs & Car, racing & Hardware, ten laps \\
+Risk-adaptive~\cite{yoon2023risk} & Cost, sampler & Risk level and noise & Vehicles, obstacles & Simulation \\
+Residual-conservative~\cite{yoon2026rcmppi} & Cost, sampler & Prediction residual & Fully actuated arm, reaching & Simulation, 50 trials \\
+Covariance-adaptive~\cite{yoon2026covmppi} & Sampler & Disturbance covariance & Vehicles, obstacles & Simulation, 20 episodes \\
+Biased-MPPI~\cite{trevisan2024biased} & Sampler & None & Mobile robot, obstacles & Simulation, 50 runs; hardware demonstration \\
+RMPPI~\cite{gandhi2021rmppi} & Feedback in sampler & Bounded disturbance & Car, racing & Hardware, about 15 laps \\
+Covariance-steering tube~\cite{balci2022tube} & Feedback & State covariance & Double integrator & Simulation \\
+Shield-MPPI~\cite{yin2023shield} & Command filter & Safe set & Car, racing & Hardware, laps not stated \\
+L1-MPPI~\cite{pravitra2020l1} & Command & Matched uncertainty & Multirotor, tracking & Simulation, 15 runs per case \\
+DA-MPPI~\cite{zhang2025da} & Rollouts & Lumped disturbance & Quadrotor, tracking & Simulation, 20 runs per scenario \\
+Online-learning MPPI~\cite{hou2022olmppi} & Rollouts & Learned process model & Peeling robot & Hardware, per task \\
+Dual-EKF MPPI~\cite{du2026ekf} & Rollouts & Identified model & Retinal microsurgical robot & Hardware, per trajectory \\
+Model-bank MPPI~\cite{jung2026lla} & Rollouts & Selected simulator & Legged robot & Simulation; single hardware runs \\
+PRMPPI~\cite{vahs2026prmippi} & Rollouts & Parameter belief & Quadrotor with payload; cart-pole balance & Simulation, 100 runs; flights not counted \\
+VIMPPI~\cite{alentev2025vimppi} & Rollout integrator & None & Double pendulum, swing-up & Simulation, 20 runs \\
+Nominal MPPI~\cite{homburger2022furuta} & None & Noise in the sampler & Furuta pendulum, swing-up & Hardware, representative runs \\
+PINN rollouts~\cite{nambu2026msdpinn} & Rollout model & None & Rotary pendulum, swing-up & Hardware, ten trials per model \\
+\bottomrule
+\end{longtable}
+}
+% style-on
+
+% style-off
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}}
+\caption{Swing-up of arms with a passive joint: how the model error is handled, and the evidence.}\label{tab:lr-swingup}\\
+\toprule
+Work & Controller & Plant and drive & Handling of model error & Evaluation \\
+\midrule
+\endfirsthead
+\toprule
+Work & Controller & Plant and drive & Handling of model error & Evaluation \\
+\midrule
+\endhead
+\cite{spong1995} & PFL and LQR & Acrobot, direct & Tuned gains & Simulation \\
+\cite{xin2001robust} & PFL and robust capture & Acrobot, direct & Quadratic stabilization & Simulation \\
+\cite{xin2005ifac,xin2012rda} & Energy law & Acrobot, remote belt & Energy excess set by hand & Hardware, no counts \\
+\cite{eom2015pendubot} & Energy law and observer & Pendubot, direct & Disturbance observer & Hardware, representative runs \\
+\cite{wei2022pendubot} & Signal compensation & Pendubot, direct & Compensation signals & Hardware, one run each \\
+\cite{franco2021idapbc} & IDA-PBC & Acrobot, direct & Friction estimated at both joints & Simulation \\
+\cite{horibe2019acrobot} & Stable-manifold optimal control & Acrobot, belt to the elbow & Friction observer at the actuated joint & Hardware, one experiment \\
+\cite{moranmacdonald2024vnhc} & Virtual constraint & Acrobot, servo & Gain set to overcome friction & Hardware, no counts \\
+\cite{wiebe2024ram} & Several, with LQR & Both, direct & Identified model, friction compensation & Simulation sweep; hardware runs \\
+\cite{wiebe2025aiolympics} & Four RL policies & Both, direct & Learned or fitted model; passive-joint torque & Hardware, ten trials each \\
+\cite{burchard2025nmpc} & NMPC & Both, direct & Fixed model & Simulation \\
+\cite{karydakis2026nmpc} & NMPC & Both, direct & Fixed model; passive-joint torque & Hardware, ten episodes per scenario \\
+\cite{li2026nmpc} & NMPC & Both, direct & Identified base parameters; assist & Hardware, 16 trials \\
+\cite{alentev2025vimppi} & MPPI & Both, direct & Fixed model & Simulation, 20 runs \\
+\bottomrule
+\end{longtable}
+}
+% style-on
+
+To the author's knowledge, the literature reviewed in this chapter contains no evaluation of a robust or adaptive MPPI variant on the swing-up of an arm with a passive joint.
+Such variants have been evaluated, for example, on cars, multirotors, and a legged robot.
+Robust and adaptive swing-up designs exist outside predictive control, and predictive controllers have swung up the direct-drive Acrobot with a fixed model and a torque at the passive joint set by hand.
+The closest MPPI result is VIMPPI, which swung up the double pendulum in simulation with a fixed model~\cite{alentev2025vimppi}.
+It changes the rollout integrator and restarts from a learned policy after a detected disturbance, but it does not represent the model error.
+For the remotely driven Acrobot, the searches found no predictive swing-up controller and none that estimates the model error online; its hardware swing-up used an energy law with an energy excess tuned by hand.
+The evidence on both sides is thin: the robust and adaptive MPPI studies report at most about 15 hardware laps per controller, and the swing-up studies at most 16 hardware trials per configuration.
+
+Three questions therefore remain open for this class of plant.
+The first concerns computation: MPPI variants that carry an error estimate have been timed only on desktop or laptop GPUs, and the hardware MPPI swing-up on an embedded dSPACE board needed an LQR for balance~\cite{homburger2022furuta}.
+The second concerns representation: it is unknown which form of the error, if any, helps MPPI swing up an arm for which the literature reports friction and delay as limits.
+The third concerns learning: it is unknown whether an online update helps when the balance phase provides little excitation.
+The remaining chapters address these questions on a belt-driven Acrobot.

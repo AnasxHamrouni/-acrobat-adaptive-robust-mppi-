@@ -1,0 +1,953 @@
+
+
+===== PAGE 1/8 =====
+
+1
+Parameter-Robust MPPI for Safe Online Learning
+of Unknown Parameters
+Matti Vahs1, Jaeyoun Choi 2, Niklas Schmid 3, Jana Tumova 1 and Chuchu Fan 2
+Abstract—Robots deployed in dynamic environments must
+remain safe even when key physical parameters are uncertain
+or change over time. We propose Parameter-Robust Model
+Predictive Path Integral (PRMPPI) control, a framework that
+integrates online parameter learning with probabilistic safety
+constraints. PRMPPI maintains a particle-based belief over
+parameters via Stein Variational Gradient Descent, evaluates
+safety constraints using Conformal Prediction, and optimizes
+both a nominal performance-driven and a safety-focused backup
+trajectory in parallel. This yields a controller that is cautious
+at first, improves performance as parameters are learned, and
+ensures safety throughout. Simulation and hardware experiments
+demonstrate higher success rates, lower tracking error, and more
+accurate parameter estimates than baselines.
+Index Terms—Robot Safety, Model Learning for Control
+I. INTRODUCTION
+Robotic systems are often deployed in dynamic environ-
+ments where reliable control must be maintained despite
+imperfect knowledge of the system’s dynamics. Sometimes the
+key parameters of a robot model – such as friction, inertial
+properties or payload – are not known precisely in advance
+and may even change over time.Domain randomizationis
+a popular technique, where a controller is robustified against
+a predefined distribution of models [1]. While effective, this
+strategy is typically static: the uncertainty set is chosen a-priori
+and does not leverage the stream of measurements available
+during operation. In safety-critical tasks, this mismatch leads
+to either conservative performance (if the randomization is
+broad) or brittle behavior (if it is narrow). Ideally, to reduce
+significant engineering work in identifying a system’s param-
+eters, one would obtain a controller that is cautious initially
+but leverages measurements to refine parameters, improves
+performance over time, and maintains safety throughout.
+A natural alternative to static domain randomization is to
+learn parameters onlinevia Bayesian estimation and adapt
+1Matti Vahs and Jana Tumova are with the Division of Robotics, Perception
+and Learning, KTH Royal Institute of Technology, Stockholm, Sweden and
+also affiliated with Digital Futures. Mail addresses:{vahs, tumova}
+@kth.se. Their work was partially supported by the Wallenberg AI,
+Autonomous Systems and Software Program (W ASP) funded by the Knut
+and Alice Wallenberg Foundation.
+2Jaeyoun Choi and Chuchu Fan are with the Reliable Autonomous Sys-
+tems Lab, Massachusetts Institute of Technology, Cambridge, MA, USA.
+Mail addresses:{cjy0051, chuchu}@mit.edu. The authors were
+partly funded by the Ministry of Trade, Industry and Energy (MOTIE),
+Korea, through the Global Industrial Technology Cooperation Center (GITCC)
+Program, supervised by the Korea Institute for Advancement of Technology
+(KIAT) (Task No. P24680172).
+3Niklas Schmid is with the Automatic Control Laboratory, Swiss Federal
+Institute of Technology in Z ¨urich, Switzerland. Mail address:nikschmid
+@ethz.ch. The author was supported by the Swiss National Science
+Foundation under NCCR Automation under grant 51NF40 225155 and an
+additional Mobility Grant.
+Fig. 1. Long exposure shot of our hardware experiments of a Crazyflie
+2.1 brushless quadrotor with a suspended payload of unknown length. The
+quadrotor has to track a square trajectory while avoiding collisions and has
+to improve its belief about its physical parameters from online observations.
+control to the evolving belief. Classical approaches trace back
+to system identification [2], with modern variants leverag-
+ing differentiable simulators [3] or black-box simulation for
+likelihood-free updates [4]. In many such pipelines, however,
+estimation is treated as a module decoupled from control [5],
+or the controller is designed for a single point estimate (e.g.,
+maximum likelihood) of the parameters–an instance of cer-
+tainty equivalence [6]. Model Predictive Control (MPC) offers
+a way to couple learning with decision-making by updating
+models within a receding horizon. Gaussian Process (GP)
+residual modeling is a popular approach to adapt dynamics
+online and to expose epistemic uncertainty to the controller [7].
+Particle-based estimators have also been used to track param-
+eter beliefs and to inform control [8], [9], but only optimize
+expectedcost and lackprobabilisticsafety guarantees over the
+full prediction horizon. For safety-critical robotics, a challenge
+is not just adapting to parameter uncertainty, but ensuring that
+entire trajectories remain safe with high probability.
+In our work, we aim to bridge this gap by combining
+particle-based online parameter learning with explicit prob-
+abilistic safety enforcement over full trajectories, rather than
+optimizing expected cost alone. Three challenges arise in mak-
+ing this practical.First, posterior distributions over physical
+parameters in nonlinear systems are generally non-Gaussian,
+which limits filters that assume a simple form.Second, safety
+constraints are expressed as chance constraint over a receding
+horizon: guaranteeing that a robot will remain safe in the future
+requires reasoning about predicted trajectories and obtaining
+closed-form, differentiable expressions for such constraints is
+difficult.Third, embedding these safety requirements into a
+tractable control strategy remains challenging, as constraints
+arXiv:2601.02948v1  [cs.RO]  6 Jan 2026
+
+===== PAGE 2/8 =====
+
+2
+must be enforced repeatedly in real time under an evolving
+belief. Fig. 1 shows our proposed method on a quadrotor. By
+refining its belief about its payload length, it is eventually able
+to take shortcuts to safely improve performance.
+Specifically, we propose parameter-robust model predictive
+path integral (PRMPPI) control that
+1) enables online learning of uncertain parameterssafely
+by using a non-Gaussian particle belief,
+2) improves performance during the execution of a task by
+directly using the learned distribution in the controller,
+3) improves classic MPPI approaches through parallel op-
+timization ofrobustbackup trajectories.
+An overview of our approach is shown in Fig. 1. We maintain
+a particle-based belief over unknown parameters using Stein
+Variational Gradient Descent (SVGD). We then assess safety
+of candidate trajectories by sampling parameter hypotheses
+and computing conformal-prediction–based robustness scores.
+Finally, we embed these components into an MPPI controller
+that optimizes a nominal trajectory while maintaining a paral-
+lel robust backup trajectory. This enables safe online param-
+eter refinement since the parameter uncertainty is explicitly
+propagated into trajectory evaluation and safety is enforced
+throughout the prediction horizon.
+A. Related Work
+If parameter uncertainty is known in advance and can
+be described by a bounded set, robust controllers can be
+synthesized through approaches such as robust MPC [10],
+Hamilton–Jacobi reachability analysis [11], learning robust
+Control Barrier Functions [12], or online rollouts [13]. These
+methods typically consider uncertain parameters as adversarial
+noise. While this perspective yields rigorous guarantees, it can
+be unnecessarily conservative in settings where parameters can
+be progressively identified during operation.
+In online settings, a prominent approach is to use Gaussian
+Process (GP) regression to model residual dynamics or unmod-
+eled disturbances and embed this model within MPC [14], or
+within reinforcement learning to learn policies directly [15].
+The variance of the GP prediction provides a natural quantifi-
+cation of epistemic uncertainty, enabling chance-constrained
+optimal control formulations [14]. To make such formulations
+tractable, different approximations for uncertainty propagation
+have been proposed: linearization via Taylor expansion [16]
+or the unscented transform [17]. These methods work when
+uncertainty is small and unimodal, but become less reliable
+for larger uncertainties and highly nonlinear dynamics.
+Reinforcement learning often employs domain randomiza-
+tion to bridge the sim-to-real gap, training policies that are
+robust to a wide range of simulator parameters [1]. While
+effective for transfer, static randomization again ignores the
+fact that system parameters can be progressively inferred
+during deployment. Recent extensions proposeadaptive do-
+main randomization[18], [19], where both the parameter
+distribution and the policy are updated online using real-world
+observations. These methods improve performance over time
+but lack explicit safety enforcement during adaptation.
+To handle non-Gaussian and potentially multimodal param-
+eter distributions, several works adopt nonparametric particle-
+based methods [8], [4], [20], [9]. In particular, [8], [4] sample
+parameter hypotheses from a belief distribution and evaluate
+them within a Model Predictive Path Integral (MPPI) control
+framework, while [9] applies Stein Variational Gradient De-
+scent [21] to jointly update the parameter belief and the trajec-
+tory distribution. These approaches demonstrate the feasibility
+of combining online parameter inference with sampling-based
+control. However, they focus exclusively on minimizing ex-
+pected cost and do not incorporate safety constraints, making
+them unsuitable for safety-critical robotic applications.
+II. PRELIMINARIES ANDPROBLEMFORMULATION
+A. Stein Variational Gradient Descent
+Stein Variational Gradient Descent (SVGD) is a particle-
+based variational inference method that transforms an initial
+distributionq(x)into a target distributionp t (x)by iteratively
+transporting a set of particles to reduce the KL divergence
+KL(q∥pt)[21].
+Specifically, the candidate distributionq(x)is represented
+nonparametrically by a set of particles{x (i)}N
+i=1 and is
+updated according to
+x(i)
+k+1 =x (i)
+k +ϵϕ∗(x(i)
+k ),
+where the transport directionϕ ∗ is chosen to maximally
+decrease the KL divergence,
+ϕ∗(x) = argmax
+ϕ∈Φ
+
+− d
+dϵKL(q(x+ϵϕ)∥p t)
+
+ϵ=0
+
+.
+Here,Φis a Reproducing Kernel Hilbert Space (RKHS)
+induced by a kernel functionk(x,x ′). It is shown in [21]
+that this parameterization yields a closed-form solution
+ϕ∗(·) =E x∼q
+
+∇x logpt (x)k(x,·) +∇ xk(x,·)
+
+,
+which can be approximated empirically as
+ϕ∗(·) = 1
+N
+NX
+i=1
+
+∇logp t(x(i))k(x (i),·) +∇k(x (i),·)
+
+(1)
+by using particles. In effect, SVGD transports particles toward
+high-probability regions ofp t while maintaining diversity
+through the repulsive kernel term. Further, although distribu-
+tions are approximated using a finite number of particles, it
+is shown in [22] that the transported distribution converges to
+the true target in the mean field limit, i.e. asN→∞.
+B. Conformal Prediction
+Conformal Prediction (CP) is a lightweight statistical tool
+for uncertainty quantification that can enable practical safety
+guarantees for autonomous systems [23]. In our setting, CP
+provides a way to quantify the uncertainty in violating safety
+constraints based on samples of the parameter distribution
+which are propagated through the robot dynamics to calculate
+the safety probability.
+Lemma 1.LetZ,Z (1),...,Z (k) be k + 1 independent and
+identically distributed (i.i.d.) real-valued random variables.
+
+===== PAGE 3/8 =====
+
+3
+LetZ (1),...,Z (k) be sorted in non-decreasing order and
+defineZ k+1 :=∞. Forδ∈(0,1), it holds that
+Pr
+
+Z≤ ¯Z
+
+≥1−δ
+where ¯Z=Z (r) withr=⌈(k+ 1)(1−δ)⌉and where⌈·⌉is
+the ceiling function.
+The minimum number of required samples to provide a
+probabilistic guarantee is given byk≥ 1−δ
+δ . The variable
+Zis usually referred to as thenon-conformity score.
+C. Model Predictive Path Integral Control
+MPPI is a control method to solve stochastic Optimal
+Control Problems (OCPs) for discrete-time dynamical systems
+xk+1 =F(x k,vk),v k∼N(u k,Σ).
+MPPI samplesMrandom control input sequencesv (1:M)
+0:K−1
+of lengthK−1and forward simulates the system dy-
+namics given the current statex 0 to obtainX (m) =
+[x0,F(x 0,v (m)
+0 ),...,F(x K−1,v (m)
+K−1)]. Then, given the state
+rollouts and a cost functionJ(X)to be minimized, each
+rollout is weighted by an importance sampling weight
+w(m) = 1
+η exp
+
+− 1
+β
+
+J(X (m))−ρ)
+
+,(2)
+whereηis a normalization constant ensuring PM
+m=1w(m) =
+1,ρ= min mJ(X (m))is subtracted for numerical stability
+andβis theinverse temperaturewhich serves as a tuning
+parameter for the sharpness of the control distribution. Finally,
+an approximate optimal control sequence can be obtained as
+u∗
+0:K−1 =
+MX
+m=0
+w(m)v(m)
+0:K−1,
+which is a weighted average of sampled control trajectories
+and is applied in a receding horizon fashion. For a detailed
+discussion and theoretical properties, we refer to [24]
+D. Problem Setting
+Consider a robot that is modeled by a discrete-time system
+xk+1 =f(x k,uk,θ)(3)
+wherex∈X⊂R nx is the state,u∈U⊂R nu is the control
+input andθ∈Θ⊂R nθ are unknown parameters of the system
+such as a robot’s mass or its inertial properties. The parameters
+are only known up to a prior distribution on the parameters
+p(θ0), e.g. a uniform distribution over masses.
+During operation the robot observes its state and has to
+complete a safety-critical task which is expressed as finite
+horizon chance constrained optimal control problem
+min
+u0,...,uN−1
+J=E
+(N−1X
+k=0
+ℓ(xk,uk) +L(xN)
+)
+s.t.x k+1 =f(x k,uk,θ),∀k= 0,...,N−1
+uk∈U,∀k= 0,...,N−1
+Pr
+
+∩N
+k=0xk∈C
+
+≥1−δ
+x0 =x(t), θ∼p(θ(t))
+(4)
+whereℓ:X×U 7→Ris the stage cost,L:X 7→Ris the
+terminal cost andC={x∈X|h(x)≥0}⊆Xis a safe
+set within which we want the state to remain with a desired
+probability threshold1−δ. The safe set is defined as the
+superlevel set of some continuous functionh:X7→Rwhich
+could be, e.g., the collision-free space.
+We approximate the solution to Eq. (4) by 1) representing
+the posterior parameter distribution using an SVGD-based par-
+ticle filter, 2) quantifying the particle distribution based safety
+probability using CP and 3) incorporating this uncertainty into
+a MPPI framework that solves the OCP.
+III. PARAMETER-ROBUSTMPPI
+A. Online Parameter Estimation
+Accurate estimation of uncertain system parameters is es-
+sential for our proposed control framework. A principled way
+to infer these parameters is to use Bayes’ rule, which updates
+a prior beliefp(θ|x 1:t,u 1:t−1)about the parametersθusing
+new state observationsx t+1 and applied control inputsu t
+p(θ|x 1:t+1,u 1:t) = p(xt+1|θ,x t,ut)p(θ|x 1:t,u 1:t)
+p(xt+1|x1:t,u 1:t) .(5)
+One can think of this update as shifting the probability mass to
+parameter values that best explain the observed state transition.
+While conceptually straightforward, this posterior is generally
+intractable for nonlinear systems since the denominator re-
+quires to solve an integral over the entire parameter spaceΘ.
+A common approach is to approximate the posterior using a
+set of particles{θ (i)}N
+i=1 and to update them using importance
+sampling [25]. While simple, such Sequential Importance Re-
+sampling (SIR) filters tend to suffer from weight degeneracy,
+where after several updates only a few particles carry most
+probability mass, causing mode collapse and poor exploration
+in multi-modal or high-dimensional posteriors. We therefore
+adopt SVGD, which transports an unweighted set of particles
+toward high-probability regions while preserving diversity,
+avoiding the aforementioned mode collapse problem.
+In order to apply SVGD as described in Sec. II-A, we note
+that the update in Eq. (1) only depends on the gradient of
+the log-likelihood of the target density. Since the intractable
+denominator in Eq. (5) only serves as a normalization constant,
+we can define the target density
+pt(θ) =p(x t+1|θ,x t,ut)p(θ|x 1:t,u 1:t)(6)
+which is proportional top(θ|x 1:t+1,u 1:t). As a consequence,
+∇θlogp t =∇ θlogp(θ|x 1:t+1,u 1:t). The first term of the
+target in Eq. (6) is given by the system dynamics
+xt+1 =f(x t,ut,θ) +ξ,ξ∼N(0,Σ ξ),
+where we assume zero-mean Gaussian observation noise with
+known covarianceΣ ξ. Since we do not directly assume noisy
+state measurements in our problem setting, we can either
+estimate the covariance from real-world data or use it as a
+tuning parameter to account for a model mismatch.
+To apply SVGD to the target, we further require the prior
+p(θ|x 1:t,u 1:t)to be differentiable with respect toθ. Since
+
+===== PAGE 4/8 =====
+
+4
+our belief is represented by particles which is not directly
+differentiable, we perform a kernel density estimation (KDE)
+p(θ|x 1:t,u 1:t)≈ 1
+N
+NX
+i=1
+Kσ(θ,θ (i))(7)
+whereK σ : Θ×Θ7→Ris a positive definite kernel with
+bandwidthσ >0. This ensures a continuous, differentiable
+belief that enables gradient-based updates. Further it allows
+sampling new parameter candidates which is important for the
+uncertainty quantification discussed in Sec. III-B1. Crucially,
+the quality of the estimated density depends on the correct-
+ness of the bandwidthσ. In practice, we use a radial basis
+function (RBF) kernel forK σ and select its bandwidth using
+Silverman’s rule of thumb [26], which we found to provide
+stable density estimates for the parameter particles.
+Combining the transition likelihood and the prior, we can
+compute the gradient of the log unnormalized posterior as
+∇θ logpt(θ) =Σ−1
+ξ (xt+1−f(x t,ut,θ))∇θf
++∇θ log
+ 1
+N
+NX
+i=1
+Kσ(θ,θ (i))
+
+which can be evaluated efficiently in closed form and used
+within the SVGD update rule to transport the parameter
+particles toward high-likelihood regions.
+B. Receding Horizon Controller
+In this section, we discuss how to use the parameter belief
+p(θ|x 1:t,u 1:t)in motion planning to guarantee probabilistic
+constraint satisfaction over a receding horizon. We calculate
+the probability of satisfaction along a nominal path, which we
+then incorporate into a sampling-based MPPI controller.
+1) Uncertainty Quantification in Safety Violations:Given
+the current statex t and a control input trajectory over a
+receding horizonN, i.e.u 0,...,u N−1 , we can propagate the
+state through the dynamics model to obtain a state trajectory
+xt:t+N . However, since we have uncertainty in the model’s
+parameterθ, the evolution of the state becomes a random
+process.
+Following Sec. II-B, we define the non-conformity score
+ρ=−min
+k=0,...,N
+h(xk)(8)
+which can be interpreted as the negative distance to the unsafe
+set along a rolled out trajectory. The non-conformity score is a
+mappingρ: Θ7→Rfrom the space of parameters to a scalar
+value, given a control sequenceu 0:N−1 . Since the parameters
+are uncertain, the non-conformity score is a random variable
+as well. However, we can draw samples from the distribution
+over non-conformity scores by first generating samples from
+p(θ|x 1:t,u 1:t)and then propagating the dynamics under each
+parameter hypothesisθ (i), the current statex t and the control
+input sequence.
+Theorem 1.Letθ (1),...,θ (k) beki.i.d. samples drawn
+fromp(θ|x 1:t,u 1:t). Letρ (1),...,ρ (k) be the resulting
+non-conformity scores sorted in increasing order and define
+ρ(k+1) :=∞. If it holds thatρ (r)≤0withr=⌈(k+ 1)(1−
+δ)⌉, then
+Pr
+
+∩N
+k=0xk∈C
+
+≥1−δ
+holds for a given probability thresholdδ∈(0,1).
+Proof.First, we note that the following two statements
+Pr
+
+∩N
+k=0xk∈C
+
+≥1−δ
+⇔Pr
+
+min
+k=0,...,N
+h(xk)≥0
+
+≥1−δ
+are equivalent. Thus, by defining a non-conformity score
+according to Eq. (8) and sampling i.i.d. parameters, we get
+i.i.d. samples from the distribution over non-conformity scores.
+According to Lemma 1, we get
+Pr
+
+−min
+k=0,...,N
+h(xk)≤ρ (r)
+
+≥1−δ
+withρ (r) ≤0which concludes that the true trajectory
+realization is safe with desired probability.
+Remark 1.The proposed probabilistic safety guarantee only
+holds ifθis sampled from the true distribution over param-
+eters. However, there is a mismatch between our belief of
+p(θ|x 1:t,u 1:t)and the true posterior since we only use a
+finite number of particles in practice. This mismatch means
+that the safety guarantee may become slightly conservative or
+occasionally violated when the particle approximation poorly
+captures the true posterior. Nonetheless, because SVGD main-
+tains diverse particles and updates them online, we generally
+observe that the estimated belief remains sufficiently accurate
+for the CP-based test to provide reliable behavior in real-
+world settings. Such mismatch could be addressed by consid-
+ering recently proposed error bounds for finite particle systems
+in SVGD [22] and combine them with extended versions of CP
+such as robust CP which we leave for future work.
+2) Control Design:We propose two extensions of MPPI to
+approximate the OCP’s solution. Specifically, we propose ex-
+tensions to handle constraint satisfaction which is not straight
+forward in standard MPPI.
+First, when rolling out the dynamics for a control sequence
+V (j) :=u 1:K−1 +η (j)
+1:K−1 perturbed by Gaussian noiseη,
+we sampleP=⌈ (1−δ)/δ⌉i.i.d. parameters from the current
+beliefp(θ|x 1:t,u 1:t)and rollout the dynamics model in
+Eq. (3) for each parameter hypothesis. This will result in
+Pstate trajectory samples for which we can calculate the
+non-conformity scores in Eq. (8) to obtain therobustness
+R:=−ρ (r) from Theorem 1. Note that ifR>0, the resulting
+trajectory is safe with desired probability1−δ. Thus, the
+joint chance constraint defined in Eq. (4) can be evaluated in
+a simple sampling-based manner.
+MPPI, as introduced in Sec. II-C, does not natively handle
+constraint satisfaction. Thus, one common way of enforcing
+constraints is by penalizing them in the cost function
+NJ=E p{J(x 1:N)}+W·1
+n
+R
+
+x(1:P)
+1:N
+
+<0
+o
+(9)
+whereW≫0is a large penalization constant and P de-
+notes the number of parameter samples. However, this simply
+
+===== PAGE 5/8 =====
+
+5
+Algorithm 1Parameter-Robust MPPI
+1:Initialize: NU= RU=0 nu×K−1
+2: NU,RU←TIMESHIFT( NU,RU)
+3:θ (1:P)←SAMPLEPARAMETERS()
+4:for allsamplesm= 0toMin parallel do
+5:η (m)
+1:K−1←SAMPLENOISESEQUENCE()
+6: NV (m) = NU+η (m)
+1:K−1; RV (m) = RU+η (m)
+1:K−1
+7:( NJ(m)
+1 ,RJ(m)
+1 )←DYN(x t,NV (m),θ (1:P) )
+8:( NJ(m)
+2 ,RJ(m)
+2 )←DYN(x t,RV (m),θ (1:P) )
+9: Nw1,Nw2←IMPORTANCESAMPLING( NJ1,NJ2)▷(2)
+10: NU1,NU2←P
+m
+Nw(m)
+1
+NV (m),P
+m
+Nw(m)
+2
+RV (m)
+11: NU= arg min i∈{1,2} COST(DYN(x t,NUi,θ (1:P) ))
+12: Rw←IMPORTANCESAMPLING( RJ2)▷(2)
+13: RU= P
+m
+Rw(m)RV (m)
+14:ifROBUSTNESS(DYN(x 0,NU,θ (1:P) ))>0then
+15:return: Nu0
+16:else
+17: NU← RUreturn: Ru0
+transforms the safety constraint to a soft constraint which can
+still result in safety violations as MPPI can diverge when all
+sampled control sequences become unsafe. This can happen,
+e.g., if the environment changes too fast or if the simulated
+dynamics during the MPPI rollouts do not capture the noise
+in the actual dynamics.
+To remedy this, we propose a parallel optimization structure
+where, in addition to a nominal optimization of the objective
+function in Eq. (9), we also optimize a robust backup trajectory
+which is purely dedicated to maximizing the safety probability.
+This can be expressed as a robust cost function
+RJ=−R
+
+x(1:P)
+1:N
+
+(10)
+that we seek to minimize in parallel. Thus, at each control step
+we are optimizing two trajectories simultaneously, anominal
+(N) and arobust(R) trajectory which we refer to as NUand
+RU, respectively. The main benefit of the robust trajectory
+is that we can bootstrap the nominal optimization from both
+trajectories which prevents the aforementioned problem of all
+rollouts suddenly becoming infeasible. An example of such
+scenario is showcased in Fig. 2.
+We summarize the resulting algorithm in Alg. 1. First,
+we initialize two trajectories to be optimized. At every con-
+trol step, the previous loop solution is shifted using the
+TIMESHIFT(·)operator andPi.i.d. parameters are sampled
+from the current KDE of the particle belief in Eq. (7). Then, we
+generate2·Mdisturbed control sequences, bootstrapped both
+from the nominal and the robust trajectory (line 6). For each
+input sequence, we rollout the dynamics under all parameter
+hypotheses and calculate the resulting expected costs and
+robustnesses which is summarized in the DYN(·)function. We
+want to highlight that although the two rollouts of nominal and
+robust trajectories are shown sequentially in lines 7-8, they can
+be performed in parallel as they are completely independent.
+In lines9−11, we optimize both trajectory distributions with
+respect to the nominal cost in Eq. (9) and pick the minimal
+one. Similarly, the robust trajectory is optimized in lines
+12−13with respect to Eq. (10). Finally, to ensure constraint
+Fig. 2. Illustration of the simulated 2D Quadrotor environment.Left:The
+circular path to be tracked is shown in black while the traversed path is colored
+in blue. The nominal trajectory is entering the unsafe region which is shaded
+in red.Right:A snapshot of the parameter belief in the depicted time step.
+Particles are denoted by blue circles and the contours of the KDE are shown
+in red.
+satisfaction, we rollout the nominal control sequence (line 14)
+and apply the robust control input if safety is violated.
+IV. EXPERIMENTS
+We evaluate our method in simulation as well as hardware
+experiments in which model inaccuracies in terms of uncertain
+parameters occur. Specifically, we
+1) show improved performance over existing baselines,
+both in terms of performance and safety in Sec. IV-A3,
+2) validate that parallel optimization yields safer behavior
+in fully and partially observable settings in Sec. IV-A4,
+3) showcase real-world performance improvement through
+online learning on a quadcopter with cable-suspended
+payload with complex safety requirements in Sec. IV-B.
+A. Simulation Setup
+We evaluate our method in thesafe-control-gym
+benchmark environment [27], which provides nonlinear con-
+trol tasks with safety constraints. Specifically, we use a
+constrained quadrotor tracking task and the classic cartpole
+benchmark. In the cartpole setting, the objective is to drive the
+cart to the originp c = 0while keeping the pole upright, with
+the safety requirement that neither the cart nor the pole enters
+the regionp c <0. The cart and pole masses are randomized
+uniformly within±10%of their nominal valuesm c = 1kg
+andm p = 0.1kg.
+In the more challenging quadrotor setting, we consider a
+circular tracking task with a constrained height as illustrated
+in Fig. 2. We uniformly randomize the quadrotor’s mass and
+its mass moment of inertia in a range of±50%around the
+nominal values ofm= 27gandI z = 1.4·10 −5kg·m 2.
+We run 100 random simulations in which each simulation
+consists of 3 repetitive runs. This provides enough time to
+learn the parameters online. The cost function is defined as a
+quadratic penalization to the reference.
+Further, we set the safety probability to1−δ= 0.9and use
+500samples for each, the robust and nominal optimization.
+All computations are implemented in JAX and performed on
+a computer with an AMD Ryzen 7 9800X3D CPU, 64 GB of
+RAM, and an NVIDIA RTX 5090 GPU.
+
+===== PAGE 6/8 =====
+
+6
+TABLE I
+COMPARISONACROSSENVIRONMENTS INS A F E-C O N T R O L-G Y M. ALL RESULTS ARE SUMMARIZED AS MEAN AND STANDARD DEVIATION,I.E.µ±σ.
+Method Cartpole Quadrotor
+RMSE↓Success Rate (SR)↑PA (%)↑ RMSE↓Success Rate (SR)↑PA (%)↑
+Oracle 0.56±0.08 100/100− 0.15±0.02 100/100−
+Nominal MPPI 1.37±1.36 64/100− 0.16±0.1 10/100−
+Robust MPPI 5.57±0.24 100/100− 0.41±0.14 74/100−
+GPMPC 0.73±0.33 100/100 68.1±19.9 0.38±0.2 78/100 90.4±17
+PRMPPI + UKF 0.6±0.07 100/100 86.8±8.4 0.24±0.04 97/100 96.6±3.3
+Ours 0.59±0.07 100/100 90.69±6.3 0.17±0.03 100/100 99.5±0.73
+Lap 1 Lap 2 Lap 30
+0.2
+0.4
+0.6
+0.8
+RMSE↓
+Ours
+0
+0.5
+1
+PA↑
+GPMPC
+Fig. 3. RMSE and PA over multiple laps in the simulated Quadrotor
+environment. Our method identifies parameters more quickly resulting in
+lower RMSEs.
+1) Evaluation Metrics:We evaluate our approach with
+three metrics: root mean squared error (RMSE) measures
+tracking error against the reference, success rate (SR) reflects
+the fraction of runs satisfying safety constraints, and parameter
+accuracy (PA) compares the final parameter estimate to the
+ground truth, with 100 % indicating perfect accuracy.
+2) Baselines:To approximate an upper bound on perfor-
+mance under perfect model knowledge, we include an oracle
+controller, implemented as a standard MPPI controller. We also
+evaluate a nominal MPPI controller that assumes the nominal
+parameters throughout and does not adapt them online. To
+isolate the effect of our online parameter estimation module,
+we further include a robust MPPI baseline that does not
+update the parameters online, instead randomizing over the
+prior distribution. Additionally, we add a baseline in which
+the parameter belief is obtained by an unscented Kalman Filter
+(UKF). Lastly, we compare against GPMPC [16], a nonlinear
+MPC approach that incrementally learns a residual dynamics
+model through Gaussian Process regression (GPR). Because
+GPR does not run at control frequency, we update the residual
+model after each of the three simulation runs. Further, we
+set the safety probability to90%which is a pointwise-in-
+time guarantee. To calculate parameter accuracy, we solve a
+least-squares problem on the learned residual model using all
+collected data points to recover maximum likelihood estimates
+of the parameters. For fair comparison, all baselines use10 4
+total rollouts as in our method. Only the oracle is allowed to
+use10 5 rollouts to find close-to-optimal solutions.
+3) Comparison to Baselines:The quantitative results of
+the simulation study are summarized in Table I. Our method
+outperforms all baselines in terms of RMSE, SR and PA
+in both environments. Only the nominal MPPI controller is
+not able to satisfy safety constraints in the cartpole setting
+which can be attributed to wrong parameters which results
+in incorrect rollouts. Robust MPPI is able to satisfy safety
+constraints in the cartpole environment at the cost of a high
+RMSE which indicates that this baseline performs overly con-
+servative. In the quadrotor environment, the robust approach
+even leads to significant safety violations in terms of SR. This
+can be attributed to the robust approach not being able to
+stabilize the quadrotor under significant parameter randomiza-
+tions of up to 50% which makes the robust control problem
+challenging and eventually leads to the quadrotor crashing.
+PRMPPI with a UKF instead of the SVGD belief performs
+competitively in terms of tracking but shows reduced param-
+eter accuracy and slightly more safety violations, suggesting
+that a purely unimodal Gaussian belief may not fully capture
+the parameter uncertainty encountered in these tasks. Lastly,
+GPMPC performs similarly in the cartpole environment but
+does not achieve good results in terms of SR in the quadrotor
+environment. We suspect that this behavior arises because
+GPMPC learns the system parameters only implicitly through
+GPR and therefore struggles to generalize beyond the data
+manifold on which it was trained. During the first lap, data is
+collected based on a uniform GP prior and subsequently used
+for training. However, in the second lap, the quadrotor follows
+a slightly different trajectory for which no data has been
+collected, causing the state to leave the previously explored
+data manifold and forcing the controller to rely largely on the
+uninformed prior again. This effect is reflected in Fig. 3, where
+the parameter accuracy improves only gradually and converges
+to a reasonable estimate by the third round. In contrast, our
+method rapidly identifies the unknown parameters from the
+outset, which also leads to a lower RMSE.
+Both PRMPPI and GPMPC perform worse in terms of PA in
+the cartpole environment. This could be because the pendulum
+mass becomes unobservable in the upright pole position. Thus,
+most of the state observations are uninformative which leads
+to an overall worse parameter belief.
+4) Ablation Robust Trajectory:We further investigate the
+impact of the proposed parallel optimization structure for gen-
+erating robust trajectories. To this end, we conduct an ablation
+study (Table II) in both the standard quadrotor environment
+and a partially observable variant. In this setting, ”partial
+observability” means that height constraints are revealed only
+when the quadrotor is within 40 cm of an obstacle. The
+TABLE II
+INFLUENCE OFROBUSTBACKUPTRAJECTORY.
+Configuration Fully Observable Partially Observable
+RMSE SR RMSE SR
+w Robust Traj. 0.17±0.03100/100 0.18±0.0495/100
+wo Robust Traj. 0.18±0.0397/100 0.18±0.0286/100
+
+===== PAGE 7/8 =====
+
+7
+Fig. 4. Experimental result for both parameter learning settings. (a) Illustration of the traversedxytrajectories of the Crazyflie. Obstacles are shown in red
+and a colormap indicates the time scale. (b) The parameter beliefs at different time steps. (c) A barplot indicating that learning damping parameters and length
+jointly can result in more accurate beliefs leading to lower trajectory RMSEs over time. (d) The minimum distance to obstacles over time.
+robust cost defined in Eq. (10) is applied under the conser-
+vative assumption that the current state is always subject to
+constraints within±40cm. Our results show that, while this
+structure yields only minor safety gains in the fully observable
+case, it improves the success rate by more than10%in
+the partially observable environment. This demonstrates that
+robustly bootstrapping a cost-minimizing MPPI controller can
+substantially improve satisfaction of safety requirements.
+5) Ablation Probabilistic Guarantee:Lastly, we evaluate
+the effect of the number of parameter samplesPon both
+performance and computation time in the quadrotor envi-
+ronment, see Table III. Interestingly, a safety probability of
+90% yields the best performance, while lower probability
+thresholds achieve lower RMSE at the expense of increased
+safety violations. As the safety probability increases, the
+RMSE rises, which can be attributed to the controller adopting
+more conservative behavior. Notably, the 95% setting still
+exhibits a single collision, which could be due to the inherent
+stochasticity in parameter sampling. Importantly, we observe
+that all configurations can still operate at the control frequency
+of50Hz, even when using up to10 5 rollouts. The computation
+time includes the SVGD updates performed at each step.
+TABLE III
+INFLUENCEOFTHENUMBER OFSAMPLES.
+1−δ SamplesPRMSE Comp. Time (ms) SR
+0.8 50.17±0.02 9.22±0.3297/100
+0.9 100.17±0.03 10.08±0.3100/100
+0.95 200.19±0.05 10.65±0.3399/100
+0.99 1000.19±0.04 11.42±0.28100/100
+B. Hardware Experiment
+We validate PRMPPI on a Crazyflie 2.1 brushless quadrotor
+with a cable-suspended payload operating in a cluttered indoor
+environment1 as shown in Fig. 1. We use the Lighthouse
+positioning system to measure the 3D position of the drone and
+payload. Notably, the payload has a mass ofm p = 23gwhich
+makes more than50%of the quadrotors mass ofm c = 41.1g
+and, thus, has a considerable effect on its dynamics. In
+experiments, we found that simply using the firmware position
+controllers was not sufficient and resulted in instability.
+To obtain the dynamics model of the quadrotor-payload
+system, we model both rigid bodies as point masses connected
+by a massless inextensible cable, with an acceleration input to
+the droneu∈R 3. We describe the generalized coordinates as
+q= [p x py pz ϕ θ]T wherepdenotes the position of the
+quadrotor andϕandθdenote the azimuth and polar angle of
+the pendulum. We obtain the simplified equations of motion
+via Lagrange’s method, which captures the dominant coupling
+between the vehicle and payload. We note that this is a rather
+simplified model, as it neither considers the nonlinearities in
+the quadrotor control nor any aerodynamic effects on the
+system but we found it to be sufficient for the proposed
+navigation task. Further, we found that there is a considerable
+effect of the generated airflow of the quadrotor (also known
+asdownwash force) on the pendulum dynamics. Since this
+force is difficult to model, we assume the pendulum dynamics
+include linear damping termsβ ϕ ˙ϕandβ θ ˙θwith coefficients to
+be estimated online. We treat the pendulum lengthL= 0.52m
+as unknown and estimate it from a uniform priorU(0.3,0.9).
+The task is to track a square trajectory of length1.5 m
+while satisfying obstacle-avoidance constraints around three
+obstacles{O 1,O 2,O 3}as shown in Fig. 1 and Fig. 4(a).
+Physically, the quadrotor-payload system is able to fly below
+obstacleO 1 and aboveO 2 but only does so when the estimated
+1Video available at https://www.youtube.com/watch?v=xqmjUHMO3MQ
+
+===== PAGE 8/8 =====
+
+8
+length is correct. We report two different settings, one in which
+damping is assumed to be zero (Lonly) and one in which we
+estimateL,β ϕ andβ θ simultaneously. The controller runs at
+30 Hz, and uses the same hyperparameters as in Sec. IV-A3.
+a) Discussion:First, we note that PRMPPI ensures
+constraint satisfaction throughout all runs: no collisions are
+observed, andh(x t)remains nonnegative with small margins
+near tight passages, see Fig. 4(d). Fallbacks to the robust
+trajectory are concentrated aroundO 3, where the simplified
+dynamics and payload coupling make many cost-optimizing
+nominal rollouts infeasible. As online learning progresses
+in the three-parameter setting, the controller exploits tighter
+paths: After the first lap, the drone flies belowO 1 and after the
+second lap starts flying aboveO 2 since the estimated length is
+below60cm. This results in improved tracking performance
+per lap as indicated by the RMSE in Fig. 4(c). In contrast,
+when only estimating the lengthLwithout damping, the
+swinging amplitude is lower than expected which results in
+overestimation of the length as seen in Fig. 4(b). Consequently,
+the quadrotor is not able to take shortcuts which results in a
+worse RMSE. Therefore, we highlight that the performance
+of the proposed combined online parameter estimation and
+control method is naturally limited by the expressivity of
+the model and, thus, needs to be carefully designed. Since
+our models omit several nonlinearities, we do not expect
+the learned parameters to match their true values exactly. In
+practice, however, the simplified dynamics are sufficient to
+keep the true parameters within the support of the belief,
+enabling robot safety despite model mismatch.
+Since the true damping is unknown, we used a broad
+prior ofU(0,0.1)for the damping coefficients. Despite this
+misspecification, SVGD is able to recover and converge to
+a distribution centered around0.15 kg·m 2/s. Although the
+estimated length in the three-parameter setting underestimates
+the true length, it can be seen that the true length is in the
+support of the learned distribution.
+V. CONCLUSIONS ANDFUTUREWORK
+In this paper, we present parameter-robust MPPI, which
+combines an SVGD-based particle filter for online parame-
+ter learning with a controller that simultaneously optimizes
+nominal and robust trajectories. By enforcing a joint chance
+constraint over a receding horizon, our method enables safe
+online parameter learning and improves both performance
+and safety compared to existing baselines. The proposed
+parallel optimization structure proved effective in simulations
+and in hardware experiments on a quadrotor–payload system,
+demonstrating its practicality for real-world robotics. Future
+work will address the belief mismatch noted in Remark 1 and
+the coupling between parameter and state estimation.
+REFERENCES
+[1] X. B. Peng, M. Andrychowicz, W. Zaremba, and P. Abbeel, “Sim-
+to-real transfer of robotic control with dynamics randomization,” in
+international conference on robotics and automation (ICRA). IEEE,
+2018, pp. 3803–3810.
+[2] L. Ljung and T. S ¨oderstr¨om,Theory and practice of recursive identifi-
+cation. MIT press, 1983.
+[3] E. Heiden, C. E. Denniston, D. Millard, F. Ramos, and G. S. Sukhatme,
+“Probabilistic inference of simulation parameters via parallel differen-
+tiable simulation,” inInternational Conference on Robotics and Automa-
+tion (ICRA). IEEE, 2022, pp. 3638–3645.
+[4] L. Barcelos, R. Oliveira, R. Possas, L. Ott, and F. Ramos, “Disco: Double
+likelihood-free inference stochastic control,” inInternational Conference
+on Robotics and Automation (ICRA). IEEE, 2020, pp. 10 969–10 975.
+[5] D. Rohr, N. Lawrance, O. Andersson, and R. Siegwart, “Credible online
+dynamics learning for hybrid uavs,” inInternational Conference on
+Robotics and Automation (ICRA). IEEE, 2023, pp. 1305–1311.
+[6] M. Ekal, K. Albee, B. Coltin, R. Ventura, R. Linares, and D. W.
+Miller, “Online information-aware motion planning with inertial pa-
+rameter learning for robotic free-flyers,” inInternational Conference on
+Intelligent Robots and Systems (IROS), 2021, pp. 8766–8773.
+[7] M. P. Deisenroth, D. Fox, and C. E. Rasmussen, “Gaussian processes
+for data-efficient learning in robotics and control,”IEEE transactions on
+pattern analysis and machine intelligence, vol. 37, no. 2, 2013.
+[8] I. Abraham, A. Handa, N. Ratliff, K. Lowrey, T. D. Murphey, and
+D. Fox, “Model-based generalization under parameter uncertainty using
+path integral control,”IEEE Robotics and Automation Letters, vol. 5,
+no. 2, pp. 2864–2871, 2020.
+[9] L. Barcelos, A. Lambert, R. Oliveira, P. Borges, B. Boots, and F. Ramos,
+“Dual Online Stein Variational Inference for Control and Dynamics,” in
+Proceedings of Robotics: Science and Systems, Virtual, July 2021.
+[10] D. Q. Mayne, M. M. Seron, and S. V . Rakovi ´c, “Robust model predic-
+tive control of constrained linear systems with bounded disturbances,”
+Automatica, vol. 41, no. 2, pp. 219–224, 2005.
+[11] I. M. Mitchell, A. M. Bayen, and C. J. Tomlin, “A time-dependent
+hamilton-jacobi formulation of reachable sets for continuous dynamic
+games,”IEEE Transactions on automatic control, vol. 50, 2005.
+[12] C. Dawson, B. Lowenkamp, D. Goff, and C. Fan, “Learning safe,
+generalizable perception-based hybrid control with certificates,”IEEE
+Robotics and Automation Letters, vol. 7, no. 2, pp. 1904–1911, 2022.
+[13] L. Knoedler, O. So, J. Yin, M. Black, Z. Serlin, P. Tsiotras, J. Alonso-
+Mora, and C. Fan, “Safety on the fly: Constructing robust safety filters
+via policy control barrier functions at runtime,”IEEE Robotics and
+Automation Letters, 2025.
+[14] L. Hewing, K. P. Wabersich, M. Menner, and M. N. Zeilinger, “Learning-
+based model predictive control: Toward safe learning in control,”Annual
+Review of Control, Robotics, and Autonomous Systems, vol. 3, 2020.
+[15] M. Deisenroth and C. E. Rasmussen, “Pilco: A model-based and
+data-efficient approach to policy search,” inProceedings of the 28th
+International Conference on machine learning (ICML-11), 2011.
+[16] L. Hewing, J. Kabzan, and M. N. Zeilinger, “Cautious model predic-
+tive control using gaussian process regression,”IEEE Transactions on
+Control Systems Technology, vol. 28, no. 6, pp. 2736–2743, 2019.
+[17] C. J. Ostafew, A. P. Schoellig, and T. D. Barfoot, “Robust constrained
+learning-based nmpc enabling reliable mobile robot path tracking,”The
+International Journal of Robotics Research, vol. 35, no. 13, 2016.
+[18] B. Mehta, M. Diaz, F. Golemo, C. J. Pal, and L. Paull, “Active domain
+randomization,” inConference on Robot Learning. PMLR, 2020.
+[19] R. Possas, L. Barcelos, R. Oliveira, D. Fox, and F. Ramos, “On-
+line bayessim for combined simulator parameter inference and policy
+improvement,” inInternational Conference on Intelligent Robots and
+Systems (IROS). IEEE, 2020, pp. 5445–5452.
+[20] Z. Wang, O. So, K. Lee, and E. A. Theodorou, “Adaptive risk sensi-
+tive model predictive control with stochastic search,” inLearning for
+Dynamics and Control. PMLR, 2021, pp. 510–522.
+[21] Q. Liu and D. Wang, “Stein variational gradient descent: A general
+purpose bayesian inference algorithm,”Advances in neural information
+processing systems, vol. 29, 2016.
+[22] J. Shi and L. Mackey, “A finite-particle convergence rate for stein vari-
+ational gradient descent,”Advances in Neural Information Processing
+Systems, vol. 36, pp. 26 831–26 844, 2023.
+[23] G. Shafer and V . V ovk, “A tutorial on conformal prediction.”Journal of
+Machine Learning Research, vol. 9, no. 3, 2008.
+[24] G. Williams, A. Aldrich, and E. A. Theodorou, “Model predictive
+path integral control: From theory to parallel computation,”Journal of
+Guidance, Control, and Dynamics, vol. 40, no. 2, pp. 344–357, 2017.
+[25] S. Thrun, W. Burgard, and D. Fox,Probabilistic robotics. Cambridge,
+Mass.: MIT Press, 2005.
+[26] B. W. Silverman,Density estimation for statistics and data analysis.
+Routledge, 2018.
+[27] Z. Yuan, A. W. Hall, S. Zhou, L. Brunke, M. Greeff, J. Panerati, and
+A. P. Schoellig, “Safe-control-gym: A unified benchmark suite for safe
+learning-based control and reinforcement learning in robotics,”IEEE
+Robotics and Automation Letters, vol. 7, no. 4, pp. 11 142–11 149, 2022.

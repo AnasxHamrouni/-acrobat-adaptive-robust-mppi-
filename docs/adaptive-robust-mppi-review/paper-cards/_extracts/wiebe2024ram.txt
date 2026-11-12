@@ -1,0 +1,1216 @@
+
+
+===== PAGE 1/13 =====
+
+Open Source Dual-Purpose Acrobot and Pendubot Platform:
+Benchmarking Control Algorithms for Underactuated Robotics
+Downloaded from: https://research.chalmers.se, 2026-10-27 09:06 UTC
+Citation for the original published paper (version of record):
+Wiebe, F., Kumar, S., Shala, L. et al (2024). Open Source Dual-Purpose Acrobot and Pendubot
+Platform: Benchmarking Control Algorithms for
+Underactuated Robotics. IEEE Robotics and Automation Magazine, 31(2): 113-124.
+http://dx.doi.org/10.1109/MRA.2023.3341257
+N.B. When citing this work, cite the original published paper.
+© 2024 IEEE. Personal use of this material is permitted. Permission from IEEE must be obtained
+for all other uses, in any current or future media, including reprinting/republishing this material for
+advertising or promotional purposes, or reuse of any copyrighted component of this work in other
+works.
+(article starts on next page)
+
+===== PAGE 2/13 =====
+
+113
+JUNE 2024     IEEE ROBOTICS & AUTOMATION MAGAZINE
+This work is licensed under a Creative Commons Attribution 
+4.0 License. For more information, see https://creative 
+commons.org/licenses/by/4.0/
+Recent interest in the control of underactuated robots has surged 
+significantly due to the impressive athletic behaviors shown by 
+robots developed by, e.g., Boston Dynamics (https://www.
+bostondynamics.com), Agility Robotics (https://agility  
+robotics.com/robots), and the Massachusetts Institute of Tech-
+nology [1]. This gives rise to the need for canonical robotic 
+hardware setups for studying underactuation and comparing 
+learning and control algorithms for their performance and 
+robustness. Similar to OpenAIGym [ 2] and Stable Baselines 
+[3], which provide simulated benchmarking environments 
+and baselines for reinforcement learning algo-
+rithms, there is a need for benchmarking 
+learning and control methods on real canon-
+ical hardware setups. To encourage repro-
+ducibility in robotics and artificial 
+intelligence research, these hardware set-
+ups should be affordable and easy to 
+manufacture with off-the-shelf compo-
+nents, and the accompanying software 
+should be open source. Acrobots and pen-
+dubots are classical textbook examples of 
+canonical underactuated systems with strong 
+nonlinear dynamics, and their swing-up and upright 
+balancing is considered a challenging control problem, especial-
+ly on real hardware.
+Benchmarking Control Algorithms for Underactuated Robotics
+Digital Object Identifier 10.1109/MRA.2023.3341257 
+Date of publication 28 December 2023; date of current version 14 June 2024.
+Open Source  
+Dual-Purpose 
+Acrobot and 
+Pendubot Platform
+By Felix Wiebe , Shivesh Kumar ,  
+Lasse J. Shala, Shubham Vyas ,  
+Mahdi Javadi , and Frank Kirchner
+©SHUTTERSTOCK.COM/SWKSTOCK
+R-ARTICLE
+
+===== PAGE 3/13 =====
+
+IEEE ROBOTICS & AUTOMATION MAGAZINE     JUNE 2024
+114
+INTRODUCTION
+MOTIVATION
+This article presents an open source and low-cost test bench 
+for validating, comparing, and benchmarking the perfor -
+mance of control algorithms for underactuated robots with 
+strong nonlinear dynamics. It introduces 
+a double-pendulum platform built using 
+two off-the-shelf quasi-direct drives 
+(QDDs). Due to the low friction and high 
+mechanical transparency offered by 
+QDDs, one of the actuators can be kept 
+passive and used as an encoder so that 
+the system can be operated as a double 
+pendulum, a pendubot, or an acrobot 
+without changing the hardware. Using 
+the proposed platform, trajectory optimi-
+zation and control algorithms for the 
+swing-up and upright stabilization of the 
+acrobot and pendubot systems are com -
+pared and benchmarked. We show that, 
+by considering simple variations of the 
+design, the difficulty of the control prob-
+lem can be varied, giving researchers an 
+opportunity for showing the robustness 
+of their control algorithms. We demonstrate the transfer of 
+one exemplary controller from simulation to real hardware, 
+with successful swing-ups on the pendubot and acrobot.
+RELATED WORK
+The acrobot is an underactuated robotic system inspired by a 
+gymnastic acrobat and was first introduced in [ 4]. Following 
+this, a large body of research on the dynamics and control of 
+such systems was carried out. However, over the years, 
+works carried out experimentally have been few and far 
+between in comparison to theoretical work demonstrated 
+only in simulation. The earliest work on balancing an experi-
+mental acrobot at the topmost position and other unstable 
+equilibrium points can be seen in [ 5], where a (single-input) 
+pseudolinearizing controller was used for the balancing task. 
+Along with this, a region of attraction (ROA) analysis was 
+performed for the given controller. The initial problem of 
+swing-up and balance for the acrobot was formulated and 
+demonstrated on a real system in [6], where partial feedback 
+linearization (PFL) and energy-based control were used to 
+perform the swing-up while a linear quadratic regulator 
+(LQR) was used to balance at the top. A first comparative 
+study on balancing controllers was carried out in [ 7] with 
+both theoretical ROA analysis and experimental validation 
+along with introducing an additional balancing controller. 
+Following this, an energy-based swing-up designed using 
+Lyapunov stability theory with LQR for top stabilization was 
+showcased in experiments in [ 8]. In recent works, sums-of-
+squares (SOS)-based methods have been used to synthesize 
+robust controllers for swing-up trajectory tracking and top 
+balancing [9]. Furthermore, online trajectory planning for 
+the swing-up and balance task using model predictive con -
+trol (MPC) with particle swarm optimization was demon -
+strated on a physical system in [ 10]. Recently, for the first 
+time, both swing-up and balancing were achieved with a sin-
+gle controller using the stable manifold approach [11]. It is 
+interesting to note that all experimental implementations of 
+the acrobot mount the actuator at the 
+base link, and a transmission is used for 
+actuating the second joint in order to 
+minimize moving inertia. For the pen -
+dubot system, which, in contrast to the 
+Acrobot, has the first joint actuated, a 
+larger body of research can be found 
+for experimental results (e.g., [ 12] and 
+[13]). Due to mechanical design and 
+control complexity, all reported plat -
+forms in the literature were constructed 
+for a single purpose, either a pendubot 
+or an acrobot. Only a recent parallel 
+development showed a system that 
+could potentially be used as a testbed 
+for both the pendubot and acrobot [ 14]. 
+The system is provided with open 
+source MATLAB code. However, the 
+system is complex to construct due to 
+the use of belt transmissions, and the provided software 
+requires a MATLAB license, which increases the accessi -
+bility barrier. Until now, a fully open source test platform 
+for acrobot/pendubot-type systems with direct joint actua -
+tion was not available.
+MECHATRONIC SYSTEM DESIGN
+This section presents the mechatronic system design of the 
+dual-purpose acrobot-pendubot hardware.
+MECHANICAL DESIGN
+The mechanical design (see Figure 1 ) consists of a shoulder 
+motor mounting bracket made of folded aluminum and two 
+lightweight links that are made of laser-cut 1-mm-thick 
+sandwich aluminum plates with a laminate of 15-mm poly -
+vinyl chloride rigid foam board (Airex) in between. By 
+using sandwich materials, the weight of the pendulum arms 
+can be kept very low in relation to the drives and the end-
+effector weight. The end of the first link contains the elbow 
+motor housing, and the end of the second link mounts the 
+weight of 0.5 kg. Two variations of both links (0.2 and  
+0.3 m long) are manufactured, which allows changing the 
+complexity of the control problem. Since the used motors do 
+not provide a hollow shaft, a cabling guide is mounted to 
+the first link in the opposite direction to prevent the windup 
+of the cables.
+ELECTRONICS AND PROCESSING ARCHITECTURE
+Both the shoulder and elbow actuators consist of off-the-shelf 
+AK80-6 QDDs from T-Motor (https://store.tmotor.com/
+goods.php?id=981) with a gear ratio of 6:1, maximum speed 
+“
+ACROBOTS AND 
+PENDUBOTS 
+ARE CLASSICAL 
+TEXTBOOK EXAMPLES 
+OF CANONICAL 
+UNDERACTUATED 
+SYSTEMS WITH STRONG 
+NONLINEAR DYNAMICS.
+„
+
+===== PAGE 4/13 =====
+
+115
+JUNE 2024     IEEE ROBOTICS & AUTOMATION MAGAZINE
+of .,38 22 rad/s 1-  maximum continuous torque of 6 N∙m, and 
+peak torque of 12 N∙m. The low friction offered by these 
+motors enables chaotic dynamics in the system, which is 
+interesting for control purposes [see Figure 1(b)  for its free 
+fall]. The two motors communicate with a standard Intel 
+Core-i7 PC via a controller area network (CAN)–USB 2.0 
+interface from ESD. The setup allows real-time position, 
+velocity, and torque control, with a control frequency of  
+1 kHz with Python on a standard PC. The power supply used 
+is EA-PS 9032-40 from Elektro-Automatik, which can pro -
+vide a maximum voltage of 36 V and 48 A of current. A 
+capacitor bank of 10 single 2.7-V/400-F capacitor cells con -
+nected in series, resulting a total capacity of 40 F, is wired in 
+parallel to the motor to protect the power supply from back 
+electromotive force. An emergency stop button, which dis -
+connects the actuator from the power supply and capacitor, is 
+also integrated as an additional safety measure. A schematic 
+of the setup can be found in Figure 2.
+METHODOLOGY
+This section gives an overview of the mathematical modeling 
+of the double pendulum, the identification of the dynamic 
+Lab Computer
+(Ubuntu 20)
+Power Supply
+Emergency
+Switch
+Ground
++24 V
+USB USB/CAN
+Transceiver
+Relay (Song
+Chuan 987-
+1AHC 24 V)
+Actuator
+(T-Motor AK80–6)
+Actuator
+(T-Motor AK80–6)
+CAN
+FIGURE 2. The mechatronic system design of the dual-purpose double pendulum.
+(c)
+(d)
+(e)(a) (b)
+FIGURE 1. The double-pendulum test bench. (a) The hardware setup. (b) A long-exposure shot of the free-falling double pendulum. 
+The use as (c) a fully actuated double pendulum, (d) an acrobot, and (e) a pendubot by selectively activating only the needed motor(s) 
+(colored in red).
+
+===== PAGE 5/13 =====
+
+IEEE ROBOTICS & AUTOMATION MAGAZINE     JUNE 2024
+116
+parameters, and the methods used for controlling the double 
+pendulum as an acrobot and a pendubot.
+DYNAMICS
+We model the dynamics of the double pendulum with 15 
+parameters, which include eight link parameters, namely, 
+masses (m1, m2), lengths (l1, l2), centers of mass (r1, r2), and 
+inertias (I1, I2), for the two links and six actuator parameters, 
+namely, motor inertia () ,Ir  gear ratio ( gr), coulomb friction 
+(, ),ccff12  viscous friction (b1, b2) for the two joints (we found 
+that the friction parameters for two actuators of the same type 
+can be different due to manufacturing differences), and gravi-
+ty (g). The generalized coordinates (, )q qq T12=  are the joint 
+angles measured from the free-hanging position. The state 
+vector of the system contains the coordinates and their time 
+derivatives: (, ).xq q
+. T=  The torques applied by the actuators 
+are (, ).u uu12=  The equations of motion of a dynamical sys-
+tem can be written as
+ (, )xf xu
+.
+=  (1)
+ 
+() (( ,) () () )
+.q
+Mq Du Cq qq Gq Fq
+.
+.. .1=
+-+ --= G  (2)
+The dynamic matrices ,, ,,MC GF  and D  that we use to 
+describe our double-pendulum test bench can be found in the 
+supplementary material available at https://www.doi.
+org/10.1109/MRA.2023.3341257.
+SYSTEM IDENTIFICATION
+For the identification of the 15 model parameters, we fix the 
+natural, provided, and easily measurable parameters ,, ,gg lr 1  
+and l2. The equations of motion are then linear in the follow-
+ing (composed) model parameters:
+ ,, ,,, ,,,, .mr mr m III bb ccrf f11 22 2121 21 2  (3)
+By executing excitation trajectories on real hardware, data 
+tuples of the form (, ,, )qq qu
+.. .
+ can be recorded. For finding the 
+best system parameters, one can make use of the fact that the 
+dynamic matrices ,, ,MC G  and F are linear in the parameters 
+in (3) and perform a least-squares optimization for the equa -
+tions of motion on the recorded data.
+BALANCING WITH LQR
+The LQR controller is a well-established and widespread 
+optimal controller that acts on a linear system xA xB u
+.
+=+  
+and an objective that is specified by a quadratic instantaneous 
+cost function xQ xu RuJ TT=+  with the symmetric and 
+positive definite matrices QQ 0T *=  and .RR 0T (=  This 
+allows for reducing the Hamilton–Jacobi–Bellman equation 
+to the algebraic Riccati equation, for which good numerical 
+solvers exist. Its solution is the optimal cost-to-go matrix S , 
+from which the optimal policy can be inferred:
+ () .ux RB Sx KxT1=- =--  (4)
+In order to use an LQR controller for stabilizing the dou -
+ble pendulum on the top, the dynamics have to be linearized 
+around the top position [, ,,]x 000d r=  and [, ],u 00d =  and 
+the state and actuation have to be expressed in relative coordi-
+nates ,.xx uuxu dd=- =-uu
+For the double pendulum with LQR control, xd  repre -
+sents a stable fixed point, and the ROA B around that fixed 
+point describes the set of initial states for which xx d"  as 
+.t " 3  Direct computation of this set is often not possible. 
+However, it can be estimated by considering the sublevel set 
+of a Lyapunov function () .xV  When using LQR to stabilize 
+the system around ,x*  the cost to go can serve as a quadratic 
+Lyapunov function. In this case, the estimated ROA can be 
+written as |,xx SxB Test # t= " ,  where t is a scalar that 
+can be estimated using either probabilistic or optimization-
+based methods.
+TRAJECTORY OPTIMIZATION WITH ITERATIVE LQR
+Iterative LQR (iLQR) [ 15] is an extension of LQR to non -
+linear dynamics. The LQR uses fixed-point linearized 
+dynamics for the entire state space and hence is useful 
+only as long as the linearization error is small. In contrast 
+to LQR, iLQR linearizes the dynamics for every given 
+state at each time step and can deal with nonlinear dynam -
+ics at the cost of being able to optimize only over a finite 
+time horizon.
+As a trajectory optimization method, iLQR solves the fol-
+lowing optimization problem:
+ 
+()
+(, )
+min xQ xx Qx uR u
+xx ufsubject to
+,, ,uu u N
+T fN i
+T i i
+T i
+i
+N
+ii i
+0
+1
+1d iscrete
+N01 1
+++
+=
+f =
+-
++
+-
+/
+ 
+(5)
+where a start state x0  is set beforehand. Here, ,Q f  Q, 
+and R are cost matrices penalizing the final state, inter -
+mediate states, and control input, respectively; f discrete  
+is the discretization of the system dynamics in (1) . 
+Again, x and u  can also be expressed in relative coordi -
+nates ,.xuuu
+TRAJECTORY STABILIZATION CONTROLLERS
+TIME-VARYING LQR
+Time-varying LQR (TVLQR) is another extension of the reg-
+ular LQR algorithm and can be used to stabilize a nominal 
+trajectory [( ), () ].xu ttdd  For this, LQR formalization is used 
+for time-varying linear dynamics,
+ () (( )) () (( ))xA xx Bu utt tt
+. dd=- +-  (6)
+which requires linearizing (1)  at all steps around 
+[( ), () ].xu ttdd  This results in the optimal policy at time t:
+ (, )( )( () ).ux uK xxtt tdd=- -  (7)
+
+===== PAGE 6/13 =====
+
+117
+JUNE 2024     IEEE ROBOTICS & AUTOMATION MAGAZINE
+iLQR WITH RICCATI GAINS
+During the iLQR optimization process, 
+the trajectory is altered with Riccati gain 
+matrices. During the execution, these 
+Riccati gains can be used to stabilize the 
+trajectory, as discussed in [16].
+iLQR MPC STABILIZATION
+iLQR is a shooting method and thus has 
+the property that all trajectories during 
+the optimization process are physically 
+feasible, so, even when stopped before 
+convergence, the solution is not inconsis-
+tent. This has the advantage that iLQR 
+can be used in an MPC ansatz. For this, 
+the optimization is performed online, and 
+at every time step, the first control input u0  is executed. For 
+the next time step, the previous solution is used to warm start 
+the next optimization step. For stabilizing a nominal trajecto-
+ry, the iLQR optimization problem (5) is solved with time-
+varying desired states ()xx tdd=  and inputs () .uu tdd=
+POLICY-BASED CONTROLLERS
+iLQR MPC (FREE)
+The iLQR MPC method can also solve the full optimization 
+problem online without a nominal trajectory. For this, the 
+optimization problem is solved with a fixed goal state .xd
+PFL
+PFL [6] is a classical method from control theory. With PFL, 
+it is possible to provoke a linear response in both joints of the 
+double pendulum even if operated as a pendubot or an acro -
+bot. For an intuition of its functionality, consider the lower 
+part of (2)  for the acrobot () .u 01 /  The unactuated upper 
+part of the vector equation can be solved for the acceleration 
+q1p  and then plugged into the lower part of the equation. The 
+control input u2 can now be designed as proportional deriva-
+tive control with an energy term,
+ () () ()xuk qq kq kE Eqp
+d
+de d22 2 21=- -- +-oo  (8)
+with the desired configuration qd
+2  of the second link, the total 
+energy E, the desired total energy E d, and the gain parame -
+ters ,,kkpd  and k e. This method is called collocated PFL. 
+Similarly, it is also possible to eliminate q2p  instead of q1p  
+from the equations, which is called noncollocated PFL. PFL 
+for the pendubot can be done in the same way. The collocated 
+control law in this case reads
+ () () () .xuk qq kq kE Eqp
+d
+de d11 1 12=- -- +-oo  (9)
+CONTROLLER COMPARISON
+This section explains how the design parameters were cho -
+sen, states the results from the dynamic system identification, 
+introduces the controller robustness cri -
+teria, and presents the results of the con-
+troller comparison.
+SYSTEM DESIGN
+Our double-pendulum setup allows the 
+use of different link lengths l1 and l 2. 
+Under the assumption that the acrobot 
+and pendubot each benefit from differ -
+ent ratios of link lengths, we aimed to 
+find two designs, one tailored to the 
+acrobot and the other to the pendubot 
+configuration. In the following, we con -
+sider the closed-loop dynamics of the 
+system under LQR control and focus on 
+the volume of the ROA associated to 
+the fixed point of the upright pose. Link lengths l 1 and l 2 
+have been determined by employing a design optimization 
+similar to the one introduced in [ 17], with the only differ -
+ence being that the ROA estimation was carried out using 
+SOS optimization.
+During the optimization, the masses were kept con -
+stant (. m),mm 0612==  and we assumed point masses 
+(, ,,) .rl rl Im lI ml11 22 11 1
+2 22 2
+2== ==  The LQR control 
+weights, the Q and R matrices, were set to unit matrices. We 
+searched for lengths between 0.2 and 0.3 m to ensure that we 
+could actually construct and operate the hardware.
+The optimizations resulted in two designs, D1  and .D2  
+Design D1  was optimized for the pendubot and features 
+a longer first link (. ,. ),ll 03 02m12==  while D2  was 
+optimized for the acrobot and has switched link lengths 
+(. ,. ).ll 02 03 m12==  The left-hand side of Figure 3 shows 
+the volume of Best  for the acrobot [Figure 3(a)] and pendubot 
+[Figure 3(c)] as a function of the design variables l 1 and l 2. 
+The right-hand side shows slices of the estimated ROA of each 
+model in the q1-versus-q2 plane (for )qq 012==oo  for the acro-
+bot [Figure 3(b)] and pendubot [Figure 3(d)]. Recall that every 
+initial state that lies inside the ellipse belongs to the estimated 
+ROA, for which the closed-loop dynamics will bring the sys-
+tem back to the upright pose. Hence, a larger (projected) ROA 
+is associated with greater robustness with respect to off-nom-
+inal initial states.
+One can see on the right-hand side of Figure 3  that the 
+volume of the estimated ROA of the closed-loop dynam -
+ics of the top LQR Best  of D2  is larger than that of D1  
+for the acrobot configuration (1.2 versus .· ),231 0 4-  while 
+the converse holds for the pendubot (0.014 versus 0.037). 
+Note that even though the ROA of the D2  acrobot is larger 
+than that of the D1  pendubot, the estimated ROA of the 
+latter has a larger minor axis (0.014 versus 0.021), which 
+allows more evenly distributed perturbations around the 
+fixed point.
+SYSTEM IDENTIFICATION
+For the system identification, we recorded the data of multi -
+ple excitation trajectories with a combined length of about 
+“
+WHEN TRANSFERRING 
+CONTROLLERS FROM 
+SIMULATION TO REAL 
+HARDWARE, MANY 
+EFFECTS THAT ARE NOT 
+PRESENT IN SIMULATION 
+MAY INFLUENCE THE 
+BEHAVIOR.
+„
+
+===== PAGE 7/13 =====
+
+IEEE ROBOTICS & AUTOMATION MAGAZINE     JUNE 2024
+118
+4 min on both designs of the real double-pendulum hardware. 
+We identified the parameters in Table 1  with a least-squares 
+optimization, with a root-mean-square error (RMSE) of 
+.02RMSE .xD  N∙m in (2) over all data points for both models. 
+The viscous and coulomb friction parameters of the motors 
+were determined by separate measurements with the individu-
+al motors. We set r1 = l1 after identifying the parameters to list 
+separate values for m1 and r1.
+ROBUSTNESS CRITERIA
+When transferring controllers from simulation to real hard -
+ware, many effects that are not present in simulation may 
+influence the behavior. Often, it is the case that controllers 
+are tuned in simulation and capable of high-quality perfor -
+mances, while in real system experiments, they fail to 
+FIGURE 3. The ROA volume as a function of design parameters l 1 and l2 and associated ROA projections of two design variations, D1  
+(blue) and D2  (red). The (a) acrobot ROA volume, (b) acrobot ROA ellipse, (c) pendubot ROA volume, and (d) pendubot ROA ellipse.
+0.1
+0.1
+0.15
+0.2
+0.25
+0.3
+0.35
+0.4
+0.15 0.25
+l2 (m)
+l1 (m)
+0.350.2 0.3 0.4 2.8
+–0.6
+–0.4
+–0.2
+0
+0.2
+0.4
+0.6
+3
+q1
+q2
+3.2 3.4 3.6
+3
+–0.15
+–0.1
+–0.05
+0
+0.05
+0.1
+0.15
+3.1
+q1
+q2
+3.2 3.3
+1
+2
+3
+4
+0.1
+0.1
+0.15
+0.2
+0.25
+0.3
+0.35
+0.4
+0.15 0.25
+l2 (m)
+(d)(c)
+(b)(a)
+l1 (m)
+0.350.2 0.3 0.4
+0.02
+0.04
+0.06
+0.08
+l1 = 0.3, l2 = 0.2
+l1 = 0.2, l2 = 0.3
+l1 = 0.3, l2 = 0.2
+l1 = 0.2, l2 = 0.3
+PARAMETER MODEL M 1 MODEL M 2
+Mass m (kg) (0.55, 0.6) (0.64, 0.56)
+Length l (m) (0.3, 0.2) (0.2, 0.3)
+Center of mass r (m) (0.3, 0.183) (0.2, 0.32)
+Inertia I (kg/m2) (0.053, 0.024) (0.027, 0.054)
+Motor inertia Ir (kg/m2) .62 91 0· 5- .99 41 0· 5-
+Gear ratio gr 6 6
+Gravity g (m/s-2) 9.81 9.81
+Viscous friction b (kg/m/s) (0.001, 0.001) (0.001, 0.001)
+Coulomb friction cf  (N∙m) (0.093, 0.077) (0.093, 0.077)
+TABLE 1. The model parameters.
+
+===== PAGE 8/13 =====
+
+119
+JUNE 2024     IEEE ROBOTICS & AUTOMATION MAGAZINE
+achieve the desired results. This phenomenon is commonly 
+referred to as the simulation-reality gap. In order to study the 
+transferability of controllers, we conduct robustness tests in 
+simulation. The robustness tests quantify how well the con -
+trollers perform under the following conditions:
+1) Model inaccuracies: The model parameters that have been 
+determined with system identification, as described in 
+the “System Identification” section, will never be per -
+fectly accurate. To assess inaccuracies in these parame-
+ters, we vary the independent model parameters from (3)  
+one at the time in the simulator while using the original 
+model parameters in the controller. The parameters 
+,, ,,mr mr mI Iand11 22 21 2  are varied between 75% and 
+125% of their identified values; viscous frictions are varied 
+between –0.1 and 0.1 kg/m/s, the coulomb friction 
+between –0.2 and 0.2 N∙m, and the motor inertia between 
+0 and  .10 kg/m42-
+2) Measurement noise: The controllers’ outputs depend on 
+the measured system state. In the case of the QDDs, the 
+online velocity measurements are noisy. Hence, it is 
+important for the transferability that a controller can han-
+dle at least this amount of noise in the measured data. For 
+testing the robustness, Gaussian noise with standard devia-
+tions between 0 and 0.5 m/s is added to the velocity mea-
+surements. The controllers are tested with and without a 
+low-pass noise filter.
+3) Torque noise: Not only are the measurements noisy but the 
+torque that the controller outputs is not always exactly the 
+desired value. During this test, Gaussian noise with stan-
+dard deviations in the range from 0 to 2 N∙m is added to 
+the applied motor torque.
+4) Torque response: The requested torque of the controller 
+will in general not be constant but change during the exe-
+cution. The motor, however, is sometimes not able to 
+react immediately to large torque changes and will 
+instead overshoot or undershoot the desired value. This 
+behavior is modeled by applying the torque x =
+()ktt 11 resp desxx x+---  instead of the desired torque 
+.desx  Here, t 1x -  is the applied motor torque from the last 
+time step, and kresp is the factor that scales the responsive-
+ness. For the tests, kresp is varied between 0.1 and 2.
+5) Time delay: When operating on a real system, there will 
+always be time delays due to communication and reaction 
+times. For the evaluation, the measurement results are arti-
+ficially delayed for 0 to 0.04 s.
+For all the above comparisons, the parameters are varied in 
+N = 21 steps, and for each case, it is tested whether the controller 
+is still able to perform a swing-up and reach the final state with 
+an accuracy of (. ,. ,. ,. )01 01 05 05f =  in the four state dimen-
+sions. For the nondeterministic noise tests, 10 simulations were 
+conducted for each parameter, and the controller had to have 
+at least a 50% success rate to be considered successful. The 
+ranges of the friction parameters ,, ,bb c f12 1  and c f2  extend to 
+negative values because during real system experiments, we 
+use friction compensation on both motors. A negative value 
+tests the situation where the friction is overcompensated.
+CONTROLLER SETUP
+We tested the following controllers for the pendubot and 
+acrobot: 1) TVLQR, 2) iLQR MPC (trajectory stabilization), 
+3) iLQR with Riccati gains, 4) iLQR MPC (free), and 5) col-
+located PFL.
+For the trajectory stabilization methods, the nominal tra -
+jectory was computed with iLQR. The trajectory consists of 
+N = 6,000 time steps, with a step size of ..t 0 001d =  As we 
+intend to compensate the friction in the motors during the 
+experiments, the friction coefficients were set to zero for the 
+trajectory optimization. The cost parameters for the trajec -
+tory optimization as well as all parameters of the controllers 
+can be found in the supplementary material. The parameters 
+for the LQR and PFL controllers as well as the iLQR trajec -
+tory optimization for the acrobot have been obtained with a 
+covariance matrix adaptation evolution strategy [18] parameter 
+search, with the objective to reach the upright position as close 
+as possible. The swing-up trajectory with iLQR computed for 
+the acrobot is visualized in Figure 4. As the PFL controller is 
+not able to stabilize the double pendulum, it is combined with 
+an LQR controller, which takes over when the cost to go falls 
+below a specified value of 15.
+ROBUSTNESS RESULTS
+We conducted robustness tests for all the controllers on both 
+system designs for the acrobot and pendubot. All the results 
+are listed in Table 2, where the listed numbers are the number 
+of successful swing-up attempts out of 21 variations in each 
+category. From the swing-up attempts in each category, we 
+(a) (b) (c) (d) (e) (f)
+FIGURE 4. The swing-up trajectory for the acrobot: (a) t = 0.02 s, (b) t = 1 .76 s, (c) t = 2.54 s, (d) t = 3.24 s, (e) t = 3.92 s, and (f) t = 5.3 s.
+
+===== PAGE 9/13 =====
+
+IEEE ROBOTICS & AUTOMATION MAGAZINE     JUNE 2024
+120
+0
+Pendubot Score Acrobot Score
+0.5
+1
+0
+0.5
+1
+(a) (b) (c) (d) (e)
+M1 M2 M1 M2 M1 M2 M1 M2 M1 M2
+Model q˙Noise t Noise t Response Delay
+FIGURE 5. The success scores of the robustness tests for all the controllers applied to the acrobot and pendubot: (a) TVLQR, (b) iLQR 
+(stab), (c) iLQR (Riccati), (d) iLQR (free), and (e) PFL.
+m1r1 m2r2 m2 I1 I2 IR b1 b2 cf1 cf2 q.
+noise q.
+noise (FILTERED) xnoise xresp DELAY TOTAL
+M 1  acrobot 382
+TVLQR 6 6 2 2 1 5 1 2 1 2 6 5 18 19 8 84
+iLQR (stab) 13 8 14 17 19 21 9 19 1 14 8 8 7 20 13 191
+iLQR (Riccati) 1 3 1 1 1 4 1 2 1 3 6 5 10 19 3 61
+iLQR (free) 1 1 1 1 1 1 2 1 3 1 1 1 1 1 3 20
+PFL 3 1 1 2 2 2 1 1 1 2 1 1 1 2 5 26
+M 2  acrobot 634
+TVLQR 11 1 1 12 1 4 1 8 3 13 8 8 21 21 7 120
+iLQR (stab) 15 10 16 21 16 21 14 21 9 18 12 11 14 19 16 233
+iLQR (Riccati) 1 1 1 1 1 1 1 2 1 3 8 8 13 17 2 61
+iLQR (free) 1 1 1 1 1 2 1 1 1 1 1 1 1 1 3 18
+PFL 14 9 14 19 17 19 10 11 1 9 16 15 21 20 7 202
+M 1  pendubot 861
+TVLQR 21 18 18 21 21 18 21 7 21 5 21 21 21 21 17 272
+iLQR (stab) 21 15 16 21 17 14 21 7 21 6 8 8 15 20 15 225
+iLQR (Riccati) 4 2 2 5 2 2 1 1 2 1 21 21 14 21 7 106
+iLQR (free) 1 1 1 1 2 1 1 1 1 2 1 1 1 1 3 19
+PFL 19 16 16 18 16 20 19 3 21 11 16 15 19 19 11 239
+M 2  pendubot 827
+TVLQR 19 18 17 21 17 17 17 3 16 1 21 21 21 20 15 244
+iLQR (stab) 21 15 16 21 17 16 21 10 21 12 4 4 5 15 11 209
+iLQR (Riccati) 16 3 2 14 3 3 3 1 5 3 21 21 21 21 8 145
+iLQR (free) 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3 17
+PFL 18 12 12 21 14 15 14 2 15 8 13 14 21 19 14 212
+Listed is the number of successful swing-ups out of 21 variations of the quantity in the header.
+TABLE 2. The results of the robustness tests conducted in simulation.
+
+===== PAGE 10/13 =====
+
+121
+JUNE 2024     IEEE ROBOTICS & AUTOMATION MAGAZINE
+computed a success score, which is the percentage of success-
+ful swing-up motions of all tested error variations. Figure 5  
+describes the success scores for both the acrobot and pen -
+dubot results and for both models in histograms.
+As an example, the results for the robustness of the iLQR 
+MPC (trajectory stabilization) controller for the acrobot 
+swing-up with model M 1  are presented in Figure 6. In addi-
+tion to the Boolean success criterion, the figure shows the 
+relative cost increase in the controller’s cost function. The 
+first two rows show modeling errors, and as expected, the cost 
+increases when the controller acts on model parameters that 
+do not match the parameters used for the simulation. It can be 
+observed that the iLQR (stab) controller can deal with changes 
+in the motor inertia I r, the inertias I 1 and I2, and the viscous 
+friction b2 in the second joint. The robustness to changes in 
+,, ,,mr mr mb11 22 21  and c f 2  is a little worse. Most critical are 
+changes in ,c f1  where small deviations from the correct value 
+prevent a successful swing-up. This is not surprising, as the 
+acrobot cannot directly compensate for the friction in the first 
+joint, and that friction makes dynamic motions at low veloci-
+ties more difficult. The same controller on the pendubot can 
+deal well with changes in c f1  but not so well with changes in 
+c f2  (all 21 variations of c f1  were successful; see Table 2).
+When comparing the performance of all the controllers, it 
+can be observed that the iLQR (stab) controller achieved the 
+most successful swing-ups on the acrobot configurations ( :M 1  
+191, :M 2  233 out of 315 total attempts), while on the pendubot 
+configurations, the TVLQR controller was most successful 
+0.0 0.5
+0.15
+0 0.2
+Noise /sigma.0 (m/s)
+(b)
+q˙ Noise
+(c) (d)
+/tau.0 Noise
+(e) /tau.0 Response(f)
+Dela
+y
+0.4
+0.20
+0.04 0.05 0.060.6 0.7
+1 0
+2.5
+5
+0
+0
+1
+2
+3
+4
+5
+2.5
+5
+0
+2.5
+5
+0
+2.5
+5
+0
+2.5
+5
+0
+2.5
+5
+(a)
+Model
+Relative Cost
+Relative Cost
+0 0.2
+Noise /sigma.0 (m/s)
+0.40
+1
+2
+3
+4
+5Relative Cost
+01 0.5
+Noise /sigma.0 (N·m)
+1.5 20
+1
+2
+3
+4
+5Relative Cost
+01 0.5
+Responsiveness Factor
+1.5 2
+0
+1
+2
+3
+4
+5Relative Cost
+0 0.020.01
+Time Delay (s)
+0.03 0.04
+00
+(g)
+Successful (%)20
+40
+60
+80
+100
+1
+2
+3
+4
+5Relative Cost
+0
+2.5
+5
+1.25
+0.00005
+lr m2
+m1r1
+0.1 0.125
+m2r2
+0.02 0.025 0.03
+l2
+–0.1 0 0.1
+b2
+l1
+–0.1 0 0.1 0
+2.5
+5
+–0.2 0 0.2
+b1 Cf1
+0
+2.5
+5
+–0.2 0 0.2
+Cf2
+0.00010
+FIGURE 6. The robustness to model errors, noise, responsiveness, and delay for the iLQR MPC (trajectory stabilization) controller on 
+the acrobot with model M 1  and the trajectory from Figure 4. The dashed gray lines in the model parameter variations (the top two 
+lines) indicate the parameters that the controller uses in its internal model. The model parameters are varied on the x-axis, and the 
+y-axis shows the increase in cost relative to the cost with unperturbed model parameters. A green background means that the swing-up 
+was successful, while a red background means the swing-up failed. Similarly, the noise responsiveness and delay plots show the cost 
+increase and success for the varying noise, responsiveness factor, and delay time. The bottom right is a histogram of the percentages of 
+successful swing-up simulations for each category. The (a) model parameter variations, (b) qo noise, (c) qo noise (low pass), (d) v  noise, 
+(e) v  response, (f) delay , and (g) robustness criteria.
+
+===== PAGE 11/13 =====
+
+IEEE ROBOTICS & AUTOMATION MAGAZINE     JUNE 2024
+122
+( :M 1  272, :M 2  244). iLQR (Riccati) receives decent results 
+on the pendubot configurations ( :M 1  106, :M 2  145), with the 
+good robustness to noise and responsiveness but less robust -
+ness to modeling errors and delay. On the acrobot configura-
+tion, iLQR (Riccati) scores only 61 successful swing-ups in both 
+configurations. With at most 20 successful swing-ups across all 
+categories in each configuration, iLQR (free) showed to be very 
+sensitive to all kinds of errors, perturbations, or noise. The PFL 
+controller showed little robustness on the M 1  acrobot configu-
+ration but performed well in all other configurations (Acrobot—
+:M 1  26, :M 2  202; Pendubot— :M 1  239, :M 2  212).
+The robustness results can also be used to quantify the dif-
+ficulty of the swing-up task on the different configurations. 
+Summing up all the scores on the acrobot configurations 
+yields 382 successful swing-ups on model M 1  and 634 on 
+model ,M 2  clearly indicating that the swing-up task on the 
+acrobot with the longer second link ( )M 2  is easier than when 
+the link lengths are reversed ( ).M 1  This is consistent with the 
+ROA analysis that was used during the system design in the 
+“System Design” section. In the case of the pendubot, there 
+are 861 successful swing-ups on the M 1  model and 827 on 
+the M 2  model. This confirms that for the pendubot, the M 1  
+model poses the easier task and that the difference in difficulty 
+is less significant, as was the case when comparing the ROAs 
+of the pendubot LQR controller.
+EXPERIMENTS
+SETUP
+The QDDs from T-Motor pose some challenges to the control 
+algorithms, due to the presence of noise in velocity measure-
+ments with standard deviations of .00 5 s
+rad
+q
+.
+v =  and torque 
+noise with .00 5v =x  N∙m. The torque response factor k resp 
+ranges between 0.4 and 0.9. The operating delay lies between 
+0.005 and 0.01 s. To achieve more 
+dynamical motions, we used friction 
+compensation in both motors for the 
+acrobot and in the passive motor for 
+the pendubot.
+ACROBOT RESULTS
+For the acrobot swing-up, we tested the 
+TVLQR controller to stabilize the 
+iLQR trajectory on model .M 2  The 
+results are displayed in Figure 7(a) , 
+where the colored dashed lines show 
+the nominal trajectory that the 
+TVLQR controller is supposed to sta -
+bilize and the solid lines show the 
+actual measured positions, velocities, 
+and torques. The controller tracks the 
+trajectory well except for the final part, 
+which is the most challenging, as the 
+high velocities in this phase cause 
+vibrations in the system. Due to the 
+imperfect final phase, we tested the 
+stabilization with LQR in a separate 
+experiment. The LQR controller is able 
+to stabilize the acrobot, and the con -
+troller is able to recover from relatively 
+large state deviations, as pictured 
+in Figure 7(c).
+PENDUBOT RESULTS
+Based on the robustness tests in the 
+“Controller Comparison ” section, the 
+most robust controller for the pendubot 
+with model M 1  is the TVLQR con -
+troller. For the experiment, we com -
+bined the TVLQR controller with an 
+LQR controller for the stabilization 
+after the swing-up. The TVLQR con -
+troller is indeed able to perform a 
+(b)
+(c)
+0
+–5
+0
+Torque (N·m)
+5
+–10
+0
+Velocity (rad/s) Angle (rad)
+10
+0
+2.5
+246
+Time (s)
+(a)
+81 01 2
+Joint 1 Joint 2 Joint 1 Desired Joint 2 Desired
+FIGURE 7. The acrobot swing-up and stabilization on the real system with TVLQR and LQR 
+(separate experiments). (a) Recorded data of the acrobot swing-up with TVLQR. (b) The 
+acrobot swing-up with TVLQR. (c) The acrobot stabilization with LQR.
+
+===== PAGE 12/13 =====
+
+123
+JUNE 2024     IEEE ROBOTICS & AUTOMATION MAGAZINE
+successful swing-up on the real system, 
+and the LQR controller is able to stabi -
+lize the unstable fixed point afterward. 
+The data recorded during the experiment 
+can be seen in Figure 8(a) . At .,t 45 s.  
+the control switches from the TVLQR 
+trajectory stabilization to the LQR fixed-
+point stabilization. The pendulum fol -
+lows the position and velocity of the 
+desired trajectory closely. The torque 
+that is necessary for the tracking deviates 
+noticeably from the nominal torque, 
+especially at the peaks and during the 
+final phase of the swing-up. During the 
+LQR stabilization phase, the control out-
+put switches between minimum and 
+maximum torque with a high frequency. 
+Attempts to tune the LQR parameters by 
+hand to avoid this behavior were not suc-
+cessful. However, the LQR stabilization is stable and can also 
+be perturbed with a stick. The pendulum drops only once the 
+controller is switched off.
+CONCLUSION
+We introduced a canonical hardware platform that allows 
+comparison of the performance of different control algo -
+rithms. The double pendulum can be 
+operated either as a pendubot or as an 
+acrobot without changes in the hard -
+ware. The double-pendulum design 
+can be changed with different link 
+lengths and a different attached mass 
+at the tip, which creates systems with 
+different difficulty for the controller. In 
+this article, we evaluated the perfor -
+mance of LQR, TVLQR, and PFL 
+controllers and three versions based on 
+iLQR. We tested their robustness to 
+model inaccuracies, noise, motor 
+response, and delay and demonstrated 
+a successful pendubot swing-up with 
+TVLQR on real hardware. The neces -
+sary hardware components are inex -
+pensive, and all software, from the 
+drivers to the operating software and 
+controllers, is open source. The double 
+pendulum is integrated in RealAIGym 
+[19] along with other canonical sys -
+tems. The transparency of this project 
+has two major advantages for the 
+robotics research community. First, it 
+enables reproducibility of experimental 
+results, which is of major importance 
+for sustainable scientific research. Sec-
+ond, the availability and openness 
+allow students and newcomers in the 
+field to study dynamic control at any 
+level, without boundaries set by high 
+costs, licenses, or closed software.
+REPRODUCIBILITY
+The entire platform is designed to be 
+replicated for reproducing and improving 
+on existing results. Two key aspects are 
+that the hardware is inexpensive and that 
+all the software is openly available 
+(https://github.com/dfki-ric-underactuated 
+-lab/double_pendulum), including all 
+scripts and data that were used to obtain 
+the results in this article. Additionally, 
+the software is archived at Zenodo 
+(https://zenodo.org/record/7529896), and 
+the simulations from this article are 
+uploaded to Code Ocean (https://  
+codeocean.com/capsule/2798174/tree) to 
+be run online without the need for a local installation. The 
+GitHub repository also contains all necessary files for rebuild-
+ing the double-pendulum test bench, such as the mechanical 
+design, CAD models, bill of materials, and so on. Instructions 
+for the assembly of the hardware setup, with step-by-step pic-
+tures, can be found in the same repository as well as in the 
+supplementary material for this article. The supplementary 
+(b)
+0
+–5
+0
+Torque (N·m)
+5
+–10
+0
+Velocity (rad/s) Angle (rad)
+10
+0
+2.5
+1234567
+Time (s)
+(a)
+Joint 1 Joint 2 Joint 1 Desired Joint 2 Desired
+FIGURE 8. The pendubot swing-up on the real system. The switch from TVLQR to LQR 
+stabilization happens at ..t 45 s.  (a) Recorded data of the pendubot swing-up (TVLQR) 
+and stabilization (LQR). (b) The pendubot swing-up.
+“
+THE ROBUSTNESS 
+CRITERIA QUANTIFY 
+THE SENSITIVITY OF 
+THE CONTROLLERS 
+AND ALLOW FOR A 
+COMPARISON OF THE 
+DIFFICULTY OF THE 
+SWING-UP TASK ON 
+THE ACROBOT AND 
+PENDUBOT PLATFORMS.
+„
+
+===== PAGE 13/13 =====
+
+IEEE ROBOTICS & AUTOMATION MAGAZINE     JUNE 2024
+124
+material also contains more detailed descriptions of the 
+controllers, including pseudocode, more details for operating 
+the hardware, and more benchmark results.
+This work complies with the good experimental methodol-
+ogy (GEM) guidelines [ 20]. This article introduced an open 
+source and low-cost test bench and contains experiments con-
+ducted in simulation and on real hardware (Q1). We laid out 
+the assumptions and research questions in the “Methodology” 
+and “Controller Comparison” sections (Q2). In the “Controller 
+Comparison” section, we also explained the evaluation crite-
+ria (Q3) and how they were measured (Q4). The robustness 
+criteria quantify the sensitivity of the controllers and allow 
+for a comparison of the difficulty of the swing-up task on the 
+acrobot and pendubot platforms (Q5). We published all rel -
+evant information and data for reproducing our work (Q6); 
+thoroughly reported methods, parameters, and results to give 
+a realistic picture of our results (Q7); and drew conclusions 
+in the “Conclusion” section (Q8). A summarizing table of 
+the GEM guidelines and the compliance of this article can be 
+found in the supplementary material.
+ACKNOWLEDGMENT
+This work has been performed as part of the M-RoCK project, 
+funded by the German Aerospace Center, with federal funds 
+(Grant FKZ 01IW21002) from the Federal Ministry of Educa-
+tion and Research, and is additionally supported with project 
+funds from the federal state of Bremen for setting up the 
+Underactuated Robotics Lab (Grant 201-342-04-2/2021-4-1). 
+Shubham Vyas acknowledges support from the Stardust 
+Reloaded project, which has received funding from the Europe-
+an Union’s Horizon 2020 research and innovation program 
+under Marie Skłodowska-Curie Grant 813644. This article has 
+supplementary downloadable material available at https://www.
+doi.org/10.1109/MRA.2023.3341257, provided by the authors.
+AUTHORS
+Felix Wiebe, Robotics Innovation Center, German Research 
+Center for Artificial Intelligence, D-28359 Bremen, Germany. 
+E-mail: felix.wiebe@dfki.de.
+Shivesh Kumar, Robotics Innovation Center, German 
+Research Center for Artificial Intelligence, Bremen, Germany, 
+and Division of Dynamics, Department of Mechanics and 
+Maritime Sciences, Chalmers University of Technology, 412 96 
+Gothenburg, Sweden. E-mail: shivesh.kumar@dfki.de.
+Lasse J. Shala, Robotics Innovation Center, German 
+Research Center for Artificial Intelligence, D-28359 Bremen, 
+Germany. E-mail: lasse.jenn.may@gmail.com.
+Shubham Vyas, Robotics Innovation Center, German 
+Research Center for Artificial Intelligence, D-28359 Bremen, 
+Germany. E-mail: shubham.vyas@dfki.de.
+Mahdi Javadi,  Robotics Innovation Center, German 
+Research Center for Artificial Intelligence, D-28359 
+Bremen, Germany. E-mail: mahdi.javadi@dfki.de.
+Frank Kirchner , Robotics Innovation Center, German 
+Research Center for Artificial Intelligence and AG Robotics, 
+Department of Mathematics and Computer Science, 
+University of Bremen, D-28359 Bremen, Germany. E-mail: 
+frank.kirchner@dfki.de.
+REFERENCES
+[1] B. Katz, J. Di Carlo, and S. Kim, “Mini cheetah: A platform for pushing the 
+limits of dynamic quadruped control ,” in Proc. Int. Conf. Robot. Automat. 
+(ICRA), Piscataway, NJ, USA : IEEE Press , 2019, pp. 6295–6301, doi: 10.1109/
+ICRA.2019.8793865.
+[2] G. Brockman et al., “OpenAi Gym,” 2016, arXiv:1606.01540.
+[3] A. Raffin, A. Hill, A. Gleave, A. Kanervisto, M. Ernestus, and N. Dormann, 
+“Stable-Baselines3: Reliable reinforcement learning implementations ,” J. Mach. 
+Learn. Res. , vol. 22 , no. 268 , pp. 1 –8, 2021. [Online]. Available: http://jmlr.org/
+papers/v22/20-1364.html
+[4] J. Hauser and R. M. Murray , “ Nonlinear controllers for non-integrable sys -
+tems: The Acrobot example ,” in Proc. Amer. Control Conf. , 1990, pp. 669–671, 
+doi: 10.23919/ACC.1990.4790817.
+[5] S. Bortoff, “Advanced nonlinear robotic control using digital signal process -
+ing,” IEEE Trans. Ind. Electron. , vol. 41 , no. 1 , pp. 32 –39, Feb. 1994 , doi: 
+10.1109/41.281605.
+[6] M. W. Spong, “The swing up control problem for the Acrobot ,” IEEE Control 
+Syst., vol. 15, no. 1, pp. 49–55, Feb. 1995, doi: 10.1109/37.341864.
+[7] N. A. Andersen , L. Skovgaard, and O. Ravn, “Control of an under actuated 
+unstable nonlinear object ,” in Experimental Robotics VII . Berlin, Germany : 
+Springer-Verlag, 2007, pp. 481–490.
+[8] X. Xin and T. Yamasaki, “Energy-based swing-up control for a remotely driven 
+Acrobot: Theoretical and experimental results,” IEEE Trans. Control Syst. Technol., 
+vol. 20, no. 4, pp. 1048–1056, Jul. 2012, doi: 10.1109/TCST.2011.2159220.
+[9] A. Majumdar, A. A. Ahmadi , and R. Tedrake, “Control design along trajecto -
+ries with sums of squares programming ,” in Proc. IEEE Int. Conf. Robot. 
+Automat ., Piscataway, NJ, USA : IEEE Press , May 2013 , pp. 4054 –4061, doi: 
+10.1109/ICRA.2013.6631149.
+[10] K. Van Heerden, Y. Fujimoto, and A. Kawamura, “A combination of particle 
+swarm optimization and model predictive control on graphics hardware for real-
+time trajectory planning of the under-actuated nonlinear Acrobot ,” in Proc. IEEE 
+13th Int. Workshop Adv. Motion Control (AMC) , Piscataway, NJ, USA : IEEE 
+Press, Mar. 2014, pp. 464–469, doi: 10.1109/AMC.2014.6823326.
+[11] T. Horibe and N. Sakamoto, “Nonlinear optimal control for swing up and sta -
+bilization of the Acrobot via stable manifold approach: Theory and experiment ,” 
+IEEE Trans. Control Syst. Technol. , vol. 27, no. 6, pp. 2374–2387, Nov. 2019, doi: 
+10.1109/TCST.2018.2865762.
+[12] H. G. González-Hernández , J. Alvarez , and J. Alvarez-Gallegos , 
+“Experimental analysis and control of a chaotic Pendubot ,” Int. J. Robot. Res. , 
+vol. 23, no. 9, pp. 891–901, 2004, doi: 10.1177/0278364904044407.
+[13] F. B. Mathis, R. Jafari, and R. Mukherjee, “Impulsive actuation in robot manipula-
+tors: Experimental verification of Pendubot swing-up,” IEEE/ASME Trans. Mechatronics, 
+vol. 19, no. 4, pp. 1469–1474, Aug. 2014, doi: 10.1109/TMECH.2013.2293474.
+[14] R. Ng, Y. Tang, H. Lin, X. Chu, and K. W. S. Au, “Development of a portable 
+Hybrid Pendubot-Acrobot Robotic platform for on and off-campus teaching and 
+learning,” in Proc. Amer. Control Conf. (ACC), Piscataway, NJ, USA: IEEE Press, 
+May 2021, pp. 98–105, doi: 10.23919/ACC50511.2021.9482939.
+[15] L. Weiwei and E. Todorov, “ Iterative linear quadratic regulator design for 
+nonlinear biological movement systems ,” in Proc. Int. Conf. Inform. Control, 
+Automat. Robot., 2004, pp. 222–229.
+[16] S. Kleff, A. Meduri , R. Budhiraja , N. Mansard , and L. Righetti , “ High-
+frequency nonlinear model predictive control of a manipulator ,” in Proc. IEEE 
+Int. Conf. Robot. Automat. (ICRA) , Piscataway, NJ, USA: IEEE Press , 2021, pp. 
+7330–7336, doi: 10.1109/ICRA48506.2021.9560990.
+[17] L. Maywald , F. Wiebe , S. Kumar , M. Javadi , and F. Kirchner , 
+“Co-optimization of Acrobot design and controller for increased certifiable stabil -
+ity,” in Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS) , 2022, pp. 2636 –
+2641, doi: 10.1109/IROS47612.2022.9981825.
+[18] N. Hansen, “The CMA evolution strategy: A comparing review ,” in Towards 
+a New Evolutionary Computation. Studies in Fuzziness and Soft Computing , vol. 
+192, J. A. Lozano, P. Larrañaga, I. Inza, and E. Bengoetxea, Eds., Berlin, Germany: 
+Springer-Verlag, 2006, pp. 75–102.
+[19] F. Wiebe, S. Vyas, L. J. Maywald, S. Kumar, and F. Kirchner, “RealAIGym: 
+Education and research platform for studying athletic intelligence ,” in Proc. 
+Robot. Sci. Syst. Workshop Mind Gap, Opportunities Challenges Transition Res. 
+Ind., New York, NY, USA, Jul. 2022, pp. 7–9. 
+[20] F. Bonsignoriom , J. Hallam , and A. P. del Pobil . “ Special interest group: 
+Good experimental methodology .” Heron Robots. Accessed: Nov. 4, 2023. 
+[Online]. Available: http://www.heronrobots.com/EuronGEMSig/downloads/
+GemSigGuidelinesBeta.pdf
+ 

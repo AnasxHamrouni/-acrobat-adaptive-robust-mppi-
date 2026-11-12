@@ -1,0 +1,657 @@
+=== PAGE 1 ===
+Swinging Up and Stabilization Control of the Furuta Pendulum using
+Model Predictive Path Integral Control
+Hannes Homburger1, Stefan Wirtensohn 1 and Johannes Reuter 1
+Abstract— This paper presents the swinging up and
+stabilization control of a Furuta pendulum using the recently
+published nonlinear Model Predictive Path Integral (MPPI)
+approach. This algorithm is based on a path integral over
+stochastic trajectories and can be parallelized easily. The
+controller parameters are tuned ofﬂine regarding the nonlinear
+system dynamics and simulations. Constraints in terms of
+state and input are taken into account in the cost function.
+The presented approach sequentially computes an optimal
+control sequence that minimizes this optimal control problem
+online. The control strategy has been tested in full-scale
+experiments using a pendulum prototype. The investigated
+MPPI controller has demonstrated excellent performance
+in simulation for the swinging up and stabilizing task. In
+order to also achieve outstanding performance in a real-world
+experiment using a controller with limited computing power,
+a linear quadratic controller (LQR) is designed for the
+stabilization task. In this paper, the determination of the
+controller parameters for the MPPI algorithm is described
+in detail. Further, a discussion treats the advantages of
+the nonlinear MPPI control. Videos are available under
+https://www.htwg-konstanz.de/en/research-and-transfer/
+institutes-and-laboratories/isd/control-engineering/videos/.
+I. INTRODUCTION
+The ability to autonomously perform difﬁcult tasks with
+nonlinear systems leads to many new possibilities in various
+ﬁelds of engineering and society. Scientiﬁc and technical
+progress in the context of control algorithms and computing
+power enables complex behavior in demanding control tasks.
+Recently, the swinging up and stabilization control of the
+rotating, underactuated and inverted pendulum known as
+Furuta Pendulum has become a benchmark for nonlinear con-
+trol. Eponymous, it was ﬁrst described by Furuta et al. [1].
+Different nonlinear control approaches such as sliding mode
+control [2], trajectory tracking using feedback linearization
+[3], input-output feedback linearization [4], active distur-
+bance rejection control (ADRC) [5], fuzzy control [6], energy
+shaping [7], model predictive control (MPC) [8] and nonlin-
+ear model predictive control (NMPC) using the MATMPC
+library [9] can be applied to swing up and stabilize the Furuta
+pendulum. The classical approaches are easy to implement
+and computationally cheap but need a lot of energy and
+are dependent on a precalculated trajectory. The NMPC
+approach using the MATMPC library mentioned above leads
+to good behavior in simulation but is very computationally
+expensive, is sensitive to stochastic disturbances and difﬁcult
+to parallelize. A new type of NMPC algorithm called MPPI
+1 Institute of System Dynamics, University of Applied Sciences Konstanz,
+78462 Konstanz, Germany {hhomburg, stwirten, jreuter}
+@htwg-konstanz.de
+based on path integrals is presented in [10]. This algorithm
+is characterized by its ability to handle stochastic input
+disturbances, nonsmooth cost functions and to be parallelized
+without compromising accuracy. The question of how this
+novel approach can be used to swing up and stabilize the
+Furuta pendulum and what is achieved by its application
+is addressed in this paper. In section II, the basics of path
+integrals and the MPPI approach are described. In section
+III, the equations of motions according to [11] and a cost
+function are presented, which are combined to an optimal
+control problem (OCP). This is followed by determining the
+controller parameters in section IV . In section V an optional
+LQR is derived. While section VI presents the results of the
+MPPI control in simulation, section VII presents the results
+of the MPPI control in full-scale experiments. Finally, section
+VIII summarizes the results of this paper and presents ideas
+for future work.
+II. P ATH INTEGRALS AND MPPI C ONTROL
+Williams et al. [10] introduced a novel NMPC algorithm
+called MPPI, capable of handling general nonlinear dynam-
+ics and discontinuous costs. This algorithm represents the
+optimal control with an optimal sequence of manipulated
+variables optimized by path integral control [12] based on
+the deﬁnition of free energy [13]. In this section, we present
+the basics of this algorithm. The MPPI algorithm, according
+to [10], considers the discrete-time stochastic dynamical
+system
+xxxt+1 = FFF(xxxt , vvvt ), (1)
+where vvvt∈ Rm with vvvt∼ N (uuut , ΣΣΣ) denotes the commanded
+control vector uuut∈ Rm with additive white Gaussian noise
+(AWGN) with covariance ΣΣΣ∈ Rm×m at the discrete-time in-
+stance t. The distribution of the uncontrolled system denoted
+by Q with zero input uuut = 000, t = 0,1, ...,T− 1 leads to the
+probability density function (PDF)
+q(VVV ) =
+T−1
+∏
+t=0
+1
+((2π)m|ΣΣΣ|) 12 exp
+(
+−12 vvvTt ΣΣΣ−1vvvt
+)
+, (2)
+where VVV ={vvv0, vvv1, ...,vvvT−1} denotes the sequence of ac-
+tual input values. The distribution of the controlled system
+denoted by P with an open-loop sequence of manipulated
+variables uuut = uuuPt ,t = 0,1, ...,T− 1 leads to the PDF
+p(VVV ) =
+T−1
+∏
+t=0
+1
+((2π)m|ΣΣΣ|) 12 exp
+(
+−12 (vvvt− uuuPt )T ΣΣΣ−1(vvvt− uuuPt )) .
+(3)
+2022 30th Mediterranean Conference on Control and Automation (MED)
+June 28 - July 1, 2022. Athens, Greece
+978-1-6654-0673-4/22/$31.00 ©2022 IEEE 7
+2022 30th Mediterranean Conference on Control and Automation (MED) | 978-1-6654-0673-4/22/$31.00 ©2022 IEEE | DOI: 10.1109/MED54222.2022.9837274
+Authorized licensed use limited to: ULAKBIM UASL - CUKUROVA UNIVERSITESI. Downloaded on November 11,2022 at 09:39:16 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 2 ===
+An initial state xxx0 and a realized sequence of input values
+VVV can be uniquely assigned to a trajectory using the recur-
+sive application of the system dynamics (1). To evaluate a
+commanded control sequence UUU ={uuu1, uuu2, ...,uuuT−1,}, a cost
+function
+J(UUU, xxx) = EP
+[
+φ (xxxT ) +
+T−1
+∑
+t=0
+[C(xxxt ) +uuuTt RRRuuut ]
+]
+, (4)
+is deﬁned, where φ (·) reﬂects the terminal cost, C(·) the in-
+stantaneous state-dependent cost, and RRR = λ ΣΣΣ−1 a coefﬁcient
+matrix with parameter λ∈ R+, that can be interpreted as tem-
+perature. Note that this choice of RRR is necessary to make the
+stochastic Hamilton-Jacobi-Bellman equation linear, which
+is a basic condition for its solution by path integrals. For
+detailed information, the reader is referred to [12],[13] and
+[14]. Introducing the cumulated state-dependent path costs
+S(VVV ) = φ (xxxt0+T ) +∑T−1t=0 C(xxxt ), the value function
+V (xxx) = min
+UUU
+J(UUU, xxx) = min
+UUU
+[
+DKL(p(VVV )||q(VVV )) + 1λ EP[S(VVV )]]
+(5a)
+= min
+p(VVV )
+[
+DKL(p(VVV )||q(VVV )) + 1λ EP[S(VVV )]
++L
+(∫
+p(VVV ) dVVV− 1
+)]
+(5b)
+can be represented by PDFs using a Lagrange multiplier
+denoted by L which considers the constraint
+∫
+p(VVV ) dVVV = 1.
+Note that the quadratic input costs are represented by the
+Kullback-Leibler divergence denoted by DKL of the PDFs of
+the uncontrolled and the controlled system [14]. Solving this
+minimization leads to the optimal distribution
+p∗(VVV ) = 1η exp(− 1λ S(VVV )) q(VVV ), (6)
+where η denotes a normalization factor. An approach using
+Jensen’s inequality and importance sampling, according to
+[10] leads to the optimal control sequence
+uuu∗t =
+∫
+ΩV
+p(VVV ) p∗(VVV )q(VVV ) q(VVV )p(VVV )| {z }
+ω(VVV )
+vvvt dVVV (7a)
+= EP[ω(VVV )vvvt ] (7b)
+minimizing (4), where ΩV denotes an image of the sample
+space and the importance weighting
+ω(VVV ) = 1η exp
+(
+− 1λ S(VVV ) + T−1∑t=0 12 uuuTt ΣΣΣ−1uuut− vvvTt ΣΣΣ−1uuut
+)
+(8)
+can be calculated using the PDFs (2), (3) and (6). Using
+Monte Carlo simulation, (7a) can be estimated through the
+iterative update law
+uuunewt = uuuoldt +
+N
+∑
+n=1
+ω(VVV n)(vvvnt− uuuoldt ), (9)
+where N samples were drawn from the system with the
+commanded control sequence UUU old ={uuuold0 , uuuold1 , ...,uuuoldT−1}.
+(a) Top view
+ (b) Front view
+Fig. 1. Selected states and parameters of the Furuta pendulum
+III. SYSTEM DYNAMICS, COST FUNCTION AND
+PROBLEM FORMULATION
+The MPPI algorithm solving an OCP considering general
+nonlinear system dynamics (1) and a cost function (4). These
+parts are presented in this section.
+A. Dynamics of the Furuta Pendulum
+A detailed derivation of the equations of motion of the
+Furuta pendulum both, using the Euler-Lagrange approach
+and using the Newton approach can be found in [9]. Never-
+theless, a short description of the modeling is given in the
+following since it is an elementary component of the choice
+of controller parameters. Further, the identiﬁed parameters
+are presented. According to [11], the state vector
+xxx = (θ1 θ2 ω1 ω2)T (10)
+is a combination of the two orientation angles θ1, θ2 shown
+in Fig. 1 and the associated angular velocities ω1, ω2. While
+θ2 is not constrained, θ1 is constrained in the range θ1,min≤
+θ1≤ θ1,max. The dynamic model of the Furuta pendulum,
+according to [11], is given by
+˙xxx = fff (xxx, uuu) = (ω1 ω2 ˙ω1 ˙ω2)T , (11)
+where the angular accelerations ˙ω1 and ˙ω2 depend nonlin-
+early on the system state xxx and the input vector uuu. The
+angular accelerations are given by
+˙ω1 =
+
+
+
+
+− ˆJ2b1
+m2L1l2 cos(θ2)b2
+− ˆJ22 sin(2θ2)
+− 12 ˆJ2m2L1l2 cos(θ2)sin(2θ2)ˆJ2m2L1l2 sin(θ2)
+
+
+T
+
+ω1
+ω2
+ω1ω2
+ω21
+ω22
+
+
++
+
+
+ˆJ2
+−m2L1l2 cos(θ2)
+1
+2 m22l22 L1 sin(2θ2)
+
+
+T
+
+τ1
+τ2
+g
+
+
+
+
+ˆJ0 ˆJ2 + ˆJ22 sin2(θ2)− m22L21l22 cos2(θ2) (12)
+8
+Authorized licensed use limited to: ULAKBIM UASL - CUKUROVA UNIVERSITESI. Downloaded on November 11,2022 at 09:39:16 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 3 ===
+and ˙ω2 =
+
+
+
+m2L1l2 cos(θ2)b1
+−b2( ˆJ0 + ˆJ2 sin2(θ2))
+m2L1l2 ˆJ2 cos(θ2)sin(2θ2)
+− 12 sin(2θ2)( ˆJ0 ˆJ2 + ˆJ22 sin2(θ2))
+− 12 m22L21l22 sin(2θ2)
+
+
+T
+
+ω1
+ω2
+ω1ω2
+ω21
+ω22
+
+
++
+
+
+−m2L1l2 cos(θ2)
+ˆJ0 + ˆJ2 sin2(θ2)
+−m2l2 sin(θ2)( ˆJ0 + ˆJ2 sin2(θ2))
+
+
+T
+
+τ1
+τ2
+g
+
+
+
+
+ˆJ0 ˆJ2 + ˆJ22 sin2(θ2)− m22L21l22 cos2(θ2) ,(13)
+where m2 denotes the mass of the front arm, b1 denotes
+the viscous coefﬁcient of friction in the motor bearing, b2
+denotes the viscous coefﬁcient of friction in pin coupling, ˆJ0
+denotes the effective moment of inertia at the motor and ˆJ2
+denotes the effective moment of inertia at pin coupling. The
+lengths L1 and l2 are shown in Fig. 1. The input vector
+uuu = (τ1 τ2 g)T (14)
+contains the torques in the directions θ1 and θ2 denoted
+by τ1 and τ2 and the gravitational acceleration denoted by
+g. While τ1 is controllable by motor torque, τ2 represents
+uncontrollable friction and g is an uncontrollable constant.
+The torque τ1 is generated by a DC motor in an underlying
+control loop. It is assumed that its dynamics is fast compared
+to (11) and can be neglected. However, due to the motor
+speciﬁcations, the torques are bounded in the ranges |τ1| <
+τ1,max and|τ2| < τ2,max.
+B. Cost Function
+The state-dependent cost function C(xxx) is used to evaluate
+the quality of the system behavior mathematically. For ex-
+ample, it can be determined by formalizing linguistic quality
+criteria mathematically or inverse reinforcement learning
+[15]. To swing up the Furuta Pendulum the equilibrium point
+xxxe = (π π 0 0 )T has to minimize the cost function. As
+widely used in the literature, error coordinates are used,
+which yields xxx = xxx− xxxe = (θ 1 θ 2 ω1 ω2)T . Although it
+can be chosen arbitrarily, a locally convex cost function leads
+to faster convergence of the algorithm. Moreover, it should
+be periodic with 2 π in θ2 to reﬂect the modulo property of
+this state. The state-dependent cost function
+l(xxx) = c1(cos(θ 1)− 1)2 + c2(cos(θ 2)− 1)2 + c3ω21 + c4ω22,
+(15)
+TABLE I
+PARAMETERS OF MODELLED SYSTEM DYNAMICS
+Parameter Value Parameter Value
+θ1,min π/6rad b2 493× 10−6Nms/rad
+θ1,max 11π/6rad ˆJ0 2.7× 10−3kgm2
+m2 0.192kg ˆJ2 2.5× 10−3kgm2
+L1 103.5mm g 9.81m/s2
+l2 95.5mm τ1,max 0.45Nm
+b1 2.7× 10−3Nms/rad τ2,max 0Nm
+Fig. 2. Cost function with c1 = 50, c2 = 500, ω1 = ω2 = 0 and c5 = 50000
+where c1, c2, c3, c4∈ R+ denote the weighting coefﬁcients,
+fulﬁlls the two deﬁned criteria.
+C. Equality and Inequality Constraints
+To consider the inequality constraints of θ1, the indicator
+function
+ζ (θ 1) =
+{
+1 if θ 1 <−π + θ1,min∨ θ 1 >−π + θ1,max
+0 else
+(16)
+is deﬁned. This indicator function is used to deﬁne a scalar
+equality constraint
+g(θ 1) = ζ (θ 1) = 0. (17)
+Furthermore, the function
+h(τ1) = (|τ1|−| τmax|)≤ 0 (18)
+considers the input’s inequality constraint. In this section,
+a cost function (15) and equality (17) and inequality (18)
+constraints are deﬁned to swing up the Furuta pendulum.
+These are modiﬁed in the next part into the form (4) required
+for the MPPI approach.
+D. Resulting Problem F ormulation
+The task of swinging up and stabilizing the Furuta pen-
+dulum can be represented as the general OCP
+min
+uuu J(uuu, xxx) = minuuu
+∫ t0+T
+t0
+l(t, xxx(t), uuu(t))dt (19a)
+s.t. ˙xxx(t) = fff (xxx(t), uuu(t)), T > 0, xxx(t0) = xxx0, (19b)
+ggg(xxx(t)) = 000, ∀t∈ [t0,t0 + T ], (19c)
+hhh(xxx(t), uuu(t))≤ 000, ∀t∈ [t0,t0 + T ], (19d)
+where (19a) minimizes the cost function (15), (19b) repre-
+sents the pendulum’s dynamics (11), (19c) denotes equality
+constraints in form of the state equations and (19d) en-
+ables to include the state and input inequality constraints.
+Using the MPPI approach, the time-discrete cost function
+(4) is minimized by an optimal control sequence UUU∗ =
+{uuu∗0, uuu∗1, ...,uuu∗T−1} subject to the stochastic nonlinear system
+9
+Authorized licensed use limited to: ULAKBIM UASL - CUKUROVA UNIVERSITESI. Downloaded on November 11,2022 at 09:39:16 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 4 ===
+TABLE II
+EFFECT OF DIFFERENT VARIANCES ON SWING UP TASK
+Variance σ 2τ TLQR max.|τ1| Costs Comment
+0.001Nm2/s 2.11s 0.21Nm 2.48×105 slow
+0.005Nm2/s 1.37s 0.27Nm 1.09×105 medium
+0.01Nm2/s 0.92s 0.39Nm 8.75×104 fast
+0.05Nm2/s 0.91s 0.52Nm 1.23×105 too much torque
+dynamics (1). Thus, using MPPI control, unmodelled ef-
+fects get part of the controller by the assumption τ1,act,t∼
+N (τ1,des,t , σ 2τ ), where τ1,act,t denotes the actual torque at a
+time instance t, τ1,des,t denotes the desired torque at a time
+instance t and σ 2τ denotes the variance of the AWGN. Fur-
+ther, the state-dependent equality constraint has to be added
+to the cost function using a loss function. Consequently, the
+state-dependent costs are given by the discontinuous function
+C(xxx) = l(xxx) +c5g(θ 1), (20)
+where c5∈ R+ denotes the weight of the indicator function.
+The inequality constraint (18) has to be implicitly considered
+by determining the quadratic cost term uuuT RRRuuu in the MPPI
+approach. For the given swinging up task terminal costs are
+not needed - so φ (·) = 0 is deﬁned. The cost function (20)
+is shown in Fig. 2.
+IV. CONTROLLER DESIGN
+The choice of controller parameters determines the proper-
+ties of the sampled trajectories, which are realizations over
+P. They have a signiﬁcant inﬂuence on the quality of the
+estimation of the optimal control sequence.
+A. Numerical Solution of the Initial V alue Problem
+Due to the nonlinear terms of the system dynamics, a
+robust numerical method is needed to solve the initial value
+problem. Based on this the explicit fourth-order Runge-Kutta
+method with a step size of h = 15ms is chosen.
+B. Choice of Controller Step Size
+The controller step size denoted by TCT RL should be
+selected small enough to represent the fast dynamic compo-
+nents, but also as large as possible to reduce the computing
+effort of the optimization problem. Further, TCT RL has to be
+a multiple of h = 15ms. Simulations have shown that good
+performance can be achieved with TCT RL = 75ms.
+C. Prediction Horizon
+The computing effort of the optimization problem, as well
+as the inﬂuence of the inaccuracies of the model, increase
+with the rising MPC horizon denoted by TMPC. However, a
+sufﬁciently large prediction horizon is essential for evaluating
+the result of the choice of control values. An approach for
+ﬁnding a suitable prediction horizon is using an estimation of
+the time to swing up. For example, an energy-based approach
+according to [7] needs 2.25s to swing up the given Furuta
+pendulum. Consequently, the MPC horizon is chosen as
+TMPC =750ms than one-third of this time. Thus, a prediction
+horizon of T = 10 time steps is chosen.
+(a) Parameter set slow
+ (b) Parameter set fast
+Fig. 3. Comparison of the explored state-space via the sampled trajectories
+(gray) and the optimal predicted trajectory (red) starting in the blue dot at
+t0 = 0.54s and ending in the blue star. Note the scaling of the axes.
+D. Covariance matrix of A WGN
+In path integral control, as described by [12], the input
+variables are implicitly penalized quadratically by choice of
+the covariance matrix of the AWGN. However, uncontrol-
+lable states are not excited by noise. In the given application
+only τ1 is a controllable input. Thus, the covariance matrix
+is given by a scalar value
+ΣΣΣ = σ 2τ , (21)
+which is both, responsible for the exploration of the state-
+space and implicitly penalizes the input quadratically. The
+effect of different variances is shown in Table II, where
+TLQR denotes the time needed to transfer the system’s state
+in the catching area of the linear quadratic regulator (LQR)
+developed in the next section. Costs denote the cumulated
+costs of a simulation run. Due to minimal torque and best
+stabilization behavior σ 2τ =0.001Nm2/s is chosen. In the
+following, this parameter set is called slow. For fastest
+swinging up while meeting τ1(t)≤ τ1,max σ 2τ =0.01Nm2/s
+is chosen. In the following, this parameter set is called fast.
+A comparison of the explored state-space using the different
+parameter sets is shown in Fig. 3.
+E. Temperature
+The temperature λ scales the quadratic input costs with
+RRR = λ ΣΣΣ−1 (22)
+according to [12]. Therefore, the relation between RRR and C(·)
+has a signiﬁcant impact on the resulting system behavior.
+However, C(·) has already been selected freely as well as
+being scaled. Thus, λ = 1 has been chosen.
+F . Number of Predicted Trajectories
+Both, the required computing time and the quality of
+estimating the expected value by the mean increase with the
+number of predicted trajectories used. A buffer of 5% is tar-
+geted to make the real-time capability of the controller robust
+to changes in the complexity of the system model and/or the
+cost function. Results from simulation show that using the
+parameters selected, at least 30 trajectories are required to
+achieve excellent system behavior. Using the controller board
+DS1104 by dSPACE, the possibility to sample 40 trajectories
+every 75ms was experimentally conﬁrmed.
+10
+Authorized licensed use limited to: ULAKBIM UASL - CUKUROVA UNIVERSITESI. Downloaded on November 11,2022 at 09:39:16 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 5 ===
+Fig. 4. Actual catching area (yellow) and chosen switching border (red)
+of the LQR with c1 = 50, c2 = 500, c3 = 1, c4 = 1, R = 1000, rθ = 0.25rad,
+rω = 4rad/s and θ 1 = ω1 = 0.
+V. LINEAR QUADRATIC REGULATOR
+To improve the system’s behavior around the desired
+equlibrium point xxx = 000 a LQR can be designed. As a basis
+for this, the nonlinear system dynamics is linearized and can
+be approximated as
+˙xxx = AAAxxx + bbbτ1, (23)
+in accordance with [11]. The quadratic cost function
+JLQR(τ1, xxx0) =
+∫ ∞
+0
+xxx(t)T QQQxxx(t) +Rτ1(t)2dt, (24)
+with state-dependent costs QQQ = diag[c1, c2, c3, c4] according
+to (15) and setting inputs cost coefﬁcient regarding (22) is
+minimized using the algebraic Ricatti equation
+PPPAAA + AAAT PPP− PPPbbbR−1bbbT PPP + QQQ = 000. (25)
+This leads to the optimal feedback control
+τ1(t) =−KKKxxx(t), KKK = RRR−1bbbT PPP = (k1 k2 k3 k4), (26)
+which can be applied in the state-space area around the
+equilibrium point xxx = 000. This area can be expressed by
+θ
+2
+2
+r2θ + ω22r2ω ≤ 1, (27)
+under assumption ω2≈ 0, where rθ and rω denote elliptic
+scaling factors. In Figure 4 a representative area determined
+by simulation is shown.
+TABLE III
+RESULTS OF MPPI-C ONTROLLED SWINGING UP TASK
+Variance max.|τ1| TLQR Cnorm
+Parameter set fast simulation 0.39Nm 0.92s 100%
+Parameter set fast full-scale 0.38Nm 1.18s 105%
+Parameter set slow simulation 0.21Nm 2.11s 136%
+Parameter set slow full-scale 0.26Nm 2.76s 181%
+Fig. 5. Architecture of the control components in full-scale experiment
+VI. SIMULATION RESULTS
+Before a full-scale experiment is presented in section
+VII, in this section the MPPI controller with the parameters
+speciﬁed in the previous section is tested in simulation. For
+this purpose, the MPPI controller and the dynamic model
+are embedded in a simulation environment. The coefﬁcients
+of the state-dependent cost function (20) are deﬁned as
+c1 = 50, c2 = 500, c3 = 1, c4 = 1 and c5 = 50000. Con-
+troller performance is examined using swinging up scenarios
+with parameter set slow and parameter set fast, deﬁned in
+section IV . The initial state of the simulation is given by
+xxx0 = (0 − π 0 0 )T , which corresponds to a pendulum
+oriented vertically downwards. Using both parameter sets the
+Furuta pendulum is able to swing up. Further, it remains in
+the immediate vicinity of the equilibrium point xxx0 = 000. A
+comparison of the maximum of the desired torque |τ1,des|,
+the time TLQR to reach the catching area (27) speciﬁed
+with rθ = 0.25rad and rω = 4rad/s and the normalized and
+cumulative costs Cnorm are given in Table III. The optimal
+sequence of τ1 is shown in Fig. 6. Figure 7 shows the
+resulting trajectories. Note, for optimal clarity the modulo
+property of θ 2 is exploited in Fig. 7. Compared to the
+result applying parameter set fast, applying parameter set
+slow leads to a slower ω2 and thus higher TLQR, but also
+less oscillatory in the ellipse around the equilibrium point
+xxx0 = 000, deﬁned in (27). To prevent oscillations an LQR can
+Fig. 6. Optimal torque sequences of simulations and full-scale experiments
+and TLQR (dashed lines)
+11
+Authorized licensed use limited to: ULAKBIM UASL - CUKUROVA UNIVERSITESI. Downloaded on November 11,2022 at 09:39:16 UTC from IEEE Xplore.  Restrictions apply. 
+=== PAGE 6 ===
+Fig. 7. Trajectories of simulations and full-scale experiments starting in
+black dot and ending in black star with determined catching area (green)
+be applied. The excellent control performance in simulation
+is validated by full-scale experiments in the next section.
+VII. EXPERIMENTAL RESULTS
+To test the performance of the MPPI controller in a full-
+scale experiment, it is applied to swing up a real Furuta
+pendulum. For this purpose, the MPPI controller is imple-
+mented on the rapid control prototyping board DS1104 by
+dSPACE. Two encoders provide the orientations θ 1 and θ 2.
+The angular speeds ω1 and ω2 are estimated by numerically
+differentiate θ 1 and θ 2. Based on this provided data, the
+MPPI controller approximates the path integral over the
+weighted predicted stochastic trajectories and thus calculates
+the desired torque τ1,des. The actual torque τ1,act is controlled
+implicitly by controlling the actual current I. Therefore,
+a subordinated closed-loop system using a PI controller
+with the manipulated variable voltage V is implemented. A
+sampling interval of 1ms for this subordinated control loop is
+chosen. An overview of the used architecture is shown in Fig.
+5. The initial state of the system is given byxxx0 = (0 π 0 0 )T
+same as in simulation. A representative swinging up perfor-
+mance is selected from various tests for both parameter set
+slow and parameter set fast. Despite the inﬂuence of real
+disturbance torques due to unmodelled effects, swinging up
+the Furuta pendulum is possible. However, since only 40
+predicted trajectories are sampled to explore the state-space
+and due to the inﬂuence of unmodelled effects, applying
+an LQR is required for good performance. While Fig. 6
+shows the optimal torque sequence, the resulting trajectories
+are shown in Fig. 7. The resulting criteria evaluating the
+performance in full-scale experiments are listed in Table III.
+VIII. SUMMARY AND FUTURE WORK
+In this paper an OCP representing swing up a Furuta pen-
+dulum including nonlinear dynamic equations and equality
+and inequality constraints is developed. This OPC is solved
+using the MPPI algorithm, according to [10]. The selection
+of parameters of the MPPI algorithm is described in detail.
+The algorithm is tested in a simulation environment, where
+the controlled system shows excellent performance both, for
+swinging up and stabilization of the Furuta pendulum. A
+full-scale experiment shows that the MPPI controller can be
+used for swinging up the Furuta pendulum. Compared to
+other approaches previously mentioned, no precalculation of
+the desired trajectory is required. Concerning other NMPC
+approaches, the MPPI control algorithm is characterized by
+a very good parallelizability. In future work, it would be
+interesting to improve the model accuracy using a neural
+network approach. Thus, the restoring force of the encoder
+cable and other state-dependent effects can be included in
+the prediction.
+ACKNOWLEDGMENT
+Special thanks to Gabriel Kaddik for determining the
+parameters of the modeled system dynamics as part of his
+bachelor thesis, which are listed in Table I.
+REFERENCES
+[1] K. Furuta, M. Yamakita and S. Kobayashi, Swing-up Control of
+Inverted Pendulum Using Pseudo-State Feedback. In Proceedings of
+the Institution of Mechanical Engineers, Part I, 1992.
+[2] A. T. Azar and Q. Zhu, Advances and Applications in Sliding Mode
+Control systems. In Studies in Computational Intelligence, Slovak
+University of Technology, Bratislava, V ol. 576, Springer International
+Publishing, New York, 2015, pp. 1-42.
+[3] C. Aguilar-Avelar and J. Moreno-Valenzuela, New Feedback
+Linearization-Based Control for Arm Trajectory Tracking of the Furuta
+Pendulum. In IEEE/ASME Transactions on Mechatronics, V ol. 21, No.
+2, April 2016, pp. 638-648.
+[4] J. ´A. Acosta, Furuta’s Pendulum: A Conservative Nonlinear Model for
+Theory and Practise. In Mathematical Problems in Engineering, V ol.
+2010, Article ID 742894, Hindawi Publishing Corporation, 2010.
+[5] M. Ram ´ırez-Neria, H. Sira-Ram ´ırez, R. Garrido-Moctezuma and A.
+Luviano-Ju´arez, Linear active disturbance rejection control of underac-
+tuated systems: The case of the Furuta pendulum. In ISA Transactions,
+V ol. 53, Elsevier Ltd., 2014, pp. 920-928.
+[6] M. Brydegaard, M. Strefezza and E. Granado, Controlling a Furuta
+Pendulum by using Fuzzy Logic. In 3rd International Conference
+on Soft Computing and Intelligent Systems and 7th International
+Symposium on Advanced Intelligent Systems (SCIS-ISIS), Tokyo,
+Japan, 2006, pp. 40-45.
+[7] S. Nair and N. E. Leonard: A Normal Form for Energy Shaping:
+Application to the Furuta Pendulum. In Proceedings of the IEEE
+Conference on Decision and Control 1, V ol. 1, 2002, pp. 516-521.
+[8] P. Seman, B. Rohal’-Ilkiv, M. Juh ´as and M. Salaj, Swinging Up the
+Furuta Pendulum and its Stabilization via Model Predicive Control. In
+Journal of Electrical Engineering, V ol. 64, No. 3, 2013, pp. 152–158.
+[9] M. Furka, M. Klauco and M. Kvasnica, Stabilization of Furuta
+Pendulum using Nonlinear MPC. In Research Papers of Faculty of
+Materials Science and Technology in Trnava, Slovak University of
+Technology, Bratislava, V ol. 27, No. 45, 2019, pp. 42-48.
+[10] G. Williams, N. Wagener, B. Goldfain, P. Drews, J. Rehg, B. Boots,
+and E. Theodorou, Information Theoretic MPC for Model-Based Re-
+inforcement Learning. In IEEE International Conference on Robotics
+and Automation (ICRA), Singapur, 2017.
+[11] B. S. Cazzolato and Z. Prime, On the Dynamics of the Furuta
+Pendulum. In Journal of Control Science and Engineering V ol. 2011,
+Hindawi Publishing Corporation, 2011, pp. 1-8.
+[12] H. Kappen, An Introduction to Stochastic Control Theory, Path Inte-
+grals and Reinforcement Learning. In American Institute of Physics
+Conference Series, V ol. 887, 2007, pp. 149-181.
+[13] E. Theodorou and E. Todorov, Relative entropy and free energy
+dualities: Connections to path integral and KL control. In IEEE
+51st Annual Conference on Decision and Control (CDC), 2012, pp.
+1466–1473.
+[14] H. Kappen and H. Ruiz, Adaptive importance sampling for control
+and inference. In Journal of Statistical Physics, V ol. 162, 2016, pp.
+1244–1266.
+[15] A. Ng and S. Russel, Algorithms for Inverse Reinforcement Learn-
+ing. In Proceedings of the Seventeenth International Conference on
+Machine Learning (IMCL), Berkeley, 2000, pp. 663-670,.
+12
+Authorized licensed use limited to: ULAKBIM UASL - CUKUROVA UNIVERSITESI. Downloaded on November 11,2022 at 09:39:16 UTC from IEEE Xplore.  Restrictions apply. 
