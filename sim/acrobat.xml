@@ -25,7 +25,7 @@
                   mass="1.317"
                   fullinertia="0.00303194244604 0.020086618705 0.0181916546763 0 -0.000126330935252 0"/>
         <joint name="shoulder" type="hinge" axis="0 0 1" limited="true"
-               range="-3.1416 3.1416" damping="0" frictionloss="0"/>
+               range="-3.1416 3.1416" damping="0.0246" frictionloss="0.0277"/>
         <geom name="link1_visual" type="mesh" mesh="link1"
               rgba="0.55 0.58 0.62 1" contype="0" conaffinity="0"/>
         <geom name="link1_collision" type="capsule" fromto="0 0 0 0.335 0 0" size="0.02"
@@ -36,7 +36,7 @@
                     mass="0.5"
                     fullinertia="0.000170183798502 0.00289312457454 0.00272294077604 0 0.000340367597005 0"/>
           <joint name="elbow" type="hinge" axis="0 0 1"
-                 damping="0" frictionloss="0"/>
+                 damping="0.0505" frictionloss="0.0042"/>
           <geom name="link2_visual" type="mesh" mesh="link2"
                 rgba="0.75 0.55 0.35 1" contype="0" conaffinity="0"/>
           <geom name="link2_collision" type="capsule" fromto="0 0 0 0.2 0 0" size="0.015"

@@ -16,6 +16,22 @@ ROOT = Path(__file__).resolve().parents[1]
 PLANT = ROOT / "params" / "acrobat_plant.yaml"
 
 
+def _frictionless(plant):
+    """Energy checks need a conservative plant; the YAML now carries identified friction."""
+    from dataclasses import replace as _replace
+
+    eff = _replace(
+        plant.effects,
+        damping_shoulder_nms_rad=0.0,
+        damping_elbow_nms_rad=0.0,
+        coulomb_shoulder_nm=0.0,
+        coulomb_elbow_nm=0.0,
+        damping_motor_nms_rad=0.0,
+        coulomb_motor_nm=0.0,
+    )
+    return _replace(plant, effects=eff)
+
+
 def test_mjcf_emits_damping_and_timestep() -> None:
     xml = render_mjcf(load_plant(PLANT))
     assert 'timestep="0.002"' in xml
@@ -73,7 +89,7 @@ def test_sim_verify_passive_cli(tmp_path: Path) -> None:
 def test_planar_passive_energy_and_hang() -> None:
     from acrobat.sim_env import PlanarAcrobatEnv
 
-    plant = load_plant(PLANT)
+    plant = _frictionless(load_plant(PLANT))
     dyn = AcrobatDynamics.from_plant(plant)
     env = PlanarAcrobatEnv(plant, delay=False, encoder_noise=False, integrator="rk4")
     env.reset(q=np.array([0.3, 0.0]))

@@ -6,7 +6,8 @@
 //
 // The step matches AcrobatDynamics.step_semi_implicit with command=True:
 // apply_input, then M qdd + C qd + G + F = B u, semi-implicit Euler.
-// Costs match mppi_cost.py. Arithmetic is FP32, the fast path on this GPU.
+// Costs match mppi_cost.py, including stage_scale on the summed stage cost.
+// Arithmetic is FP32, the fast path on this GPU.
 // Parameter order is acrobat.gpu_rollout.PARAM_NAMES.
 
 #include <cuda_runtime.h>
@@ -52,6 +53,8 @@ enum {
     P_W_QD_HOLD,
     P_W_OVER,
     P_E_UP,
+    P_W_TERM_ENERGY,
+    P_STAGE_SCALE,
     P_COUNT
 };
 
@@ -165,7 +168,7 @@ __device__ float terminal_cost(float q1, float q2, float dq1, float dq2) {
         float energy = energy_of(q1, q2, dq1, dq2, m11, m12, m22);
         float pumped = fminf(fmaxf(energy - c_p[P_E_HANG], 0.f), c_p[P_E_MAX]);
         float hang = 1.f + cosf(q1);
-        return c_p[P_W_TERM] * hang - 2.f * c_p[P_W_ENERGY] * pumped;
+        return c_p[P_W_TERM] * hang - c_p[P_W_TERM_ENERGY] * pumped;
     }
     const float pi = 3.14159265358979323846f;
     float e1 = wrap_pi(q1 - pi);
@@ -246,7 +249,7 @@ __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, floa
         }
         sum += stage_cost(q1, q2, dq1, dq2, u);
     }
-    costs[i] = sum + terminal_cost(q1, q2, dq1, dq2);
+    costs[i] = c_p[P_STAGE_SCALE] * sum + terminal_cost(q1, q2, dq1, dq2);
 }
 
 extern "C" int acrobat_cuda_device_name(char* buf, int buflen) {

@@ -58,6 +58,8 @@ PARAM_NAMES = (
     "w_qd_hold",
     "w_over",
     "e_up",
+    "w_term_energy",
+    "stage_scale",
 )
 
 PARAM_COUNT = len(PARAM_NAMES)
@@ -84,9 +86,17 @@ def nvcc_path() -> Path | None:
     return Path(found) if found else None
 
 
-def pack_cuda_params(dyn: AcrobatDynamics, task: str, costs: dict) -> np.ndarray:
+def pack_cuda_params(
+    dyn: AcrobatDynamics,
+    task: str,
+    costs: dict,
+    *,
+    stage_scale: float = 1.0,
+) -> np.ndarray:
     """Pack the plant and one cost block in PARAM_NAMES order."""
     task = str(task)
+    if not float(stage_scale) > 0.0:
+        raise ValueError("stage_scale must be > 0")
     if task not in TASK_CODE:
         raise ValueError(f"unknown MPPI task {task!r}")
     block = dict(costs.get(task, costs))
@@ -133,6 +143,10 @@ def pack_cuda_params(dyn: AcrobatDynamics, task: str, costs: dict) -> np.ndarray
         "w_qd_hold": float(block.get("w_qd_hold", 0.45)),
         "w_over": float(block.get("w_over", 0.12)),
         "e_up": e_up,
+        "w_term_energy": float(
+            block.get("w_term_energy", 2.0 * float(block.get("w_energy", 1.2 if task == "pump" else 0.8)))
+        ),
+        "stage_scale": float(stage_scale),
     }
     return np.array([values[name] for name in PARAM_NAMES], dtype=np.float32)
 
@@ -140,8 +154,8 @@ def pack_cuda_params(dyn: AcrobatDynamics, task: str, costs: dict) -> np.ndarray
 class CudaRollout:
     """Compile the fused kernel once, then return one cost per sample."""
 
-    def __init__(self, dyn: AcrobatDynamics, task: str, costs: dict) -> None:
-        self.params = pack_cuda_params(dyn, task, costs)
+    def __init__(self, dyn: AcrobatDynamics, task: str, costs: dict, *, stage_scale: float = 1.0) -> None:
+        self.params = pack_cuda_params(dyn, task, costs, stage_scale=stage_scale)
         if self.params.shape != (PARAM_COUNT,):
             raise RuntimeError(f"param block is {self.params.shape}, expected {(PARAM_COUNT,)}")
         self._lib = _load_library()

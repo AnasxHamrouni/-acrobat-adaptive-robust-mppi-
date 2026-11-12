@@ -361,3 +361,80 @@ def test_cuda_rollout_matches_numpy_cost() -> None:
     np.testing.assert_allclose(got, expect, rtol=1e-2, atol=1e-2)
     exploded = cuda.costs(np.array([0.0, 0.0, 100.0, 0.0]), np.zeros((2, 4)), 0.002)
     assert np.all(~np.isfinite(exploded))
+
+
+CONFIG = ROOT / "configs" / "sim" / "mppi_nominal.yaml"
+OLD_PER_SUBSTEP_COSTS = {
+    "regulate": {"q2_des": 0.25, "w_q1": 0.5, "w_q2": 10.0, "w_qd": 0.04, "w_u": 0.003, "w_term": 6.0},
+    "pump": {"w_hang": 1.0, "w_energy": 1.2, "w_qd": 0.002, "e_max": 8.0, "w_u": 0.0004, "w_term": 4.0},
+    "swingup": {
+        "w_q1": 6.0,
+        "w_q2": 3.0,
+        "w_qd": 0.004,
+        "w_qd_hold": 0.45,
+        "w_energy": 0.8,
+        "w_over": 0.12,
+        "w_u": 0.0004,
+        "w_term": 40.0,
+    },
+}
+OLD_LAM = 0.45
+
+
+def _rollout_batch(dyn: AcrobatDynamics, x0: np.ndarray, controls: np.ndarray, dt: float) -> np.ndarray:
+    n = controls.shape[0]
+    return dyn.rollout(np.broadcast_to(x0, (n, 4)).copy(), controls, dt, method="semi_implicit", command=True)
+
+
+@pytest.mark.parametrize("task", ["regulate", "pump", "swingup"])
+def test_per_step_config_keeps_sample_weights(task: str) -> None:
+    """Rescaled config (stage / substeps, lam and terminal / substeps) weights samples as before."""
+    import yaml
+
+    cfg = yaml.safe_load(CONFIG.read_text())
+    plant = load_plant(PLANT)
+    dyn = AcrobatDynamics.from_plant(plant)
+    substeps = int(round(cfg["mppi"]["mppi_dt"] / plant.effects.timestep_s))
+    rng = np.random.default_rng(4)
+    controls = np.repeat(rng.normal(scale=1.0, size=(64, 8)), substeps, axis=1)
+    x0 = np.array([2.6, 0.3, 1.5, -2.0]) if task == "swingup" else np.array([0.4, -0.2, 0.8, 0.5])
+    traj = _rollout_batch(dyn, x0, controls, plant.effects.timestep_s)
+
+    old = make_cost(task, dyn, OLD_PER_SUBSTEP_COSTS)(traj, controls)
+    new = make_cost(task, dyn, cfg["costs"], stage_scale=1.0 / substeps)(traj, controls)
+    np.testing.assert_allclose(new, old / substeps, rtol=1e-9, atol=1e-9)
+    np.testing.assert_allclose(
+        softmax_weights(new, cfg["mppi"]["lam"]),
+        softmax_weights(old, OLD_LAM),
+        rtol=1e-9,
+        atol=1e-12,
+    )
+
+
+@pytest.mark.parametrize("task", ["regulate", "pump", "swingup"])
+def test_cuda_rollout_matches_numpy_cost_all_tasks(task: str) -> None:
+    """FP32 kernel vs NumPy on the identified plant (friction, remote drive, rotor), every task."""
+    import yaml
+
+    from acrobat.gpu_rollout import CudaRollout, nvcc_path
+
+    if nvcc_path() is None:
+        pytest.skip("nvcc not installed")
+    cfg = yaml.safe_load(CONFIG.read_text())
+    plant = load_plant(PLANT)
+    dyn = AcrobatDynamics.from_plant(plant)
+    assert dyn.fc1 > 0.0 and dyn.b2 > 0.0, "parity must exercise the friction terms"
+    dt = plant.effects.timestep_s
+    stage_scale = 0.1
+    cuda = CudaRollout(dyn, task, cfg["costs"], stage_scale=stage_scale)
+    rng = np.random.default_rng(7)
+    n, steps = 64, 200
+    controls = rng.normal(scale=1.0, size=(n, steps))
+    x0 = np.array([2.6, 0.3, 1.5, -2.0]) if task == "swingup" else np.array([0.2, -0.1, 0.05, -0.02])
+    got = cuda.costs(x0, controls, dt)
+    expect = make_cost(task, dyn, cfg["costs"], stage_scale=stage_scale)(_rollout_batch(dyn, x0, controls, dt), controls)
+    assert np.all(np.isfinite(got))
+    np.testing.assert_allclose(got, expect, rtol=2e-3, atol=2e-3)
+    # Same ranking of samples is what MPPI actually uses.
+    lam = float(cfg["mppi"]["lam"])
+    np.testing.assert_allclose(softmax_weights(got, lam), softmax_weights(expect, lam), atol=5e-3)

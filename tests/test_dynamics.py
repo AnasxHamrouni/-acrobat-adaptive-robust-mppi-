@@ -25,6 +25,22 @@ def dyn(plant):
     return AcrobatDynamics.from_plant(plant)
 
 
+def _frictionless(plant):
+    """Energy checks need a conservative plant; the YAML now carries identified friction."""
+    from dataclasses import replace as _replace
+
+    eff = _replace(
+        plant.effects,
+        damping_shoulder_nms_rad=0.0,
+        damping_elbow_nms_rad=0.0,
+        coulomb_shoulder_nm=0.0,
+        coulomb_elbow_nm=0.0,
+        damping_motor_nms_rad=0.0,
+        coulomb_motor_nm=0.0,
+    )
+    return _replace(plant, effects=eff)
+
+
 def test_effects_and_uncertainty_load(plant) -> None:
     assert plant.effects.timestep_s == pytest.approx(0.002)
     assert plant.effects.delay_s == pytest.approx(0.055)
@@ -49,7 +65,8 @@ def test_positive_q1_is_restoring(dyn) -> None:
     assert qdd[0] < 0.0
 
 
-def test_energy_conserved_rk4(dyn, plant) -> None:
+def test_energy_conserved_rk4(plant) -> None:
+    dyn = AcrobatDynamics.from_plant(_frictionless(plant))
     dt = plant.effects.timestep_s
     x = np.array([0.4, -0.25, 0.0, 0.0])
     e0 = float(dyn.energy_from_state(x))

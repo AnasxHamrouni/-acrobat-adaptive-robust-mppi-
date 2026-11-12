@@ -115,13 +115,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     dyn = AcrobatDynamics.from_plant(plant)
     cost_cfg = dict(cfg.get("costs", {}))
-    cost = make_cost(task, dyn, cost_cfg)
+    # Stage cost summed per control step, not per sim substep (see mppi_cost).
+    stage_scale = 1.0 / mppi_cfg.substeps
+    cost = make_cost(task, dyn, cost_cfg, stage_scale=stage_scale)
     device_eval = None
     device_label = "cpu"
     if args.device == "cuda":
         from acrobat.gpu_rollout import CudaRollout
 
-        device_eval = CudaRollout(dyn, task, cost_cfg)
+        device_eval = CudaRollout(dyn, task, cost_cfg, stage_scale=stage_scale)
         prefix = plant.effects.delay_steps if delay else 0
         sim_steps = prefix + mppi_cfg.horizon * mppi_cfg.substeps
         device_eval.warmup(mppi_cfg.n_samples, sim_steps, mppi_cfg.sim_dt)

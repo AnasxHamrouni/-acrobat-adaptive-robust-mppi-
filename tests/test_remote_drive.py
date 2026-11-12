@@ -29,6 +29,22 @@ def remote(plant):
     return replace(plant, drive="remote", rotor_inertia_kgm2=ROTOR)
 
 
+def _frictionless(plant):
+    """Energy checks need a conservative plant; the YAML now carries identified friction."""
+    from dataclasses import replace as _replace
+
+    eff = _replace(
+        plant.effects,
+        damping_shoulder_nms_rad=0.0,
+        damping_elbow_nms_rad=0.0,
+        coulomb_shoulder_nm=0.0,
+        coulomb_elbow_nm=0.0,
+        damping_motor_nms_rad=0.0,
+        coulomb_motor_nm=0.0,
+    )
+    return _replace(plant, effects=eff)
+
+
 def _states(n: int = 16, seed: int = 3):
     rng = np.random.default_rng(seed)
     return rng.uniform(-1.0, 1.0, size=(n, 2)), rng.uniform(-2.0, 2.0, size=(n, 2)), rng.uniform(-3.0, 3.0, size=n)
@@ -86,7 +102,7 @@ def test_motor_drag_acts_on_shaft_speed(plant, drive: str, shaft: list[float]) -
 
 
 def test_remote_energy_conserved_without_input(remote) -> None:
-    dyn = AcrobatDynamics.from_plant(remote)
+    dyn = AcrobatDynamics.from_plant(_frictionless(remote))
     x = np.array([0.6, -0.4, 0.0, 0.0])
     e0 = float(dyn.energy_from_state(x))
     for _ in range(1500):
@@ -95,7 +111,7 @@ def test_remote_energy_conserved_without_input(remote) -> None:
 
 
 def test_remote_energy_change_equals_input_work(remote) -> None:
-    dyn = AcrobatDynamics.from_plant(remote)
+    dyn = AcrobatDynamics.from_plant(_frictionless(remote))
     dt = 0.0005
     x = np.array([0.1, 0.2, 0.0, 0.0])
     u = 0.4

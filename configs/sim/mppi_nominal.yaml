@@ -1,4 +1,7 @@
 # Nominal MPPI (no uncertainty sampling). Same plant as MuJoCo evaluation.
+# Costs are per control step: the runner multiplies the summed stage cost by
+# 1/substeps (mppi_dt / timestep_s = 10). lam and terminal weights were divided
+# by 10 on 12 Nov 2026 so the sample weights match the earlier per-substep sum.
 plant: params/acrobat_plant.yaml
 data_root: data/sim
 sample: false
@@ -17,7 +20,7 @@ mppi:
   n_samples: 768
   horizon: 40
   mppi_dt: 0.02
-  lam: 0.45
+  lam: 0.045
   sigma: 1.0
   sigma_hold: 0.25
   hold_band: 0.55
@@ -29,14 +32,15 @@ costs:
     w_q2: 10.0
     w_qd: 0.04
     w_u: 0.003
-    w_term: 6.0
+    w_term: 0.6
   pump:
     w_hang: 1.0
     w_energy: 1.2
     w_qd: 0.002
     e_max: 8.0
     w_u: 0.0004
-    w_term: 4.0
+    w_term: 0.4
+    w_term_energy: 0.24
   swingup:
     w_q1: 6.0
     w_q2: 3.0
@@ -45,4 +49,4 @@ costs:
     w_energy: 0.8
     w_over: 0.12
     w_u: 0.0004
-    w_term: 40.0
+    w_term: 4.0

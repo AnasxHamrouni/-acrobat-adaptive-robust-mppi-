@@ -49,17 +49,23 @@ transmission:
   # Switched to remote after A1 and the accepted E2 fit (2026-10-10).
   drive: remote
 
-# Nominal sim effects. Friction / damping / gain / backlash are NOT identified;
-# status tags live under uncertainty:. Zero means "omit from the EOM".
+# Nominal sim effects. Gain / belt efficiency / backlash / motor drag are NOT
+# identified; status tags live under uncertainty:. Zero means "omit from the EOM".
+# Joint friction is the mean of eight passive-release fits, 26 Sep 2026
+# (reports/passive_friction_2026-09-26/fits.json "mean"; e-stop, motor unpowered,
+# u = 0; masses, lengths, CoM, inertias held at this file). Held-out replay RMS
+# 2.2-2.4 deg shoulder, 3.4-5.8 deg elbow (27 Sep). Open: the releases predate
+# the remote-drive model (10 Oct, rotor inertia on q1 + q2), so any belt or
+# motor-shaft drag present on 26 Sep is folded into these four numbers.
 effects:
   timestep_s: 0.002
   delay_s: 0.055
   torque_gain: 1.0
   belt_efficiency: 1.0
-  damping_shoulder_nms_rad: 0.0
-  damping_elbow_nms_rad: 0.0
-  coulomb_shoulder_nm: 0.0
-  coulomb_elbow_nm: 0.0
+  damping_shoulder_nms_rad: 0.0246
+  damping_elbow_nms_rad: 0.0505
+  coulomb_shoulder_nm: 0.0277
+  coulomb_elbow_nm: 0.0042
   coulomb_tanh_eps_rad_s: 0.05
   backlash_rad: 0.0
   # Drag on the motor shaft, acting on its speed relative to the stator
@@ -110,7 +116,7 @@ visual:
     euler_xyz_rad: [0.0, 0.0, 0.0]
 
 open_items:
-  - joint damping / Coulomb friction (unmeasured; ranges are engineering bounds)
+  - joint damping / Coulomb friction: nominal from passive releases (26 Sep); re-fit with the belt fitted and the remote-drive model
   - belt efficiency and backlash (unidentified)
   - command delay buffer in the control loop (FIFO in sim_env, not a MuJoCo filter)
 
