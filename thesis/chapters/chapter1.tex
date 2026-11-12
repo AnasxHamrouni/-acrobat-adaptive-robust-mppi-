@@ -56,7 +56,7 @@ This thesis addresses that gap on a belt-driven Acrobot.
 
 The goal of the thesis is to design, implement, and evaluate a robust MPPI controller for swing-up of the belt-driven Acrobot.
 The work also measures on that robot whether representing model uncertainty in the planner improves upright success relative to MPPI on a single fixed model.
-The literature review of Chapter~\ref{chap:lr} guides the choice among published variants; the concrete algorithm and the uncertain quantity are fixed in Chapter~3 after measurements on the rig.
+The literature review of Chapter~\ref{chap:lr} guides the choice among published variants; the uncertain parameters and their ranges are fixed in Chapter~3 after measurements on the rig.
 
 The work answers three research questions:
 \begin{enumerate}
@@ -65,8 +65,23 @@ The work answers three research questions:
   \item Relative to a robust MPPI controller that keeps a fixed uncertainty, does updating that uncertainty during the trial raise the upright success rate, shorten the time to the upright, and reduce the angle error?
 \end{enumerate}
 % style-ignore: MISC03-QUESTION
+Each question is tested by one hypothesis.
+The hypotheses compare three MPPI controllers that share the rollout kernel, the cost, the horizon, the total number of rollouts, the delay compensation, and the balance controller near the upright.
+Nominal MPPI rolls out one identified model.
+Robust MPPI rolls out every candidate control sequence under the same fixed set of sampled parameter values and scores the sequence by its mean cost over that set.
+Adaptive MPPI starts from the same set and reweights it during the trial from the measured motion of the arm.
+The three controllers therefore differ only in how they represent the model uncertainty.
+\begin{enumerate}[label=H\arabic*]
+  \item (Question~1.) On the onboard computer, robust and adaptive MPPI complete every control step within the 20~ms period: no deadline is missed in at least 30\,000 consecutive steps, and the 99th-percentile step time is at most 15~ms.
+  \item (Question~2.) On the hardware Acrobot, robust MPPI reaches and holds the upright region in a larger fraction of trials than nominal MPPI.
+  \item (Question~3.) On the hardware Acrobot, adaptive MPPI reaches the upright region sooner than robust MPPI, measured by the mean time to the upright over all trials, with each failed trial counted at the time limit.
+\end{enumerate}
+H1 is a feasibility condition: a configuration that fails it is not taken to the hardware.
+H2 and H3 are the primary comparisons and are tested together with a correction for multiple comparisons; the remaining metrics of each question are reported as secondary results.
+The time to the upright is the primary metric of H3 because friction at the passive joint is excited mainly while the arm swings.
+An online update is therefore expected to shorten the swing-up even when both controllers succeed in most trials.
+The energy-based controller of Xin and Yamasaki~\cite{xin2012rda} runs in the same trial sessions as a reference and enters no hypothesis.
 The upright region, the time it must be held, the trial count, and the definition of failure, including stops on the shoulder cable limit, are fixed before the hardware trials.
-Testable hypotheses in the form ``controller $X$ outperforms controller $Y$ on metric $Z$'' are stated in Chapter~3, once the controllers and the uncertain quantity are chosen.
 A negative answer to the second or third question is also a result: it shows when the published approach does not improve control of this robot.
 
 \section{Approach}
@@ -77,15 +92,17 @@ The second link is driven through a belt by a motor on the base, and the first l
 Joint encoders and a GPU-capable onboard computer support a sampling-based predictive controller inside a 20~ms period.
 The remote-drive kinematics have been confirmed on the hardware: the motor angle follows the sum of the two joint angles.
 
-The control approach stays inside the MPPI family reviewed in Chapter~\ref{chap:lr}.
-A nominal controller rolls out one dynamics model.
-Robust and adaptive variants either keep that model and change the cost, the sampler, or the applied command, or put an estimate of the model error into the rollouts.
-Chapter~3 selects one representative of each place where the error is handled, after the delay, the torque scale, and the friction of the passive joint are measured on the rig.
-Baselines required by the literature include the energy law with a tuned excess on this mechanism~\cite{xin2012rda} and nominal MPPI on a fixed remote-drive model.
+The control approach stays inside the MPPI family reviewed in Chapter~\ref{chap:lr} and represents the model uncertainty inside the rollouts.
+Friction at the passive shoulder does not enter through the motor, so a correction applied only to the command does not cancel it~\cite{pravitra2020l1,franco2021idapbc}.
+The three MPPI controllers of Section~\ref{sec:intro-goal} therefore share one rollout kernel and one rollout budget.
+They differ only in the parameter values they roll out: one identified model, a fixed set of sampled values, or the same set reweighted during the trial.
+The sampled parameters and their ranges are chosen in Chapter~3 after the torque scale and the friction of the passive joint are measured on the rig.
+The actuator delay is measured on the mounted arm and compensated in the same way in every controller instead of being estimated online.
+Baselines required by the literature are the energy law with a tuned excess on this mechanism~\cite{xin2012rda} and nominal MPPI on a fixed remote-drive model.
 
 Evaluation proceeds in two stages.
 Simulation uses one-at-a-time robustness categories of the kind used for the direct-drive double pendulum~\cite{wiebe2024ram}, as a screen only.
-Hardware trials then compare the selected controllers in randomized order, with a fixed trial count and every failure kept.
+Hardware trials then compare the energy law and the three MPPI controllers in randomized blocks spread over at least two days, with a fixed trial count and every failure kept.
 The metrics are the upright success rate, the time to reach the upright region, the angle error, and the per-step computation time.
 
 \section{Contributions and Results}
