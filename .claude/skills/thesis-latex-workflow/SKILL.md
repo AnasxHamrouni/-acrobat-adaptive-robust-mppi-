@@ -21,9 +21,9 @@ docs/thesis-templates/        original university templates and the docx forms (
 ```
 
 ## Build and live preview
-- Live preview: open any `thesis/**/*.tex` file in Cursor. LaTeX Workshop (installed) rebuilds on every file
-  change, including edits made by the agent, and shows the PDF in a tab to the right. `Cmd+Option+J` jumps
-  from source to PDF; double-click in the PDF jumps back.
+- Live preview: run `scripts/thesis/build.sh --watch` and open `thesis/build/thesis.pdf` in a viewer that
+  reloads on change (Skim on macOS, with Preferences > Sync > "Check for file changes"). It rebuilds on
+  every file change, including edits made by the agent.
 - Terminal: `scripts/thesis/build.sh` (add `--watch` to rebuild continuously, `--clean` to wipe build/,
   or `thesis-annotation` as the first argument for the annotation).
 - Pipeline: latexmk, pdfLaTeX, biber (TinyTeX in `~/Library/TinyTeX`, TeX Live 2026): the same engine and

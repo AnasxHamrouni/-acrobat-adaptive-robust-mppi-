@@ -8,7 +8,7 @@ if ! command -v latexmk >/dev/null 2>&1; then
   done
 fi
 if ! command -v latexmk >/dev/null 2>&1; then
-  echo "error: latexmk not found. Install TinyTeX or MacTeX (see .cursor/skills/thesis-latex-workflow/SKILL.md)." >&2
+  echo "error: latexmk not found. Install TinyTeX or MacTeX (see .claude/skills/thesis-latex-workflow/SKILL.md)." >&2
   exit 127
 fi
 

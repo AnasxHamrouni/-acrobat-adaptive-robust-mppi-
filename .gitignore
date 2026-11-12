@@ -53,10 +53,8 @@ docs/vendor/
 # OS / editor
 .DS_Store
 .idea/
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/extensions.json
+.vscode/
+.cursor/
 *.swp
 *~
 
@@ -67,3 +65,10 @@ docs/vendor/
 !thesis/figs/**
 !thesis-annotation/figs/**
 !docs/thesis-templates/**
+
+# Literature-search working files: raw query dumps and PDF download logs stay local
+docs/adaptive-robust-mppi-review/_search_*/
+docs/literature-pdfs/_*.json
+
+# Claude Code: personal settings stay local; shared skills, rules and settings.json are tracked
+.claude/settings.local.json
