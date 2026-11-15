@@ -1,0 +1,216 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\setlist{nosep,leftmargin=*}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newenvironment{keyidea}{\par\medskip\noindent\begin{minipage}{\linewidth}\hrule\smallskip\textbf{Key idea.}~}{\smallskip\hrule\end{minipage}\par\medskip}
+\title{Identifying the parameters of a two-link arm:\\ a step-by-step guide for beginners}
+\author{Anas Hamrouni\\ \small Belt-driven Acrobot, Innopolis University bachelor thesis}
+\date{13 November 2026}
+\begin{document}
+\maketitle
+
+\noindent\textbf{Goal.} A model-based controller (here MPPI) predicts the robot's motion with equations that contain physical numbers: masses, inertias, friction, motor strength. CAD values for these numbers are often wrong by 10--50\,\%. \emph{Parameter identification} measures them on the real robot. This guide explains the whole routine in order: the model, the maths, the experiment, the data processing, the fit and the checks. Section~9 is a checklist of what to do.
+
+\section{The robot and its coordinates}
+Two links hang from a fixed shoulder. The shoulder joint is \emph{passive} (no motor). A motor on the base turns link~2 through a 1:1 belt.
+\begin{itemize}
+  \item $q_1$: shoulder angle, $q_2$: elbow angle (link~2 relative to link~1). $q=0$ is hanging straight down.
+  \item $\dot q$, $\ddot q$: velocities and accelerations. $s_1=\sin q_1$, $c_2=\cos q_2$, $s_{12}=\sin(q_1+q_2)$.
+  \item $u$: the torque command sent to the motor. The torque actually produced is $k\,u$, with $k$ unknown (motor constant, belt losses).
+  \item Known from measurement: link length $l_1$, mass $m_2$ (scale). Unknown: inertias, centre-of-mass positions, friction, $k$.
+\end{itemize}
+
+\section{The equations of motion}
+\subsection{Energy}
+The Lagrangian method needs the kinetic energy $T$ and potential energy $V$. With link inertias $I_1,I_2$ about their centres of mass, centre-of-mass distances $l_{c1},l_{c2}$, and rotor inertia $J$ (the rotor turns with link~2's absolute angle $q_1+q_2$):
+\begin{align}
+T &= \tfrac12 (I_1+m_1l_{c1}^2+m_2l_1^2)\,\dot q_1^2 + \tfrac12 (I_2+m_2l_{c2}^2+J)(\dot q_1+\dot q_2)^2 + m_2 l_1 l_{c2}\, c_2\, \dot q_1(\dot q_1+\dot q_2),\\
+V &= -g\,(m_1l_{c1}+m_2l_1)\cos q_1 - g\,m_2l_{c2}\cos(q_1+q_2).
+\end{align}
+Notice that the unknowns appear only in five \emph{groups}. Name them:
+\begin{equation}
+\boxed{\begin{aligned} &p_1 = I_1+m_1l_{c1}^2+m_2l_1^2,\quad p_2 = I_2+m_2l_{c2}^2+J,\quad p_3 = m_2l_1l_{c2},\\ &p_4 = g(m_1l_{c1}+m_2l_1),\quad p_5 = g\,m_2l_{c2}.\end{aligned}}
+\end{equation}
+Then $T=\tfrac12 p_1\dot q_1^2+\tfrac12 p_2(\dot q_1+\dot q_2)^2+p_3c_2\dot q_1(\dot q_1+\dot q_2)$ and $V=-p_4\cos q_1-p_5\cos(q_1+q_2)$.
+
+\begin{keyidea}
+Individual masses and inertias cannot all be measured from motion, because the motion only depends on these groups. The groups $p_1\dots p_5$ are called \emph{base parameters}. Identify the groups, not the individual numbers.
+\end{keyidea}
+
+\subsection{Lagrange's equations}
+For each joint $i$: $\frac{d}{dt}\frac{\partial T}{\partial\dot q_i}-\frac{\partial T}{\partial q_i}+\frac{\partial V}{\partial q_i}=\tau_i$, where $\tau_i$ is the generalized force (motor minus friction). Working this out gives the familiar form
+\begin{equation}
+M(q)\ddot q + C(q,\dot q)\dot q + G(q) + F(\dot q) = B\,k\,u,
+\end{equation}
+\begin{align*}
+M &= \begin{bmatrix} p_1+p_2+2p_3c_2 & p_2+p_3c_2\\ p_2+p_3c_2 & p_2\end{bmatrix},\qquad
+C\dot q = \begin{bmatrix} -p_3s_2(2\dot q_1\dot q_2+\dot q_2^2)\\ p_3s_2\,\dot q_1^2\end{bmatrix},\qquad
+G = \begin{bmatrix} p_4s_1+p_5s_{12}\\ p_5s_{12}\end{bmatrix}.
+\end{align*}
+
+\subsection{Where the motor torque enters: $B=[1,1]^\top$}
+The motor angle equals link~2's absolute angle, $\theta_m=q_1+q_2$. Motor power is $P=k u\,\dot\theta_m = ku\,\dot q_1+ku\,\dot q_2$, so the motor pushes on \emph{both} joint equations with the same torque $ku$. (A motor at the elbow would give $B=[0,1]^\top$.)
+
+\subsection{Friction}
+Each joint loses torque $F_i = b_i\dot q_i + f_{c,i}\tanh(\dot q_i/\varepsilon)$: a viscous part ($b_i$, grows with speed) and a Coulomb part ($f_{c,i}$, constant size, opposes motion; $\tanh$ is a smooth sign with $\varepsilon=0.05$\,rad/s).
+
+\section{Making the model linear in the unknowns}
+Expand every term and collect what multiplies each unknown. Moving the motor term to the left, joint~1 and joint~2 read:
+\begin{align}
+&\underbrace{\ddot q_1}_{\times p_1} + \underbrace{(\ddot q_1+\ddot q_2)}_{\times p_2} + \underbrace{\big[c_2(2\ddot q_1+\ddot q_2) - s_2(2\dot q_1\dot q_2+\dot q_2^2)\big]}_{\times p_3} + \underbrace{s_1}_{\times p_4} + \underbrace{s_{12}}_{\times p_5} + \underbrace{\dot q_1}_{\times b_1} + \underbrace{\tanh\tfrac{\dot q_1}{\varepsilon}}_{\times f_{c1}} \underbrace{-\,u}_{\times k} = 0,\\
+&\underbrace{(\ddot q_1+\ddot q_2)}_{\times p_2} + \underbrace{\big[c_2\ddot q_1 + s_2\dot q_1^2\big]}_{\times p_3} + \underbrace{s_{12}}_{\times p_5} + \underbrace{\dot q_2}_{\times b_2} + \underbrace{\tanh\tfrac{\dot q_2}{\varepsilon}}_{\times f_{c2}} \underbrace{-\,u}_{\times k} = 0.
+\end{align}
+Put the ten unknowns in a vector $\pi=[p_1,p_2,p_3,p_4,p_5,b_1,f_{c1},b_2,f_{c2},k]^\top$ and the multiplying terms in a row. Each time sample $t$ gives two rows:
+\begin{equation}
+\boxed{Y(q_t,\dot q_t,\ddot q_t,u_t)\;\pi = 0}
+\end{equation}
+$Y$ is the \textbf{regressor}. It contains only \emph{measured} things. The equation is nonlinear in the angles (sines, products) but \emph{linear in $\pi$}, and that is all that least squares needs.
+
+\begin{keyidea}
+Stack the rows of all samples: $\mathbf Y\pi=0$ with thousands of rows and ten columns. Solving for $\pi$ is ordinary linear regression.
+\end{keyidea}
+
+\subsection{A worked example: what is inside $Y$}
+\textbf{Why ``linear''.} Compare $y=a\,x^2+b\sin x$. It is nonlinear in $x$, but once $x$ is measured, $x^2$ and $\sin x$ are just numbers: for $x=2$ the model reads $y=4a+0.909\,b$, a plain linear equation in $a$ and $b$. The arm equations behave the same way: every parameter is only \emph{multiplied by a number} computed from the measurements (never squared, never inside a sine, never multiplied by another parameter).
+
+\textbf{One sample.} Suppose at one instant we measure $q_1=0.3$, $q_2=0.5$, $\dot q_1=1.2$, $\dot q_2=-2.0$, $\ddot q_1=3.0$, $\ddot q_2=-1.0$ (rad, rad/s, rad/s$^2$) and $u=0.4$. Evaluating the bracketed terms of (5) and (6) gives two rows of numbers:
+
+\medskip
+\noindent{\small\setlength{\tabcolsep}{4pt}\begin{tabularx}{\linewidth}{@{}l*{10}{>{\centering\arraybackslash}X}@{}}
+\toprule
+ & $p_1$ & $p_2$ & $p_3$ & $p_4$ & $p_5$ & $b_1$ & $f_{c1}$ & $b_2$ & $f_{c2}$ & $k$ \\ \midrule
+Joint 1 row & 3.0 & 2.0 & 4.77 & 0.296 & 0.717 & 1.2 & 1.0 & 0 & 0 & $-0.4$ \\
+Joint 2 row & 0 & 2.0 & 3.32 & 0 & 0.717 & 0 & 0 & $-2.0$ & $-1.0$ & $-0.4$ \\
+\bottomrule
+\end{tabularx}}
+
+\medskip
+\noindent For example, the $p_3$ entry of joint~1 is $c_2(2\ddot q_1+\ddot q_2)-s_2(2\dot q_1\dot q_2+\dot q_2^2)=0.878\cdot5-0.479\cdot(-0.8)=4.77$, and $\tanh(1.2/0.05)\approx1.0$. Multiplying each number by its parameter and adding gives the two equations of this sample:
+\begin{align*}
+3.0\,p_1+2.0\,p_2+4.77\,p_3+0.296\,p_4+0.717\,p_5+1.2\,b_1+1.0\,f_{c1}-0.4\,k&=0,\\
+2.0\,p_2+3.32\,p_3+0.717\,p_5-2.0\,b_2-1.0\,f_{c2}-0.4\,k&=0.
+\end{align*}
+These two rows are two rows of $Y$. Every logged sample adds two more, so $N$ samples give a $2N\times10$ matrix (for example $20\,000\times10$ for 10\,000 samples). Writing $Y\pi=0$ is just shorthand for ``each row of numbers times the parameter vector, summed''. No single row is exact (noise), but thousands of them together pin down the ten values, like fitting a line through many noisy points.
+
+\subsection{Fixing the scale}
+The right-hand side is zero, so if $\pi$ solves the system, so does $2\pi$. The data cannot tell the absolute size. Fix one parameter to a trusted value. Choose the one that depends least on CAD guesses. On this arm we fix $p_4=g(m_1l_{c1}+m_2l_1)$: both masses are weighed, $l_1$ is measured, and link~1 is the heavy, simple part. (Fixing $p_5$ was tried first; the rig data showed that link~2's CAD centre of mass is wrong, see the identification log.) Move the fixed column to the right:
+\begin{equation}
+\mathbf A\,\theta = \mathbf y,\qquad \mathbf A=\mathbf Y\ \text{without the }p_4\text{ column},\quad \mathbf y = -\mathbf Y_{p_4}\,p_4,\quad \theta = \text{the remaining unknowns}.
+\end{equation}
+(Alternatives: $p_5$ from CAD, or $k$ from the motor datasheet. Both are less trustworthy here. A physical check is a hanging scale holding link~1 horizontal: reading $\times$ distance gives the shoulder gravity torque.)
+
+\subsection{Rotor inertia and the motor-free equation}
+$J$ appears only inside $p_2$, so only $I_2+m_2l_{c2}^2+J$ is identifiable. That is enough for control. Subtracting joint~2's equation from joint~1's removes $u$ and $k$ (and any motor-shaft drag):
+\begin{equation}
+p_1\ddot q_1 + p_3\big[c_2(\ddot q_1+\ddot q_2) - s_2(2\dot q_1\dot q_2+\dot q_2^2+\dot q_1^2)\big] + p_4 s_1 + F_1 - F_2 = 0.
+\end{equation}
+This \emph{motor-free} equation gives friction and inertia even when the motor model is uncertain. Use it as a cross-check.
+
+\section{Solving: least squares}
+\textbf{Estimate.} Choose $\theta$ that makes the equation errors as small as possible:
+\begin{equation}
+\hat\theta = \arg\min_\theta \|\mathbf A\theta-\mathbf y\|^2 = (\mathbf A^\top\mathbf A)^{-1}\mathbf A^\top\mathbf y .
+\end{equation}
+In code use \code{numpy.linalg.lstsq} (numerically safer than the inverse).
+
+\textbf{Weighting.} The two joint equations have different noise levels. Fit once, compute the residual RMS $r_i$ of each equation, divide that equation's rows by $r_i$, and fit again.
+
+\textbf{Uncertainty.} With residual variance $\hat\sigma^2=\|\mathbf A\hat\theta-\mathbf y\|^2/(N-n)$ ($N$ rows, $n$ unknowns), the covariance is $\hat\sigma^2(\mathbf A^\top\mathbf A)^{-1}$. The square roots of its diagonal are the standard deviations. Report each as a percentage of the value.
+
+\textbf{Condition number.} Scale each column of $\mathbf A$ to unit length and compute $\kappa=\sigma_{\max}/\sigma_{\min}$ (ratio of largest to smallest singular value). It tells whether the data separates the parameters: $\kappa<50$ is good; $\kappa>1000$ means some parameters are mixed up and the fit is unreliable.
+
+\begin{keyidea}
+Small error bars do \emph{not} prove the fit is right. They only measure random noise. Systematic errors (bad derivatives, wrong model) give confident but wrong answers. Always validate on separate data (Section~8).
+\end{keyidea}
+
+\section{Designing the experiment (excitation)}
+A parameter can only be identified if the signal it multiplies varies a lot in the data. Inertia needs accelerations, friction needs speed and direction changes, gravity needs angle changes.
+
+\textbf{Torque profile.} Command a sum of sines (a \emph{multi-sine}):
+\begin{equation}
+u(t) = A\,w(t)\,\frac{\sum_{j=1}^{5}\sin(2\pi f_jt+\phi_j)}{\max|\cdot|},\qquad f_j\in\{0.7,0.85,0.95,1.1\}\ \text{Hz}.
+\end{equation}
+\begin{itemize}
+  \item Several frequencies excite several motion patterns at once.
+  \item \emph{Schroeder phases} $\phi_j=-\pi j(j-1)/5$ spread the peaks so the sum has no huge spikes.
+  \item $w(t)$ is a smooth fade-in and fade-out (3\,s), so the arm starts and ends at rest.
+  \item Make a second profile with \emph{different} frequencies for validation.
+\end{itemize}
+
+\textbf{Choosing the amplitude $A$ safely (amplitude search).} Larger $A$ gives clearer data but more risk. Simulate the profile on several plausible models (parameters drawn from their uncertainty ranges) and check three limits on every model: shoulder angle inside the cable range, joint speeds below a cap (12\,rad/s), torque below the cap. Start at the maximum $A$; if a limit is violated halve the gap, if not move up (bisection). Keep the largest safe $A$. Among several phase sets, keep the one with the smallest $\kappa$.
+
+\textbf{Choosing the frequencies.} The motor drives the light link~2 directly, so a broad set (0.3--1.8\,Hz) mostly spins link~2 while the heavy shoulder barely moves. Place the frequencies around the shoulder's natural swing frequency, $f\approx\frac{1}{2\pi}\sqrt{p_4/p_1}\approx0.9$\,Hz: resonance then builds large shoulder swings from moderate torque. On the rig this raised the shoulder swing from $\pm7^\circ$ to $\pm87^\circ$. Use a different set (e.g.\ 0.65, 0.8, 1.0, 1.2\,Hz) for the held-out run.
+
+\begin{keyidea}
+\textbf{Natural frequency and resonance.} The shoulder link is a heavy pendulum. Like a playground swing, it has its own rhythm, the \emph{natural frequency}. That rhythm is set by gravity's pull ($p_4$) against inertia ($p_1$): $f=\frac{1}{2\pi}\sqrt{p_4/p_1}=\frac{1}{2\pi}\sqrt{3.59/0.104}\approx0.93$\,Hz, about one swing per second. The free releases confirm it. Pushing in rhythm with the swing makes small pushes add up (\emph{resonance}). Pushing off-rhythm barely moves it. That is why torque around 0.9\,Hz gave $\pm87^\circ$ shoulder swings while a broad 0.3--1.8\,Hz set gave only $\pm7^\circ$.
+\end{keyidea}
+
+\textbf{Passive releases.} Lift the arm, let it swing freely ($u=0$) and do not touch it until it stops. Record one swing per run, started before lifting; the fit keeps only the free-swing part (from the release until rest) and drops the hand contact. Record them with the drive \emph{powered at zero current} (the friction the controller will see); releases with the drive unpowered have different friction and should not be mixed into the controller model, but they measure the drive's drag.
+
+\section{Collecting the data}
+\begin{enumerate}
+  \item \textbf{Measure the delay} first: send torque steps, log command and encoders on one clock, measure the time to first motion. Shift $u$ by this delay before fitting.
+  \item \textbf{Log at a uniform 200\,Hz}: time, both joint angles (unwrapped), torque command and the measured motor current (use the measured current in the fit).
+  \item \textbf{Runs}: three or more passive releases from different angles (20\,s each); one driven fit profile; one driven validation profile.
+  \item \textbf{Safety}: e-stop in hand; abort on the shoulder limit; start each run hanging at rest.
+\end{enumerate}
+
+\section{From angles to velocities and accelerations}
+The regressor needs $\dot q$ and $\ddot q$, but encoders give only $q$, quantized and noisy. Differentiating amplifies noise: twice for $\ddot q$.
+
+\textbf{Zero-phase low-pass filter.} Take the FFT of the angle record, keep frequencies below the cut-off $f_c$ (6\,Hz, smooth roll-off above), and differentiate in the frequency domain by multiplying by $i\omega$ (once for $\dot q$, twice for $\ddot q$). Transform back. ``Zero-phase'' means no time shift, so $q$, $\dot q$, $\ddot q$ and $u$ stay aligned.
+\begin{itemize}
+  \item Apply the \emph{same} filter to $u$, so both sides of the equation see the same smoothing.
+  \item Cut-off: about 3--5$\times$ the highest excitation frequency. Too low removes real motion, too high keeps noise.
+  \item Trim 1\,s at both ends (the FFT distorts the edges).
+\end{itemize}
+In simulation, a simple local-polynomial derivative biased the shoulder inertia by up to $-75\,\%$. The 6\,Hz zero-phase filter brought inertia, gravity and $k$ within about 5\,\%.
+
+\section{Fitting and validating}
+\begin{enumerate}
+  \item Concatenate the processed driven and release data (releases have $u=0$).
+  \item Build $\mathbf A,\mathbf y$ with $p_4$ fixed, solve with weighting, compute standard deviations and $\kappa$.
+  \item \textbf{Physical checks}: $p_2>0$; $p_1p_2>p_3^2$ (mass matrix positive for every elbow angle); all friction $\ge0$; $k>0$.
+  \item \textbf{Validation}: on the held-out run, start the model from measured states, feed it the measured current, and compare predicted and measured angles after the controller horizon (0.8\,s). The equation error $\mathbf Y\hat\pi$ alone is not enough: a small per-sample error can still predict badly.
+  \item \textbf{Cross-check}: fit the motor-free equation alone and compare friction and $p_1,p_3,p_4$.
+  \item \textbf{Back to physical numbers} (for the simulator), using measured $m_1,m_2,l_1$ and datasheet $J$:
+  \[
+  l_{c2}=\tfrac{p_3}{m_2l_1},\quad l_{c1}=\tfrac{p_4/g-m_2l_1}{m_1},\quad I_1=p_1-m_1l_{c1}^2-m_2l_1^2,\quad I_2=p_2-m_2l_{c2}^2-J .
+  \]
+  Check that $l_{c2}$ also agrees with $p_5/(g m_2)$.
+  \item \textbf{Repeat on another day}. The spread between days is the real uncertainty; it sets the parameter ranges for robust MPPI.
+\end{enumerate}
+
+\section{Checklist and code map}
+\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Step & What to do / where in the code \\ \midrule
+Model & Base parameters and regressor: \code{identify/regressor.py} (\code{regressor\_rows}) \\
+Design & Multi-sine, safety simulation, amplitude search: \code{identify/excitation\_design.py} (\code{design\_excitation}) \\
+Rig & \code{acrobat-ident-run zero}, \code{step} (delay), \code{profile} (driven and powered releases), \code{release} (unpowered) \\
+Process & Filtered derivatives, trimmed edges: \code{prepare\_log(cutoff\_hz=6)} \\
+Fit & \code{acrobat-ident-run fit RUNS --p4 3.586}; check $\kappa$, std, warnings \\
+Validate & Open-loop prediction over the controller horizon (0.8\,s) on the held-out run; residual vs.\ motor angle (cogging) \\
+Convert & \code{physical\_from\_base}, then update \code{params/acrobat\_plant.yaml} \\
+Repeat & Second day; report the spread \\
+\bottomrule
+\end{tabularx}
+
+\section{Common mistakes}
+\begin{itemize}
+  \item Fitting individual masses instead of base parameters (not identifiable).
+  \item Forgetting to fix the scale (the solver returns zero or garbage).
+  \item Data that barely moves a joint: that joint's parameters stay unknown. Check $\kappa$ and the error bars before trusting a number.
+  \item Raw numerical differentiation of encoder angles: noise dominates $\ddot q$.
+  \item Filtering $q$ but not $u$, or with a filter that shifts time: misaligned signals bias the fit.
+  \item Ignoring delay: the torque that moves the arm now was commanded earlier.
+  \item Validating on the same data used for fitting: always use a separate run.
+\end{itemize}
+
+\end{document}

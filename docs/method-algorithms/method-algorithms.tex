@@ -1,0 +1,148 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\setlist{nosep,leftmargin=*}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\borrowed}{\textcolor{gray!70!black}{\textsf{borrowed}}}
+\newcommand{\ours}{\textcolor{teal!70!black}{\textsf{ours}}}
+\title{Controllers for the simulation study:\\ algorithms, sources, and what is new}
+\author{Anas Hamrouni\\ \small Bachelor thesis: Robust MPPI for underactuated robots, Innopolis University}
+\date{13 November 2026}
+\begin{document}
+\maketitle
+
+\noindent This note fixes the four controllers compared in simulation (and later on hardware), states how each computes its torque, and marks which parts come from the literature (\borrowed) and which are designed in this thesis (\ours).
+
+\section{Shared setting}
+The plant is the remotely driven Acrobot with state $x=(q_1,q_2,\dot q_1,\dot q_2)$; $q_1$ is the passive shoulder and $q_2$ the elbow. A motor on the base drives link~2 through a 1:1 belt, so the torque enters both equations with $B=[1,\,1]^\top$~\cite{xin2012}:
+\begin{equation}
+M(q)\ddot q + C(q,\dot q)\dot q + G(q) + F(\dot q) = B\,\tau,\qquad
+F_i = b_i\dot q_i + f_{c,i}\tanh(\dot q_i/\varepsilon).
+\end{equation}
+Friction values come from passive-release fits. The control period is 20\,ms and $|\tau|\le 3.5$\,Nm.
+
+All four controllers share three parts, so any difference in results is caused by the swing-up logic only:
+\begin{itemize}
+  \item \textbf{Delay compensation.} The delay $d$ is measured on the rig and fixed; the planner starts from the state predicted $d$ ahead using the torques already sent.
+  \item \textbf{LQR catch.} One LQR, linearized at the upright, takes over when $x^\top W x<\gamma$, the switching rule of~\cite{xin2012}. MPPI hardware swing-up also needed such a catch~\cite{homburger2022}.
+  \item \textbf{Supervisory stop} at the shoulder cable limit.
+\end{itemize}
+
+\section{E: energy-based swing-up (baseline)}
+\textbf{Algorithm} (\borrowed). The law of Xin and Yamasaki for the remotely driven Acrobot~\cite[eq.~19]{xin2012}, in absolute angles from the upright, $\theta_1=q_1$, $\theta_2=q_1+q_2$:
+\begin{equation}
+\tau=\frac{-k_P\theta_2-k_V\dot\theta_2+k_D\,B_A^\top M_\theta^{-1}(H_\theta+G_\theta)}{(E-E_r)+k_D\,B_A^\top M_\theta^{-1}B_A}.
+\end{equation}
+It drives the total energy $E$ to a reference $E_r$ while keeping link~2 aligned with link~1, then switches to LQR. On hardware $E_r$ must exceed its theoretical value to overcome friction: the hand-set margin criticized in the literature review.
+
+\textbf{This thesis} (\ours, re-parameterization only). Gains are re-derived from the paper's conditions~\cite[eqs.~18, 23--24]{xin2012} for this arm (bounds about 40$\times$ smaller than the paper's); $E_r$ is swept over 3--10\,\% of $|\min E|$; the output is clipped to 3.5\,Nm. The public RealAIGym implementation targets the directly driven Acrobot and cannot be reused unchanged~\cite{wiebe2024}.
+
+\section{N: nominal MPPI (baseline)}
+\textbf{Algorithm} (\borrowed)~\cite{williams2017,williams2018}. At every control step:
+\begin{enumerate}
+  \item sample $K=768$ noisy torque sequences $U+\epsilon_k$, $\epsilon_k\sim\mathcal N(0,\sigma^2 I)$, horizon $H=40$ steps (0.8\,s);
+  \item roll each out on the identified model $\hat\theta$ and compute its cost $S_k$ (stage cost per control step plus terminal cost);
+  \item weight: $w_k=\exp\!\big(-(S_k-\min_j S_j)/\lambda\big)\big/\sum_j\exp\!\big(-(S_j-\min_i S_i)/\lambda\big)$;
+  \item update $U\leftarrow\sum_k w_k(U+\epsilon_k)$, apply the first torque, shift $U$.
+\end{enumerate}
+The cost combines energy shaping, angle errors to the upright, velocity and torque penalties. MPPI has swung up pendulums with a fixed model~\cite{alentev2025,homburger2022}.
+
+\textbf{This thesis} (\ours, engineering). A fused CUDA kernel on the Jetson Xavier NX: one thread per sample, float32, semi-implicit Euler at 2\,ms; p50 4.8\,ms, p99 11.7\,ms at $K=768$. Kernel and NumPy costs agree to about $3\times10^{-6}$ relative on the Jetson.
+
+\section{R: robust MPPI with a fixed parameter ensemble (RQ2)}
+\textbf{Algorithm.}
+\begin{enumerate}
+  \item Draw $M=8$ parameter sets $\theta_m$ once (e.g.\ Latin hypercube over measured ranges of shoulder friction $b_1,f_{c,1}$ and torque scale); keep them fixed.
+  \item Sample $K=96$ torque sequences and roll each out under all 8 sets, $96\times8=768$ rollouts (same compute as N); the 8 copies share the same noise.
+  \item Score each sequence by its mean cost $\bar S_k=\frac1M\sum_{m=1}^{M}S(U+\epsilon_k;\theta_m)$.
+  \item Apply the usual MPPI weighting and update (steps 3--4 of N) to $\bar S_k$.
+\end{enumerate}
+
+\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Component & Source \\ \midrule
+Parameter ensemble inside MPPI rollouts & \borrowed: Ensemble MPPI (EMPPI)~\cite{abraham2020} \\
+Every control sample under every parameter sample (paired) & \borrowed: DuSt-MPC~\cite{barcelos2021}, PRMPPI~\cite{vahs2026} \\
+Mean rather than worst-case aggregation & \borrowed: worst-case was more conservative and less successful~\cite{vahs2026,sathyanarayan2026} \\
+Which parameters are uncertain, their ranges, the $96\times8$ split & \ours: passive-joint friction is unmatched (the motor cannot cancel it), so it belongs in the prediction; ranges from day-to-day rig measurements \\
+\bottomrule
+\end{tabularx}
+
+\medskip\noindent\textbf{Check.} R with all 8 sets equal to $\hat\theta$ must match N; otherwise R is short of control samples.
+
+\section{A: adaptive robust MPPI (RQ3)}
+\textbf{Algorithm.} The planner of R, but each set carries a weight $p_m$ and the score becomes $\bar S_k=\sum_m p_m\,S(U+\epsilon_k;\theta_m)$. After each control step the weights are updated from how well each set predicted the measured motion~\cite[eq.~10]{abraham2020}:
+\begin{equation}
+p_m \leftarrow \frac{p_m\;\mathcal N\!\big(x_{t+1};\,f(x_t,u_t;\theta_m),\,\Sigma\big)}{\sum_j p_j\;\mathcal N\!\big(x_{t+1};\,f(x_t,u_t;\theta_j),\,\Sigma\big)}.
+\end{equation}
+If the effective sample size drops below $M/2$, the sets are resampled with small jitter.
+
+\medskip\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Component & Source \\ \midrule
+Likelihood re-weighting of the ensemble, resampling with jitter & \borrowed: EMPPI~\cite{abraham2020} \\
+Re-scoring parameter hypotheses by prediction error on hardware & \borrowed: shown to help~\cite{dierking2026budget}; a related signal was too weak in~\cite{dierking2026deploy} \\
+Swing-phase gate & \ours \\
+Motor-free friction check & \ours \\
+Real time on an embedded GPU & \ours \\
+\bottomrule
+\end{tabularx}
+
+\begin{itemize}
+  \item \textbf{Swing-phase gate.} Weights are updated only when the arm moves enough to excite friction ($|\dot q_1|$ or $|\tau|$ above a threshold) and are frozen near the upright and at rest. Friction is unobservable at low speed and an ungated update drifts; related unobservability and drift are reported in~\cite{vahs2026,dierking2026deploy}.
+  \item \textbf{Motor-free friction check.} With $B=[1,1]^\top$, subtracting the elbow equation from the shoulder equation removes $\tau$, torque gain, delay, rotor inertia and motor drag:
+  \[
+  (M_{11}-M_{21})\ddot q_1+(M_{12}-M_{22})\ddot q_2+(c_1-c_2)+(g_1-g_2)+(F_1-F_2)=0 .
+  \]
+  A gated least-squares fit on this equation gives a friction estimate independent of the actuator model, used to check that A converges to the right sets. (Own derivation; to be verified against the full model.)
+  \item \textbf{Embedded real time.} R and A run within 20\,ms on the Jetson; published ensemble/particle MPPI timings are on desktop GPUs~\cite{vahs2026}.
+\end{itemize}
+
+\section{Borrowed versus contributed}
+\noindent\begin{tabularx}{\linewidth}{@{}Ll@{}}
+\toprule
+Element & Status \\ \midrule
+Energy law E, LQR catch & \borrowed~\cite{xin2012}; gains re-derived \\
+MPPI update (N) & \borrowed~\cite{williams2017,williams2018} \\
+Parameter ensemble, paired scoring, Bayesian re-weighting & \borrowed~\cite{abraham2020,barcelos2021,vahs2026} \\
+Uncertain parameters (unmatched passive-joint friction), measured ranges & \ours\ (design) \\
+Swing-phase gate, motor-free friction check & \ours\ (modest design) \\
+CUDA implementation within 20\,ms on an embedded GPU & \ours\ (engineering) \\
+Counted hardware comparison E/N/R/A on passive-joint swing-up & \ours\ (main, empirical) \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+The algorithmic novelty is modest. The contribution is the first counted hardware evidence of whether uncertainty in the rollouts (R), and online updating of that uncertainty (A), improve swing-up of an arm with a passive joint. Prior evidence is on manipulation hardware~\cite{dierking2026budget,dierking2026deploy} or simulated swing-up~\cite{sathyanarayan2026,trevisan2024}.
+
+\section{Implementation status}
+\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Controller & Status (branch \texttt{claude/friction-and-per-step-cost}) \\ \midrule
+N & Implemented (\texttt{mppi.py}, \texttt{cuda/rollout.cu}); GPU--NumPy parity confirmed on the Jetson \\
+E & Not implemented \\
+R, A & Not implemented: the kernel needs per-rollout parameters ($96\times8$) \\
+LQR catch & Not implemented as a shared module \\
+\bottomrule
+\end{tabularx}
+
+\begin{thebibliography}{99}\small
+\bibitem{xin2012} X.~Xin, T.~Yamasaki, ``Energy-based swing-up control for a remotely driven Acrobot: theoretical and experimental results,'' \emph{IEEE TCST} 20(4):1048--1056, 2012. doi:10.1109/TCST.2011.2159220
+\bibitem{williams2017} G.~Williams, A.~Aldrich, E.~Theodorou, ``Model predictive path integral control: from theory to parallel computation,'' \emph{JGCD}, 2017. doi:10.2514/1.G001921
+\bibitem{williams2018} G.~Williams et al., ``Information-theoretic model predictive control: theory and applications to autonomous driving,'' \emph{IEEE T-RO} 34(6), 2018. doi:10.1109/TRO.2018.2865891
+\bibitem{abraham2020} I.~Abraham, A.~Handa, N.~Ratliff, K.~Lowrey, T.~Murphey, D.~Fox, ``Model-based generalization under parameter uncertainty using path integral control,'' \emph{IEEE RA-L} 5(2):2864--2871, 2020. doi:10.1109/LRA.2020.2972836
+\bibitem{wiebe2024} F.~Wiebe et al., ``Open source dual-purpose Acrobot and Pendubot platform,'' \emph{IEEE RAM} 31(2), 2024. doi:10.1109/MRA.2023.3341257
+\bibitem{alentev2025} I.~Alentev et al., ``VIMPPI: enhancing MPPI with variational integration for underactuated systems,'' arXiv:2505.05507, 2025.
+\bibitem{homburger2022} H.~Homburger, S.~Wirtensohn, J.~Reuter, ``Swinging up and stabilization control of the Furuta pendulum using MPPI,'' \emph{MED}, 2022. doi:10.1109/MED54222.2022.9837274
+\bibitem{vahs2026} M.~Vahs, J.~Choi, N.~Schmid, J.~Tumova, C.~Fan, ``Parameter-robust MPPI for safe online learning of unknown parameters,'' \emph{IEEE RA-L}, 2026. doi:10.1109/LRA.2026.3662531
+\bibitem{barcelos2021} L.~Barcelos et al., ``Dual online Stein variational inference for control and dynamics,'' \emph{RSS}, 2021. arXiv:2103.12890
+\bibitem{sathyanarayan2026} H.~Sathyanarayan, I.~Abraham, ``Stein variational uncertainty-adaptive model predictive control,'' arXiv:2604.01034, 2026.
+\bibitem{dierking2026budget} M.~Dierking et al., ``Do my samples help? Compute budget allocation for real-world sampling-based MPC in contact-rich manipulation,'' arXiv:2610.14064, 2026.
+\bibitem{dierking2026deploy} M.~Dierking et al., ``Real-world deployment of massively parallel sampling-based MPC for contact-rich manipulation,'' arXiv:2606.20712, 2026.
+\bibitem{trevisan2024} E.~Trevisan, J.~Alonso-Mora, ``Biased-MPPI: informing sampling-based MPC by fusing ancillary controllers,'' \emph{IEEE RA-L} 9(6):5871--5878, 2024. doi:10.1109/LRA.2024.3397083
+\end{thebibliography}
+\end{document}

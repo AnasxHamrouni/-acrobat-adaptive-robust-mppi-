@@ -1,0 +1,118 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\title{Belt-driven Acrobot: robot description and identified model}
+\author{Anas Hamrouni\\ \small Result of the rig identification of 14 November 2026}
+\date{Version 1, 15 November 2026}
+\begin{document}
+\maketitle
+
+\noindent This document is the reference for the robot and its identified model. The method is in the \emph{identification guide}; the history and decisions are in the \emph{identification log}. All numbers are in \code{params/identified\_model\_2026-11-14.yaml}. The simulator uses \code{params/acrobat\_plant.yaml}.
+
+\section{The robot}
+\begin{minipage}[t]{0.56\linewidth}\vspace{0pt}
+\begin{itemize}
+  \item \textbf{Links.} Link~1 (shoulder link, passive): two aluminium plates, $l_1=0.335$\,m, 1.317\,kg. Link~2 (elbow link): $l_2=0.20$\,m, 0.500\,kg. Both masses are weighed on a scale.
+  \item \textbf{Drive (remote, Xin--Yamasaki type).} The motor sits on the fixed frame, coaxial with the shoulder. An HTD 5M timing belt (825\,mm) runs along link~1 to a pulley fixed to link~2, with a 1:1 ratio and a tensioner idler on link~1. The motor angle equals link~2's absolute angle $q_1+q_2$, so the torque acts on both joints: $B=[1,1]^\top$.
+  \item \textbf{Motor.} LK-TECH MS12025 V3 with integrated drive, current mode (\code{0xA1}) over CAN at 1\,Mbit/s.
+  \item \textbf{Sensors.} Two RLS Orbis absolute encoders (14-bit plus multiturn), one per joint, read by a Raspberry Pi at 1\,kHz and streamed to the Jetson over Ethernet; clocks synchronised by chrony.
+  \item \textbf{Compute.} Jetson Xavier NX: motor CAN, controller, GPU rollouts.
+  \item \textbf{Power.} Mean Well LRS-350-24 (24\,V, 14.6\,A) through a relay e-stop. No current limiter.
+  \item \textbf{Limits.} Shoulder: encoder cable, $+1.37/-1.21$ turns from rest. Elbow: unlimited. Software current cap: 1024 counts.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.41\linewidth}\vspace{0pt}
+\centering\includegraphics[width=\linewidth]{figs/rig_photo_1.jpg}\\[2pt]
+{\small Motor (left), belt down link~1, elbow pulley and encoder (bottom), shoulder encoder housing (right).}
+\end{minipage}
+
+\section{Model}
+State $x=(q_1,q_2,\dot q_1,\dot q_2)$, with $q=0$ hanging; $q_2$ is relative to link~1. Input: drive current $i$ in counts.
+\begin{gather*}
+M(q)\ddot q + C(q,\dot q)\dot q + G(q) + F(\dot q) = \begin{bmatrix}1\\1\end{bmatrix} k\, i,\\
+M=\begin{bmatrix}p_1+p_2+2p_3c_2 & p_2+p_3c_2\\ p_2+p_3c_2 & p_2\end{bmatrix},\quad
+C\dot q=\begin{bmatrix}-p_3s_2(2\dot q_1\dot q_2+\dot q_2^2)\\ p_3s_2\dot q_1^2\end{bmatrix},\quad
+G=\begin{bmatrix}p_4s_1+p_5s_{12}\\ p_5s_{12}\end{bmatrix},
+\end{gather*}
+$F_1=b_1\dot q_1+f_{c1}\sigma(\dot q_1)+F_m$, $F_2=b_2\dot q_2+f_{c2}\sigma(\dot q_2)+F_m$, with motor-shaft friction $F_m=b_m\omega+f_{cm}\sigma(\omega)$, $\omega=\dot q_1+\dot q_2$, $\sigma(v)=\tanh(v/0.05)$. The actuator delay is $d$.
+
+\section{Identified parameters}
+\noindent\begin{tabularx}{\linewidth}{@{}lLrr@{}}
+\toprule
+Quantity & Meaning & Identified & CAD / before \\ \midrule
+$l_{c1}$ & link-1 CoM from shoulder (m) & 0.1504 (ref.) & 0.1504 \\
+$l_{c2}$ & link-2 CoM from elbow (m) & \textbf{0.0299} & 0.0607 \\
+$I_{zz1}$ & link-1 inertia about CoM (kg\,m$^2$) & 0.0235 & 0.0182 \\
+$I_{zz2}$ & link-2 inertia about CoM (kg\,m$^2$) & 0.00130 & 0.00272 \\
+$J$ & rotor inertia (kg\,m$^2$) & 0.00055 (datasheet) & 0.00055 \\ \midrule
+$p_1$ & $I_{zz1}+m_1l_{c1}^2+m_2l_1^2$ & 0.1094 & 0.1041 \\
+$p_2$ & $I_{zz2}+m_2l_{c2}^2+J$ & 0.00230 & 0.00512 \\
+$p_3$ & $m_2l_1l_{c2}$ & 0.00501 & 0.01017 \\
+$p_4$ & $g(m_1l_{c1}+m_2l_1)$, fixed scale & 3.586 & 3.586 \\
+$p_5$ & $g\,m_2l_{c2}$ & 0.147 (fit 0.111) & 0.298 \\ \midrule
+$b_1,\ f_{c1}$ & shoulder viscous / Coulomb & 0.0137 / 0 & 0.0246 / 0.0277 \\
+$b_2,\ f_{c2}$ & elbow viscous / Coulomb & 0.0077 / 0.0399 & 0.0505 / 0.0042 \\
+$b_m,\ f_{cm}$ & motor-shaft viscous / Coulomb & 0.00136 / 0.0370 & 0 / 0 \\
+$k$ & torque per current count (N\,m) & $2.14\times10^{-3}$ & -- \\
+$d$ & actuator delay & 4\,ms (2.5--5.7) & 55\,ms \\
+\bottomrule
+\end{tabularx}
+
+\medskip\noindent Units: friction in N\,m and N\,m\,s/rad. ``Before'' values are from the September passive releases with the motor unpowered. $p_5$ follows from the physically consistent $l_{c2}$; the free fit gave 0.111 (see Section~6).
+
+\section{Friction and actuator behaviour}
+\begin{itemize}
+  \item \textbf{Velocity-strengthening friction.} While moving, link~2 and motor friction are weaker at low speed and saturate above $\sim$1.6\,rad/s. Model: add $f_s e^{-(v/v_s)^2}\sigma(v)$ with $v_s=1.6$\,rad/s, $f_{s2}=-0.052$, $f_{sm}=-0.028$\,N\,m. The saturated values are then $f_{c2}=0.074$ and $f_{cm}=0.050$\,N\,m. This is likely electrical damping in the drive. It is \emph{not yet} in the simulator or GPU kernel.
+  \item \textbf{Breakaway.} Link~2 does not start below $\sim$0.25\,N\,m ($\sim$110 counts, link~1 clamped). A stopped link can stay tilted with zero current. Static holding is not modelled.
+  \item \textbf{Direction.} About 15\,\% more friction in the negative direction at top speed, with a squeak (belt tensioner suspected). It is negligible in the dynamic fits and not modelled.
+  \item \textbf{Top speed.} The motor shaft saturates at $+28.2/-26.4$\,rad/s; there the drive delivers only $\sim$125/143 counts. The datasheet value of 96\,rpm is wrong. The full torque--speed curve below top speed is not measured. The bus voltage stayed at 24.3\,V.
+  \item \textbf{Drive at zero command.} The drive reports up to 33 counts of current while moving: it brakes. Model the arm with the drive powered.
+\end{itemize}
+
+\section{How well the model predicts}
+Open-loop prediction on a held-out run (143 windows). The model starts from the measured state and receives the measured current. Error in degrees: median (90th percentile).
+
+\medskip\noindent\begin{tabularx}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Model & Shoulder, 0.8\,s & Link~2, 0.2\,s & Link~2, 0.8\,s \\ \midrule
+CAD masses + identified $k$ & 1.0 (3.5) & 7.3 (22.9) & 15.1 (78.4) \\
+Identified, grouped, constant friction & 1.8 (3.5) & 6.6 (19.8) & 21.8 (51.1) \\
+Identified, physical $l_{c2}$ (plant file) & 1.4 & 5.3 & 16.0 (49.9) \\
+Identified, velocity-strengthening friction & 1.6 & 5.9 (14.3) & \textbf{14.0} (48.6) \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+The shoulder is predicted within 1--2$^\circ$. Link~2 drifts about 5--6$^\circ$ in 0.2\,s and about 14--16$^\circ$ in 0.8\,s, while it often spins at 10--28\,rad/s. The identified models cut link~2's worst cases (90th percentile) from 78$^\circ$ to about 50$^\circ$ at 0.8\,s and from 23$^\circ$ to 14$^\circ$ at 0.2\,s relative to CAD. MPPI replans every 20\,ms, so the short-horizon error matters most.
+
+\section{Important notes}
+\begin{itemize}
+  \item \textbf{Scale reference.} $p_4$ is fixed from the weighed masses, $l_1$ and CAD $l_{c1}$. A 5\,\% error there scales every parameter and $k$ by 5\,\% but does not change the predicted motion. A hanging-scale check is pending.
+  \item \textbf{Link~2 CAD is wrong.} Its CoM is about 3\,cm from the elbow, not 6\,cm, likely because the elbow pulley's mass sits on the axis. Using $l_{c2}$ from $p_3$ (physically consistent) predicted better than the unconstrained fit.
+  \item \textbf{Shoulder model limitation.} 7--12\,\% of the shoulder torque stays unexplained (suspected: stand sway, link-1 mass distribution). Shoulder friction is too small to identify.
+  \item \textbf{Single session.} The second-day repeat is pending. Friction may change after servicing the belt tensioner.
+  \item \textbf{Simulator gap.} The plant file holds the physical parameters, constant friction, the 4\,ms delay and $k$. The velocity-strengthening friction, top speed and static holding are documented here but not yet simulated. The earlier simulated swing-up used link-2 speeds up to 74\,rad/s, which are impossible on this hardware.
+\end{itemize}
+
+\section{Artifacts}
+\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Item & Location \\ \midrule
+Identified model (all values) & \code{params/identified\_model\_2026-11-14.yaml} \\
+Simulator plant (updated) & \code{params/acrobat\_plant.yaml}, \code{sim/acrobat.xml} \\
+Rig data & Jetson \code{data/2026-11-14/}; copy on Mac \code{data/rig\_2026-11-14/} \\
+Hanging zero & Jetson \code{data/hang\_zero.json} (shoulder 311336, elbow 425852 counts) \\
+Tool & \code{acrobat-ident-run} (zero, hold, step, profile, release, fit) \\
+Code & \code{src/acrobat/identify/} (\code{regressor.py}, \code{rig.py}, \code{excitation\_design.py}) \\
+Method / history & \code{docs/identification-guide/identification-guide.pdf}, \code{identification-log.pdf} \\
+\bottomrule
+\end{tabularx}
+
+\end{document}

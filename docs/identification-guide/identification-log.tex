@@ -1,0 +1,231 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\setlist{nosep,leftmargin=*}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newenvironment{decision}{\par\medskip\noindent\begin{minipage}{\linewidth}\hrule\smallskip\textbf{Decision.}~}{\smallskip\hrule\end{minipage}\par\medskip}
+\title{Identification log: belt-driven Acrobot}
+\author{Anas Hamrouni\\ \small Living document, updated as identification proceeds. Methods are in the \emph{identification guide}.}
+\date{Version 2, 15 November 2026}
+\begin{document}
+\maketitle
+
+\noindent\textbf{Status.} The model is identified, refined and validated; the final values are in the plant file and in the \emph{robot model} document. Still open: belt-tensioner check, second-day repeat, hanging-scale check (Section~10).
+
+\section*{Key points in short}
+\begin{itemize}
+  \item \textbf{Scale reference $p_4$, not $p_5$.} The fit only fixes ratios, so one parameter must be a trusted ``ruler''. $p_4$ uses weighed masses and the simple, heavy link~1. With it link~1 matches CAD within 5\,\%. It also reveals that link~2's CAD centre of mass is wrong (2--3\,cm from the elbow, not 6\,cm).
+  \item \textbf{The drive brakes link~2 while it moves.} Friction is weaker at low speed and saturates at full value above $\sim$1\,rad/s. This is \emph{velocity-strengthening} friction, the inverse of the Stribeck effect. Modelling it cut link-2 prediction error by 35\,\% (21.8$^\circ\to$14.2$^\circ$ at 0.8\,s).
+  \item \textbf{Two separate drive effects.} Moving: speed-dependent braking (modelled). Stopped: the drive can hold the link in place (seen at $-28^\circ$). This only spoils static calibration, not prediction.
+  \item \textbf{Remaining error.} Link~2: $\sim$14$^\circ$ typical and $\sim$50$^\circ$ worst case after 0.8\,s. This is the measured uncertainty robust and adaptive MPPI must cover.
+\end{itemize}
+
+\section{What this log is}
+The \emph{identification guide} explains the method (model, regressor, least squares, excitation, filtering). This log records what happened on the real arm: each test, what it showed, and the decision it led to. Read it to know where the model stands and why it is built the way it is.
+
+\section{Rig and tools}
+\begin{itemize}
+  \item \textbf{Sensing.} The Raspberry Pi reads both joint encoders at 1\,kHz and streams them to the Jetson over Ethernet. Chrony keeps the clocks within microseconds, so encoder samples and motor commands share one time base. Checked on the day: 0 packets lost, sample age 0.3\,ms.
+  \item \textbf{Actuation.} The Jetson sends current commands (\code{0xA1}, in integer counts) to the motor over CAN at 200\,Hz and logs the drive's reported current.
+  \item \textbf{Tool.} \code{acrobat-ident-run}, run from the Mac over SSH:
+  \begin{itemize}
+    \item \code{zero}: record the true hanging pose;
+    \item \code{hold}: static current levels;
+    \item \code{step}: delay pulses;
+    \item \code{profile}: multi-sine current, or zero current for powered releases;
+    \item \code{release}: encoders only, motor unpowered, stops at rest;
+    \item \code{fit}: base-parameter fit on logs.
+  \end{itemize}
+  \item \textbf{Protection.} Every motor run stops automatically on: shoulder angle (cable range), joint speed, a stale encoder stream, and, for slow tests, link-2 tilt. It always sends stop at the end. The operator holds the e-stop.
+  \item \textbf{Current cap.} Raised from 32 to 1024 counts on 14 Nov, at the operator's request, after 32 counts proved too weak to move the arm.
+\end{itemize}
+
+\section{Tests and what each showed}
+\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Test & Result \\ \midrule
+Health check & 24.3\,V, no error; motor answers on CAN \\
+Hold, $\pm2\ldots\pm16$ counts & Drive current tracks the command exactly; the arm does not move below $\sim$16 counts \\
+Hold, $\pm20\ldots\pm32$ & Link~2 tilts only 1--4$^\circ$ \\
+Hold, $\pm64,\pm128$ & $+64\to9^\circ$, $-64\to33^\circ$; link~2 \emph{stays} at $-28^\circ$ with zero current; $+128$ flings it past the 45$^\circ$ autostop \\
+Step, $\pm96$ (10 pulses) & Motion starts 3.9\,ms after the command (2.5--5.7\,ms) \\
+Zero & True hanging pose saved (motor unpowered, arm settled) \\
+Profile, 0.3--1.8\,Hz, 100--300 counts & Link~2 spins (up to 20\,rad/s), shoulder only $\pm7$--$9^\circ$; fit not physical \\
+Profile, 0.7--1.1\,Hz, 150 counts & Shoulder $\pm87^\circ$, link~2 several turns; first physical fit \\
+Powered releases (zero current) & 4 swings, shoulder $\pm108^\circ$; 41\,s of free swing kept \\
+Unpowered releases & 4 single swings, 15--16\,s free swing each \\
+Held-out profile, 0.65--1.2\,Hz & Used only for validation \\
+\bottomrule
+\end{tabularx}
+
+\section{Findings and decisions}
+
+\subsection{The drive is sticky, so static calibration fails}
+With zero current, link~2 stayed tilted at $-28^\circ$. Holding it there against gravity takes about 0.14\,N\,m. On the other side it held about 0.03\,N\,m. Below $\sim$16 counts nothing moves. In a hold test the arm therefore stops wherever the stickiness catches it, not where motor torque balances gravity. The same current gave $9^\circ$ on one side and $33^\circ$ on the other.
+\begin{decision}
+Do not calibrate the torque scale statically. Identify it from moving data, where friction (which opposes velocity) and motor torque (which follows the command) vary differently and can be separated.
+\end{decision}
+
+\subsection{The actuator delay is about 4 ms, not 55 ms}
+In current mode the arm starts moving 2.5--5.7\,ms (median 3.9\,ms) after the command. The plant file's 55\,ms came from an old, unmounted test with position commands.
+\begin{decision}
+Use 4\,ms in the model. Delay is now a minor error source next to the 20\,ms control period.
+\end{decision}
+
+\subsection{Excitation must target the shoulder}
+The motor drives the light link~2 directly. Broad multi-sines only spin link~2, while the 1.3\,kg shoulder link moves $\pm7^\circ$. That is too little to separate shoulder inertia from gravity, and the fit came out non-physical. Placing the frequencies around the shoulder's natural swing ($\approx$0.9\,Hz) let resonance build $\pm87^\circ$ shoulder swings with moderate torque.
+\begin{decision}
+Fit runs use 0.7--1.1\,Hz; the held-out run uses 0.65--1.2\,Hz. Amplitude 150 counts.
+\end{decision}
+
+\subsection{Scale reference: link~1 gravity, not link~2 CAD}
+The fit needs one fixed parameter. Fixing link~2's gravity term $p_5$ (from CAD) left link~1 about 20--26\,\% below CAD, and the conditioning was 35. Fixing link~1's gravity term $p_4$ (from weighed masses and measured length) gives the following:
+\begin{itemize}
+  \item link~1 inertia $p_1$ matches CAD within 5\,\%;
+  \item the conditioning drops to 6;
+  \item the link-2 equation error halves.
+\end{itemize}
+The link-2 terms then say link~2's centre of mass is 2--3\,cm from the elbow, not CAD's 6\,cm. That is plausible if the pulley and fastening at the elbow are counted in link~2's 0.5\,kg.
+\begin{decision}
+Fix $p_4=3.586$\,N\,m. Treat link-2 CAD values as wrong. A hanging-scale measurement of link-1 gravity will confirm the scale physically.
+\end{decision}
+
+\subsection{Friction structure}
+\begin{itemize}
+  \item \textbf{No dominant cogging.} The elbow-equation error varies by only 0.05\,N\,m around the motor angle, with no strong periodic pattern. The stickiness acts like ordinary Coulomb friction on the motor side ($f_{cm}\approx0.04$\,N\,m) and at the elbow ($f_{c2}\approx0.04$\,N\,m).
+  \item \textbf{Shoulder friction is too small to identify.} $b_1\approx0.01$; $f_{c1}$ comes out slightly negative, which is noise around zero.
+  \item \textbf{Powered and unpowered friction differ.} Adding unpowered releases worsened the controller model. With power on, the drive reports current even at a zero command (up to 33 counts while moving): it adds drag.
+\end{itemize}
+\begin{decision}
+Fit the controller model on powered data only, using the measured current as the torque signal. Unpowered releases are kept to quantify the drive's drag.
+\end{decision}
+
+\subsection{Unexplained shoulder error}
+The shoulder equation keeps an error of 7--12\,\% of its own torque (gravity $\approx2$\,N\,m rms). Tested and rejected:
+\begin{itemize}
+  \item the encoder cable (too light);
+  \item friction that grows with motor load;
+  \item a separate motor gain on the shoulder;
+  \item elbow friction acting on the shoulder.
+\end{itemize}
+Likely sources: slight sway of the stand during $\pm100^\circ$ swings, link~1's real mass distribution (idler, rod, pulley, belt), and filtering.
+\begin{decision}
+Report it as a model limitation. It does not hurt prediction (Section~6).
+\end{decision}
+
+\section{Identified parameters}
+Powered fit: driven run plus powered releases. $p_4$ fixed. 50\,802 samples, condition number 5.4.
+
+\medskip\noindent\begin{tabularx}{\linewidth}{@{}lLrr@{}}
+\toprule
+Parameter & Meaning & Identified & CAD / old \\ \midrule
+$p_1$ & link~1 inertia about shoulder (kg\,m$^2$) & 0.109 & 0.104 \\
+$p_2$ & link~2 inertia about elbow + rotor (kg\,m$^2$) & 0.0023 & 0.0051 \\
+$p_3$ & coupling $m_2l_1l_{c2}$ (kg\,m$^2$) & 0.0050 & 0.0102 \\
+$p_4$ & shoulder gravity (N\,m) & 3.586 (fixed) & 3.586 \\
+$p_5$ & link-2 gravity (N\,m) & 0.111 & 0.298 \\
+$b_1,\ f_{c1}$ & shoulder viscous / Coulomb & 0.014 / $\approx0$ & 0.025 / 0.028 \\
+$b_2,\ f_{c2}$ & elbow viscous / Coulomb & 0.008 / 0.040 & 0.051 / 0.004 \\
+$b_m,\ f_{cm}$ & motor-side viscous / Coulomb & 0.001 / 0.037 & 0 / 0 \\
+$k$ & torque scale (N\,m per count) & $2.1\times10^{-3}$ & -- \\
+$d$ & actuator delay & 4\,ms & 55\,ms \\
+\bottomrule
+\end{tabularx}
+
+\medskip\noindent Old friction values come from the September passive releases, before the belt-drive model.
+
+\section{Validation: can the model predict?}
+MPPI uses the model to predict 0.8\,s ahead, so the test is the same. On 143 windows of the held-out run, start the model from the measured state, feed it the measured current, and compare its angles with the real ones after 0.8\,s.
+
+\medskip\noindent\begin{tabularx}{\linewidth}{@{}Lrr@{}}
+\toprule
+Model & Shoulder error, median (p90) & Link-2 error, median (p90) \\ \midrule
+CAD masses + identified $k$ & 1.1$^\circ$ (3.5$^\circ$) & 17.6$^\circ$ (97.8$^\circ$) \\
+Identified, powered data & 1.8$^\circ$ (3.5$^\circ$) & 21.6$^\circ$ (51.0$^\circ$) \\
+Identified, all data (incl.\ unpowered) & 2.0$^\circ$ (4.9$^\circ$) & 21.8$^\circ$ (61.7$^\circ$) \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\begin{itemize}
+  \item The shoulder is predicted within 1--2$^\circ$ by every model.
+  \item Link~2 typically drifts $\sim$20$^\circ$ over 0.8\,s. It spins up to 28\,rad/s in this run, so that is about 2\,\% of the distance travelled.
+  \item The identified model halves link~2's worst cases.
+\end{itemize}
+The remaining link-2 error is the measured model uncertainty that robust and adaptive MPPI must handle.
+
+\section{Friction refinement (option A)}
+Hypothesis: link~2's error comes from stiction, i.e.\ friction that is stronger near standstill (as the static holds suggested). Test: add a low-speed (Stribeck) term $f_s\,e^{-(v/v_s)^2}\operatorname{sign}(v)$ on the motor side and at the elbow. Fit it for several widths $v_s$ on the powered data and re-run the held-out prediction.
+
+\medskip\noindent\begin{tabularx}{\linewidth}{@{}lrrL@{}}
+\toprule
+Width $v_s$ (rad/s) & Link-2 median & Link-2 p90 & Low-speed term \\ \midrule
+none (baseline) & 21.8$^\circ$ & 51.1$^\circ$ & -- \\
+0.1 & 20.6$^\circ$ & 49.9$^\circ$ & negative \\
+0.4 & 17.6$^\circ$ & 49.7$^\circ$ & negative \\
+0.8 & \textbf{14.2$^\circ$} & 52.2$^\circ$ & motor $-0.026$, elbow $-0.051$\,N\,m \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+The term comes out \emph{negative}. While moving, friction is weaker at low speed and rises to its full value ($f_{cm}\approx0.05$, $f_{c2}\approx0.06$\,N\,m) by about 1\,rad/s. That is the opposite of stiction. It matches a drive that brakes harder the faster the motor turns (it reports current even at a zero command). The static holding seen in the hold tests is a separate effect: the drive locks the link once it stops, but does not slow it while moving.
+\textbf{What this friction is called.} \emph{Velocity-strengthening} friction, sometimes called an \emph{inverse Stribeck} effect. In the normal Stribeck effect, friction drops once motion starts. Here it rises with speed and then saturates. In motor drives this usually comes from \emph{electrical damping}: the motor's back-EMF and the drive's current control produce a braking torque that grows with speed. That fits what we saw: the drive reports current even when commanded zero.
+
+\begin{decision}
+Keep the speed-dependent friction shape ($v_s\approx0.8$\,rad/s). It improves link-2 prediction by 35\,\% in the typical case. The worst cases ($\sim$50$^\circ$) remain and set the uncertainty that robust MPPI must cover. The best width lies at the edge of the tested range, so wider values should be tried at the next update.
+\end{decision}
+
+
+\section{Link~1 clamped: friction curve and top speed (14 Nov, evening)}
+Link~1 is clamped to the frame, so only link~2 and the motor turn. Constant currents are held for 8\,s each. Over whole revolutions gravity averages out, so at steady speed motor torque equals friction.
+
+\medskip\noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Current (counts) & Result \\ \midrule
+$\pm80\ldots\pm110$ & No motion: breakaway $\approx0.24$--0.26\,N\,m \\
+$\pm100$--120 & Sometimes spins at 10--26\,rad/s, sometimes sticks: kinetic friction $\approx0.22$\,N\,m \\
+$\pm150\ldots\pm300$ & Speed saturates at $+28.2/-26.4$\,rad/s for every level; the drive delivers only $\sim$125/143 counts \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\begin{itemize}
+  \item \textbf{Top speed $\approx$27\,rad/s.} At about 27\,rad/s the motor's back-EMF reaches the 24\,V supply. The datasheet's 96\,rpm is wrong. An over-speed alarm I raised from that figure was a mistake: the drive was still pushing current in the direction of motion at 26\,rad/s, so the motor was within its range.
+  \item \textbf{Direction dependence.} About 15\,\% more friction turning negative, and a squeak only in that direction. The belt tensioner idler loaded on the tight side is suspected. The dynamic fits showed it as negligible ($\pm$0.005\,N\,m), so it is not modelled.
+  \item \textbf{Power.} The supply is an LRS-350-24 through a relay, with no current limiter. The tool now logs the bus voltage at 20\,Hz and stops above 27\,V. The voltage stayed at 24.3\,V, so there was no regeneration problem.
+\end{itemize}
+\begin{decision}
+Keep the motor speed as a measured limit for the model and MPPI. Inspect the tensioner before further motor tests, and finalise identification on the final mechanical setup.
+\end{decision}
+
+\section{Final model (15 Nov)}
+\begin{itemize}
+  \item \textbf{Refit.} Velocity-strengthening friction with a wider window ($v_s=1.6$\,rad/s) predicts best. Direction-dependent terms add nothing.
+  \item \textbf{Short horizons.} After 0.2\,s link~2 is off by only 5--6$^\circ$, against 7.3$^\circ$ for CAD. MPPI replans every 20\,ms, so this is the error that matters most.
+  \item \textbf{Physical consistency.} The simulator needs one physical link~2. Taking $l_{c2}=2.99$\,cm from the coupling term $p_3$ predicts \emph{better} than the free grouped fit (16.0$^\circ$ against 22.2$^\circ$ at 0.8\,s; 5.3$^\circ$ at 0.2\,s). Taking it from $p_5$ predicts worse.
+  \item \textbf{Plant file updated.} \code{params/acrobat\_plant.yaml} now has:
+  \begin{itemize}
+    \item link-1 and link-2 inertia and link-2 CoM, as \code{identified:} overrides with CAD kept;
+    \item the identified friction, the 4\,ms delay, $k$ and the measured top speed.
+  \end{itemize}
+  All 501 tests pass. The velocity-strengthening term and the speed limit are not yet simulated.
+  \item \textbf{Re-analysis.} The delay re-analysed with a creep-trend baseline: 3.6\,ms median (2.7--5.5\,ms).
+\end{itemize}
+Values: \code{params/identified\_model\_2026-11-14.yaml}. Summary: \emph{robot model} document.
+
+\section{Open items}
+\begin{enumerate}
+  \item Inspect the belt tensioner idler (bearing, tension, flange rubbing) before more motor tests.
+  \item Add the velocity-strengthening friction and the speed limit to the simulator and GPU kernel.
+  \item Retune nominal MPPI swing-up on the identified plant (it was tuned on CAD).
+  \item Hanging-scale check of link-1 gravity, to fix the scale physically.
+  \item Repeat on a second day; the spread sets the parameter ranges for robust MPPI.
+  \item Commit the identification code, cap change, plant update and documents (not yet committed).
+\end{enumerate}
+
+\end{document}
