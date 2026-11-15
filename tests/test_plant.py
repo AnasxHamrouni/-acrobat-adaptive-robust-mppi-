@@ -13,8 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 PLANT = ROOT / "params" / "acrobat_plant.yaml"
 
 
-def test_load_plant_masses_and_lengths() -> None:
-    plant = load_plant(PLANT)
+def _cad_plant(tmp_path: Path):
+    """The plant with the rig-identified link overrides switched off (pure scaled CAD)."""
+    text = PLANT.read_text(encoding="utf-8").replace("    apply: true", "    apply: false")
+    path = tmp_path / "plant_cad.yaml"
+    path.write_text(text, encoding="utf-8")
+    return load_plant(path)
+
+
+def test_load_plant_masses_and_lengths(tmp_path: Path) -> None:
+    plant = _cad_plant(tmp_path)
     assert plant.l1_m == 0.335
     assert plant.l2_m == pytest.approx(0.20)
     assert plant.link1.mass_scale_kg == pytest.approx(1.317)
@@ -22,7 +30,7 @@ def test_load_plant_masses_and_lengths() -> None:
     assert plant.link1.com_m == pytest.approx((0.1504, 0.0, -0.0009))
     assert plant.link2.com_m == pytest.approx((0.0607, 0.0, -0.008))
     assert plant.tau_max_nm == 3.5
-    assert plant.effects.delay_s == pytest.approx(0.055)
+    assert plant.effects.delay_s == pytest.approx(0.004)
     assert plant.effects.encoder.counts_per_rev == 16384
     assert plant.gravity_world_m_s2 == (9.81, 0.0, 0.0)
     assert plant.mujoco_gravity_m_s2 == (0.0, 0.0, -9.81)
@@ -35,8 +43,8 @@ def test_scale_factors() -> None:
     assert plant.link2.scale == 0.500 / 0.2938
 
 
-def test_planar_izz_is_scaled_lzz_not_lyy() -> None:
-    plant = load_plant(PLANT)
+def test_planar_izz_is_scaled_lzz_not_lyy(tmp_path: Path) -> None:
+    plant = _cad_plant(tmp_path)
     assert plant.link1.i_planar_izz == plant.link1.inertia_used.izz
     assert plant.link2.i_planar_izz == plant.link2.inertia_used.izz
     assert plant.link1.inertia_used.izz == 0.0144 * plant.link1.scale
@@ -58,10 +66,21 @@ def test_yaml_used_block_matches_computed() -> None:
             assert used["inertia_com"][key] == pytest.approx(value)
 
 
-def test_com_is_not_mass_scaled() -> None:
-    plant = load_plant(PLANT)
+def test_com_is_not_mass_scaled(tmp_path: Path) -> None:
+    plant = _cad_plant(tmp_path)
     assert plant.link1.com_m[0] == plant.raw["link1"]["com_cad_m"][0]
     assert plant.link2.com_m[0] == plant.raw["link2"]["com_cad_m"][0]
+
+
+def test_identified_link_values_override_cad() -> None:
+    plant = load_plant(PLANT)
+    assert plant.link2.com_m[0] == pytest.approx(plant.raw["link2"]["identified"]["com_x_m"])
+    assert plant.link2.inertia_used.izz == pytest.approx(plant.raw["link2"]["identified"]["izz_com_kgm2"])
+    assert plant.link1.inertia_used.izz == pytest.approx(plant.raw["link1"]["identified"]["izz_com_kgm2"])
+    assert plant.link1.com_m[0] == plant.raw["link1"]["com_cad_m"][0]
+    # the rest of the tensor is rescaled with izz, so the 3D inertia stays physically valid
+    t = plant.link2.inertia_used
+    assert t.ixx + t.iyy >= t.izz and t.iyy + t.izz >= t.ixx and t.ixx + t.izz >= t.iyy
 
 
 def test_mjcf_contains_explicit_inertial_and_joint_to_joint() -> None:

@@ -43,8 +43,8 @@ def _frictionless(plant):
 
 def test_effects_and_uncertainty_load(plant) -> None:
     assert plant.effects.timestep_s == pytest.approx(0.002)
-    assert plant.effects.delay_s == pytest.approx(0.055)
-    assert plant.effects.delay_steps == 28
+    assert plant.effects.delay_s == pytest.approx(0.004)
+    assert plant.effects.delay_steps == 2
     assert plant.effects.torque_gain == 1.0
     assert plant.uncertainty.delay_s.status == "identified"
     assert plant.uncertainty.damping_nms_rad.status == "unidentified"

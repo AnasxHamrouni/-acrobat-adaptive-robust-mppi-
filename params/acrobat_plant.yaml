@@ -51,27 +51,29 @@ transmission:
 
 # Nominal sim effects. Gain / belt efficiency / backlash / motor drag are NOT
 # identified; status tags live under uncertainty:. Zero means "omit from the EOM".
-# Joint friction is the mean of eight passive-release fits, 26 Sep 2026
-# (reports/passive_friction_2026-09-26/fits.json "mean"; e-stop, motor unpowered,
-# u = 0; masses, lengths, CoM, inertias held at this file). Held-out replay RMS
-# 2.2-2.4 deg shoulder, 3.4-5.8 deg elbow (27 Sep). Open: the releases predate
-# the remote-drive model (10 Oct, rotor inertia on q1 + q2), so any belt or
-# motor-shaft drag present on 26 Sep is folded into these four numbers.
+# Friction and delay identified on the rig, 14 Nov 2026 (regressor fit on a
+# shoulder-mode multi-sine run + powered releases, drive powered, measured current
+# as torque, p4 fixed; see params/identified_model_2026-11-14.yaml and
+# docs/identification-guide/). Constant (viscous + Coulomb) part only: the
+# velocity-strengthening term is in the identified-model file and not yet in the
+# simulator/kernel. Shoulder Coulomb friction is not identifiable (~0) -> 0.
+# Previous values (26 Sep passive releases, motor unpowered): b1 0.0246, b2 0.0505,
+# fc1 0.0277, fc2 0.0042; delay 0.055 (pre-mount position command).
 effects:
   timestep_s: 0.002
-  delay_s: 0.055
+  delay_s: 0.004
   torque_gain: 1.0
   belt_efficiency: 1.0
-  damping_shoulder_nms_rad: 0.0246
-  damping_elbow_nms_rad: 0.0505
-  coulomb_shoulder_nm: 0.0277
-  coulomb_elbow_nm: 0.0042
+  damping_shoulder_nms_rad: 0.0137
+  damping_elbow_nms_rad: 0.0077
+  coulomb_shoulder_nm: 0.0
+  coulomb_elbow_nm: 0.0399
   coulomb_tanh_eps_rad_s: 0.05
   backlash_rad: 0.0
   # Drag on the motor shaft, acting on its speed relative to the stator
-  # (q1 + q2 for a remote drive). Unidentified; gate G2.
-  damping_motor_nms_rad: 0.0
-  coulomb_motor_nm: 0.0
+  # (q1 + q2 for a remote drive). Identified 14 Nov 2026 (drive powered).
+  damping_motor_nms_rad: 0.00136
+  coulomb_motor_nm: 0.0370
   encoder:
     counts_per_rev: 16384
     noise_std_counts: 1.5
@@ -83,9 +85,15 @@ actuator:
   tau_max_source: MS12025 V3 datasheet nominal (1.5 A, 24 V); unmeasured on hardware
   tau_stall_nm: 5.0
   tau_stall_note: Datasheet stall at 8.1 A; not reachable on the 24 V / 2 A bench PSU
-  delay_mean_s: 0.055
-  delay_robust_s: 0.11
-  delay_source: Pre-mount handbook 27 Aug 2026, 0xA8 to |dangle|>=0.02 deg (n=281)
+  delay_mean_s: 0.004
+  delay_robust_s: 0.006
+  delay_source: Mounted current-step test 14 Nov 2026, 0xA1 to motion onset, median 3.9 ms (2.5-5.7, n=10)
+  # Identified 14 Nov 2026. Torque scale from current counts (0xA1) to N*m at the joint.
+  torque_per_count_nm: 0.00214
+  # Measured top speed of the motor shaft (q1 + q2), link 1 clamped, 24 V LRS-350-24
+  # (+28.2 / -26.4 rad/s); there the drive delivers only ~125 / ~143 counts. The
+  # datasheet 96 rpm (10 rad/s) is wrong. Not yet enforced by the simulator.
+  speed_max_rad_s: 26.4
   delay_in_mjcf: false
   # Rotor spins at q1 + n·q2 in both drive modes. Datasheet: 5500 g·cm² = 5.5e-4 kg·m²
   # (docs/ms12025-v3-datasheet.md); pulleys not included. Set with the remote-drive switch.
@@ -116,7 +124,8 @@ visual:
     euler_xyz_rad: [0.0, 0.0, 0.0]
 
 open_items:
-  - joint damping / Coulomb friction: nominal from passive releases (26 Sep); re-fit with the belt fitted and the remote-drive model
+  - "joint friction identified 14 Nov (drive powered); velocity-strengthening term and torque-speed limit not yet in the simulator"
+  - "link inertials - link-1 planar izz and link-2 CoM and izz identified 14 Nov (see the identified blocks); CAD kept for reference"
   - belt efficiency and backlash (unidentified)
   - command delay buffer in the control loop (FIFO in sim_env, not a MuJoCo filter)
 
@@ -129,7 +138,7 @@ uncertainty:
   izz2_rel: {low: 0.80, high: 1.20, status: engineering_bound}
   damping_nms_rad: {low: 0.0, high: 0.05, status: unidentified}
   coulomb_nm: {low: 0.0, high: 0.15, status: unidentified}
-  delay_s: {low: 0.02, high: 0.11, status: identified}
+  delay_s: {low: 0.002, high: 0.008, status: identified}
   torque_gain: {low: 0.8, high: 1.0, status: unidentified}
   belt_efficiency: {low: 0.85, high: 1.0, status: unidentified}
   backlash_rad: {low: 0.0, high: 0.02, status: unidentified}
@@ -141,6 +150,11 @@ link1:
   mass_cad_kg: 1.0425
   # CoM in shoulder-joint CS. Do not scale.
   com_cad_m: [0.1504, 0.0000, -0.0009]
+  # Rig identification 14 Nov 2026: p1 = Izz1 + m1*lc1^2 + m2*l1^2 = 0.1094 with the
+  # CAD CoM (p4 was the fixed scale reference). CAD planar izz was 0.0182.
+  identified:
+    apply: true
+    izz_com_kgm2: 0.02346
   # Moments at CoM, aligned with shoulder-joint (SW "Lxx…Lzz").
   inertia_com_cad:
     ixx: 0.0024
@@ -154,13 +168,13 @@ link1:
     scale: 1.2633093525179855
     com_m: [0.1504, 0.0, -0.0009]
     inertia_com:
-      ixx: 0.003031942446043165
-      iyy: 0.02008661870503597
-      izz: 0.01819165467625899
+      ixx: 0.003909999999999999
+      iyy: 0.025903750000000003
+      izz: 0.02346
       ixy: 0.0
-      ixz: -0.00012633093525179855
+      ixz: -0.00016291666666666668
       iyz: 0.0
-    i_planar_izz: 0.01819165467625899
+    i_planar_izz: 0.02346
 
 link2:
   name: link2
@@ -168,6 +182,14 @@ link2:
   mass_scale_kg: 0.500
   mass_cad_kg: 0.2938
   com_cad_m: [0.0607, 0.0000, -0.0080]
+  # Rig identification 14 Nov 2026: CoM from the coupling term p3 = m2*l1*lc2 and
+  # planar inertia from p2 = Izz2 + m2*lc2^2 + J_rotor. The physically consistent
+  # version predicted held-out motion best (link-2 error 16.0 deg at 0.8 s vs 22.2).
+  # CAD CoM (6.07 cm) is wrong, likely because the elbow pulley sits on the axis.
+  identified:
+    apply: true
+    com_x_m: 0.0299
+    izz_com_kgm2: 0.00130
   inertia_com_cad:
     ixx: 0.0001
     iyy: 0.0017
@@ -178,12 +200,12 @@ link2:
   used:
     mass_kg: 0.5
     scale: 1.7018379850238257
-    com_m: [0.0607, 0.0, -0.008]
+    com_m: [0.0299, 0.0, -0.008]
     inertia_com:
-      ixx: 0.00017018379850238256
-      iyy: 0.0028931245745405037
-      izz: 0.002722940776038121
+      ixx: 8.125e-05
+      iyy: 0.0013812499999999999
+      izz: 0.0013
       ixy: 0.0
-      ixz: 0.0003403675970047651
+      ixz: 0.0001625
       iyz: 0.0
-    i_planar_izz: 0.002722940776038121
+    i_planar_izz: 0.0013

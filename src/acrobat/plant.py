@@ -338,6 +338,18 @@ def _link_inertial(link: Mapping[str, Any]) -> LinkInertial:
     scale = mass_scale / mass_cad
     com = _vec3(link["com_cad_m"])
     inertia_cad = _tensor(link["inertia_com_cad"])
+    inertia_used = inertia_cad.scaled(scale)
+    ident = link.get("identified")
+    if isinstance(ident, Mapping) and ident.get("apply", True):
+        # Identified on the rig: overrides the CAD centre-of-mass distance along the link and the
+        # planar inertia about the CoM. The whole tensor is rescaled so its izz matches (2D model).
+        if "com_x_m" in ident:
+            com = (float(ident["com_x_m"]), com[1], com[2])
+        if "izz_com_kgm2" in ident:
+            target = float(ident["izz_com_kgm2"])
+            if target <= 0.0:
+                raise PlantError(f"{link.get('name', 'link')}: identified izz_com_kgm2 must be > 0")
+            inertia_used = inertia_used.scaled(target / inertia_used.izz)
     return LinkInertial(
         name=str(link.get("name", "")),
         frame=str(link.get("frame", "")),
@@ -346,7 +358,7 @@ def _link_inertial(link: Mapping[str, Any]) -> LinkInertial:
         scale=scale,
         com_m=com,
         inertia_cad=inertia_cad,
-        inertia_used=inertia_cad.scaled(scale),
+        inertia_used=inertia_used,
     )
 
 
