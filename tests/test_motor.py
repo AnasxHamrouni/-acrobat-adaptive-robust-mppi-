@@ -244,7 +244,7 @@ def test_a1_probe_cap_and_zero_iq(monkeypatch: pytest.MonkeyPatch) -> None:
         with pytest.raises(SafetyError):
             motor.send_payload(build_torque_closed_loop(2048))
         with pytest.raises(SafetyError):
-            motor.send_torque_closed_loop(33)
+            motor.send_torque_closed_loop(1025)
     assert not any(bytes(msg.data)[0] == 0xA1 for msg in bus.sent)
 
 

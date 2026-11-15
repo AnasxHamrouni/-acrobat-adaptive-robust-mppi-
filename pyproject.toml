@@ -48,6 +48,7 @@ acrobat-motion-telemetry-loss-benchmark = "acrobat.cli.motion_telemetry_loss:mai
 acrobat-extended-motor-benchmark = "acrobat.cli.extended_motor_benchmark:main"
 acrobat-telemetry-probe = "acrobat.cli.telemetry_probe:main"
 acrobat-torque-probe = "acrobat.cli.torque_probe:main"
+acrobat-ident-run = "acrobat.cli.ident_run:main"
 acrobat-backdrive-probe = "acrobat.cli.backdrive_probe:main"
 acrobat-can-rtt = "acrobat.cli.can_rtt:main"
 acrobat-summarize-run = "acrobat.cli.summarize_run:main"

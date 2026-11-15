@@ -64,7 +64,11 @@ CMD_INCREMENTAL_ANGLE: Final[int] = 0xA8
 IQ_CONTROL_MIN: Final[int] = -2048
 IQ_CONTROL_MAX: Final[int] = 2048
 # MotorCAN / acrobat-torque-probe transmit cap. Vendor full-scale is ±2048.
-TORQUE_PROBE_MAX_ABS_IQ: Final[int] = 32
+# Hard cap on |iqControl| for every 0xA1 sender (vendor full-scale ±2048).
+# Raised from 32 to 1024 on 2026-11-14 at the operator's request: mounted
+# calibration showed ~5–7e-4 N·m per count, so 32 counts barely moved the arm.
+# Runs stay bounded by the tools' tilt/shoulder/speed autostops and the e-stop.
+TORQUE_PROBE_MAX_ABS_IQ: Final[int] = 1024
 
 ANGLE_LSB_DEG: Final[float] = 0.01
 SPEED_LSB_DPS: Final[float] = 1.0

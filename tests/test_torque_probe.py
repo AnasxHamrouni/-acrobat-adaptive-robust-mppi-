@@ -138,7 +138,7 @@ def test_validate_iq_bounds() -> None:
     with pytest.raises(SafetyError):
         validate_torque_probe_args(iq_control=0, hold_s=1.0, sample_hz=10.0)
     with pytest.raises(SafetyError):
-        validate_torque_probe_args(iq_control=33, hold_s=1.0, sample_hz=10.0)
+        validate_torque_probe_args(iq_control=1025, hold_s=1.0, sample_hz=10.0)
     with pytest.raises(SafetyError):
         validate_torque_probe_args(iq_control=8, hold_s=0.1, sample_hz=10.0)
 

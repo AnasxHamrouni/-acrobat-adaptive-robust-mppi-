@@ -115,7 +115,7 @@ def make_current_reference(
     dt_s: float = DEFAULT_DT_S,
     iq_amplitude: int = DEFAULT_IQ_AMPLITUDE,
 ) -> CurrentReference:
-    """Small multi-sine in integer iqControl. Both signs. Capped at ±32."""
+    """Small multi-sine in integer iqControl. Both signs. Capped at the probe cap."""
 
     _check_sines(freqs_hz, phases_rad)
     amplitude = int(iq_amplitude)

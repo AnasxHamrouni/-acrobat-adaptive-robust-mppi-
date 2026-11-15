@@ -12,7 +12,7 @@ Safety rules enforced here:
 * Torque closed-loop ``0xA1`` is refused unless the session is armed **and**
   ``allow_torque_closed_loop=True``. Only ``acrobat-torque-probe`` and
   ``acrobat-backdrive-probe`` set that flag. Campaign CLIs never do. Packed
-  ``|iqControl|`` is capped at ``TORQUE_PROBE_MAX_ABS_IQ`` (32).
+  ``|iqControl|`` is capped at ``TORQUE_PROBE_MAX_ABS_IQ`` (1024).
   ``iqControl=0`` is refused unless ``allow_torque_zero_iq=True``
   (``acrobat-backdrive-probe`` only).
 * Stop ``0x81`` is always allowed and is sent on context-manager exit when

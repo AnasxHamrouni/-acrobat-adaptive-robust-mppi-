@@ -50,7 +50,7 @@ def main(
         "--iq-control",
         type=int,
         default=DEFAULT_IQ_CONTROL,
-        help=f"Signed iqControl LSB (default {DEFAULT_IQ_CONTROL}, nonzero, |iq|<=32).",
+        help=f"Signed iqControl LSB (default {DEFAULT_IQ_CONTROL}, nonzero, |iq|<=1024).",
     )
     parser.add_argument(
         "--hold-s",

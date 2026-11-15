@@ -12,7 +12,7 @@ This tool does **not** measure newton-metres, identify elbow-to-shoulder dynamic
 - 24 V supply with a **2 A** current limit.
 - Physical e-stop / power cut ready.
 - `0x81` is a **stop**, not active hold or braking.
-- Default `|iqControl|` is **8** (cap **32**). Vendor full-scale is ±2048; this CLI will not send that.
+- Default `|iqControl|` is **8** (cap **1024** since 2026-11-14; it was 32). Vendor full-scale is ±2048; this CLI will not send that.
 - Never `0xA8`, `0xA0`, `0xA2`, `0xA4`, multi-motor `0x280`, PID, or ROM.
 - Host-query / TX echoes on `0x141` are discarded (`receive_own_messages=false`, plus software reject of an exact request copy).
 
