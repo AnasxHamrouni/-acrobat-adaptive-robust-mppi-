@@ -83,6 +83,32 @@ def hold_schedule(levels: Sequence[int], *, hold_s: float = 4.0, rest_s: float =
     return segs
 
 
+def stairs_schedule(
+    levels: Sequence[int], *, step_s: float = 3.0, rest_s: float = 5.0, lead_s: float = 1.0
+) -> list[Segment]:
+    """Friction-curve staircase: for each direction, step through ``levels`` without stopping.
+
+    The first (largest) level spins link 2 up; each lower level lets it settle at a lower
+    steady speed, where k·i balances friction. ``rest_s`` of zero current after each
+    direction lets it coast to rest. Levels are positive counts, run + then −.
+    """
+
+    if step_s <= 0.5 or rest_s <= 0.0:
+        raise SafetyError("step_s must exceed 0.5 s and rest_s must be positive")
+    values = [_check_iq(v) for v in levels]
+    if not values or any(v <= 0 for v in values):
+        raise SafetyError("stairs levels must be positive counts (both signs are run)")
+    segs = [Segment(0.0, lead_s, 0, "lead")]
+    t = lead_s
+    for sign in (1, -1):
+        for v in values:
+            segs.append(Segment(t, t + step_s, sign * v, f"stair{sign * v:+d}"))
+            t += step_s
+        segs.append(Segment(t, t + rest_s, 0, "coast"))
+        t += rest_s
+    return segs
+
+
 def step_schedule(iq: int, *, count: int = 10, on_s: float = 0.6, off_s: float = 2.5, lead_s: float = 1.0, alternate: bool = True) -> list[Segment]:
     """``count`` steps 0 → ±iq → 0. Alternating signs keep the arm near hanging."""
 

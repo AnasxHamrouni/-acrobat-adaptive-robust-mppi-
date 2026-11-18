@@ -39,6 +39,7 @@ from acrobat.identify.rig import (
     default_run_dir,
     hold_schedule,
     run_schedule,
+    stairs_schedule,
     step_schedule,
 )
 from acrobat.safety import OPERATOR_LIVE_CONFIRM
@@ -75,6 +76,12 @@ def build_parser() -> argparse.ArgumentParser:
     step.add_argument("--count", type=int, default=10)
     step.add_argument("--on-s", type=float, default=0.6)
     step.add_argument("--off-s", type=float, default=2.5)
+    stairs = sub.add_parser("stairs", help="descending current staircase, link 1 clamped: friction and torque-speed curves")
+    _common(stairs)
+    stairs.add_argument("--levels", type=int, nargs="+", default=[300, 250, 200, 170, 150, 130, 115, 100, 90, 80, 70, 60, 50],
+                        help="positive counts, largest first; each direction runs the whole list")
+    stairs.add_argument("--step-s", type=float, default=3.0)
+    stairs.add_argument("--rest-s", type=float, default=5.0)
     prof = sub.add_parser("profile", help="multi-sine current profile: identification runs")
     _common(prof)
     prof.add_argument("--amplitude", type=int, required=True, help="peak |iq| in counts")
@@ -118,6 +125,8 @@ def _segments(args: argparse.Namespace):
         dt = 1.0 / args.rate_hz
         shape = make_torque_profile(float(args.amplitude), freqs_hz=freqs, duration_s=args.duration_s, dt_s=dt)
         return profile_schedule([int(round(v)) for v in shape.tau_nm], dt_s=dt)
+    if args.mode == "stairs":
+        return stairs_schedule(args.levels, step_s=args.step_s, rest_s=args.rest_s)
     if args.mode == "hold":
         levels: list[int] = []
         for level in args.levels:
