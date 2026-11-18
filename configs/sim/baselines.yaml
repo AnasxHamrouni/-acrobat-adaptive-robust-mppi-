@@ -1,0 +1,19 @@
+# Swing-up baselines on the nominal plant: N (MPPI) and E (energy), both with the same LQR
+# catch at the top. Task (18 Nov 2026): reach the top; holding is measured as a secondary
+# result. Run: python -m acrobat.cli.baselines_run --config configs/sim/baselines.yaml
+plant: params/acrobat_plant.yaml
+mppi_config: configs/sim/mppi_nominal.yaml   # N uses its mppi and swingup cost blocks
+data_root: data/sim
+backend: mujoco
+controllers: [N, E]
+seeds: 10
+duration_s: 20.0
+initial_angle_deg: 5.0       # each run starts hanging with both joints uniform in ±this
+delay: true
+encoder_noise: false
+catch_enabled: true
+success:
+  shoulder_deg: 10.0         # "at the top": shoulder within this of upright ...
+  link2_deg: 30.0            # ... and link 2 within this of straight
+energy: {}                   # EnergyConfig overrides (defaults in acrobat.energy_control)
+catch: {}                    # CatchConfig overrides (defaults in acrobat.balance)

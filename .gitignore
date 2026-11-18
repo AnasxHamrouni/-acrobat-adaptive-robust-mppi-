@@ -80,3 +80,6 @@ docs/literature-pdfs/_*.json
 !reports/simulation_balance_2026-11-18/
 !reports/simulation_balance_2026-11-18/**
 !reports/simulation_balance_2026-11-18/**/*.png
+!reports/baselines_2026-11-18/
+!reports/baselines_2026-11-18/**
+!reports/baselines_2026-11-18/**/*.png

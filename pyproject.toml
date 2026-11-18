@@ -56,6 +56,7 @@ acrobat-summarize-run = "acrobat.cli.summarize_run:main"
 acrobat-inspect-run = "acrobat.cli.inspect_run:main"
 acrobat-sim-verify = "acrobat.cli.sim_verify:main"
 acrobat-sim-mppi = "acrobat.cli.mppi_run:main"
+acrobat-sim-baselines = "acrobat.cli.baselines_run:main"
 acrobat-identify-friction = "acrobat.cli.identify_friction:main"
 acrobat-make-excitation = "acrobat.cli.make_excitation:main"
 
