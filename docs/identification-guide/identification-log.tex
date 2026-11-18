@@ -11,17 +11,18 @@
 \newenvironment{decision}{\par\medskip\noindent\begin{minipage}{\linewidth}\hrule\smallskip\textbf{Decision.}~}{\smallskip\hrule\end{minipage}\par\medskip}
 \title{Identification log: belt-driven Acrobot}
 \author{Anas Hamrouni\\ \small Living document, updated as identification proceeds. Methods are in the \emph{identification guide}.}
-\date{Version 2, 15 November 2026}
+\date{Version 3, 18 November 2026}
 \begin{document}
 \maketitle
 
-\noindent\textbf{Status.} The model is identified, refined and validated; the final values are in the plant file and in the \emph{robot model} document. Still open: belt-tensioner check, second-day repeat, hanging-scale check (Section~10).
+\noindent\textbf{Status.} The model is identified on two days, validated on large motion and checked with a hanging scale; the plant file uses the two-day fit (Section~10). Still open: belt-tensioner check, the derivative-filter sensitivity of the common scale (Section~10.4), and adding velocity-strengthening friction to the simulator.
 
 \section*{Key points in short}
 \begin{itemize}
   \item \textbf{Scale reference $p_4$, not $p_5$.} The fit only fixes ratios, so one parameter must be a trusted ``ruler''. $p_4$ uses weighed masses and the simple, heavy link~1. With it link~1 matches CAD within 5\,\%. It also reveals that link~2's CAD centre of mass is wrong (2--3\,cm from the elbow, not 6\,cm).
   \item \textbf{The drive brakes link~2 while it moves.} Friction is weaker at low speed and saturates at full value above $\sim$1\,rad/s. This is \emph{velocity-strengthening} friction, the inverse of the Stribeck effect. Modelling it cut link-2 prediction error by 35\,\% (21.8$^\circ\to$14.2$^\circ$ at 0.8\,s).
   \item \textbf{Two separate drive effects.} Moving: speed-dependent braking (modelled). Stopped: the drive can hold the link in place (seen at $-28^\circ$). This only spoils static calibration, not prediction.
+  \item \textbf{Day 2 (18 Nov).} Driven runs repeat within about 3\,\%. A release window cut off by the end of a log held the catch and moved $k$ by 36\,\%; the filter now drops such windows. The 14 Nov model predicts the new runs (up to $\pm101^\circ$) as well as the old held-out run.
   \item \textbf{Remaining error.} Link~2: $\sim$14$^\circ$ typical and $\sim$50$^\circ$ worst case after 0.8\,s. This is the measured uncertainty robust and adaptive MPPI must cover.
 \end{itemize}
 
@@ -218,14 +219,64 @@ Keep the motor speed as a measured limit for the model and MPPI. Inspect the ten
 \end{itemize}
 Values: \code{params/identified\_model\_2026-11-14.yaml}. Summary: \emph{robot model} document.
 
+\section{Day 2: repeat, large-motion validation, hanging scale (18 Nov)}
+\subsection{Runs}
+\begin{itemize}
+  \item \textbf{Fit repeat} (\code{092947}): same profile as 14 Nov (0.7--1.1\,Hz, 150 counts). Shoulder $\pm101^\circ$. A first attempt stopped after 7.8\,s on a 155\,ms stale encoder stream (network side; the Pi log has no gap).
+  \item \textbf{Large-motion held-out run} (\code{093121}): new frequencies near the shoulder mode (0.8, 0.9, 1.0, 1.15\,Hz), chosen in simulation. Shoulder $\pm56^\circ$, against $\pm23^\circ$ for the old held-out run.
+  \item \textbf{Powered releases} (\code{093306}): drive at zero current; the run ended during the third release.
+\end{itemize}
+
+\subsection{Hanging scale}
+Link~1 horizontal, link~2 hanging, hook 2.5--3\,cm inside the elbow: $F = 11.92$\,N at $d = 0.305$--$0.310$\,m, so $p_4 = 3.64$--$3.70$\,N\,m. The fit uses 3.586\,N\,m: 1.5--3\,\% lower, within the error of this measurement ($\pm5$\,mm in $d$ alone is $\pm1.6$\,\%).
+\begin{decision}
+Keep $p_4 = 3.586$\,N\,m as the scale reference.
+\end{decision}
+
+\subsection{Validation on large motion}
+\begin{itemize}
+  \item \textbf{Cross-validation} on the 14 Nov fit run (4 folds, $\pm63$--$87^\circ$): link~2 at 0.2\,s 5--7$^\circ$ median; at 0.8\,s the worst 10\,\% reach 46--130$^\circ$.
+  \item \textbf{14 Nov model on day-2 runs}, never seen by the fit: on the $\pm56^\circ$ held-out run, link~2 5.0$^\circ$ at 0.2\,s and 13.3$^\circ$ at 0.8\,s (constant friction; 4.0 and 10.1$^\circ$ with velocity-strengthening). On the $\pm101^\circ$ fit run, 5.7 and 13.5$^\circ$. Shoulder 0.6--0.7$^\circ$ at 0.2\,s and about 2$^\circ$ at 0.8\,s.
+\end{itemize}
+The model holds from $\pm23^\circ$ to $\pm101^\circ$. Swing-up angles near $\pm180^\circ$ can only be checked closed-loop.
+
+\subsection{Repeatability and the cut-off release window}
+\begin{itemize}
+  \item \textbf{Driven runs agree:} $k$ 0.00240 vs 0.00233, $p_5$ 0.113 vs 0.118.
+  \item \textbf{Releases were the problem.} The free-swing filter kept the last window of each release run until the end of the log, including the catch (energy rose at up to 16\,W). On 18 Nov that 3.8\,s window moved $k$ from 0.00239 to 0.00176.
+  \item \textbf{Common scale.} After the fix the clean fits still differ by 12--16\,\% between days, but $k$, $p_2$, $p_3$, $p_5$ and the friction move together and predict equally well: a weakly identified direction.
+  \item \textbf{Filter sensitivity.} The same direction moves with the derivative cutoff: $k$ = 0.00223, 0.00201, 0.00184, 0.00165 at 6, 8, 10, 12\,Hz. In simulation with known truth, 6\,Hz already leaves $k$ about 7\,\% low. This is an open question: the cutoff is not yet chosen on evidence.
+\end{itemize}
+\begin{decision}
+Drop release windows that do not end at rest (\code{free\_swing\_mask}). Use the clean two-day fit in the plant file: $k = 0.00223$\,N\,m/count, $l_{c2} = 3.13$\,cm, $I_{zz2} = 0.0014$\,kg\,m$^2$. Set the robust-ensemble torque scale to $\pm8\,\%$ and the other ranges from the spread across fits.
+\end{decision}
+
+\subsection{Uncertainty ranges (plant file)}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+Parameter & Range & Source \\
+\midrule
+Torque scale (on $k$) & 0.92--1.08 & day-to-day spread of the common scale \\
+Masses & $\pm3\,\%$ & weighed \\
+CoM & $\pm4$\,mm & $l_{c2}$ between fits; $p_4$ hanging check \\
+$I_{zz1}$ / $I_{zz2}$ & $\pm5\,\%$ / $\pm10\,\%$ & between fits \\
+Shoulder viscous & 0.008--0.018 N\,m\,s/rad & fits; Coulomb 0--0.04 N\,m (not identifiable) \\
+Elbow viscous / Coulomb & 0.004--0.009 / 0.03--0.075 & constant and velocity-strengthening fits \\
+Motor viscous / Coulomb & 0.0004--0.0015 / 0.029--0.053 & same \\
+Delay & 2--8\,ms & step tests \\
+\bottomrule
+\end{tabular}
+\end{center}
+Belt efficiency is fixed at 1: belt losses are inside the identified $k$.
+
 \section{Open items}
 \begin{enumerate}
   \item Inspect the belt tensioner idler (bearing, tension, flange rubbing) before more motor tests.
+  \item Choose the derivative-filter cutoff on evidence (simulation with known truth and held-out prediction); it moves $k$ and the link-2 terms together.
   \item Add the velocity-strengthening friction and the speed limit to the simulator and GPU kernel.
   \item Retune nominal MPPI swing-up on the identified plant (it was tuned on CAD).
-  \item Hanging-scale check of link-1 gravity, to fix the scale physically.
-  \item Repeat on a second day; the spread sets the parameter ranges for robust MPPI.
-  \item Commit the identification code, cap change, plant update and documents (not yet committed).
+  \item Log model prediction error during closed-loop swing-up, to validate near $\pm180^\circ$.
 \end{enumerate}
 
 \end{document}

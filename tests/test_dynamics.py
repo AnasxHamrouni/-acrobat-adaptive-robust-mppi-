@@ -47,8 +47,19 @@ def test_effects_and_uncertainty_load(plant) -> None:
     assert plant.effects.delay_steps == 2
     assert plant.effects.torque_gain == 1.0
     assert plant.uncertainty.delay_s.status == "identified"
-    assert plant.uncertainty.damping_nms_rad.status == "unidentified"
-    assert plant.uncertainty.mass_rel.low == pytest.approx(0.95)
+    assert plant.uncertainty.damping_nms_rad.status == "engineering_bound"
+    assert plant.uncertainty.mass_rel.low == pytest.approx(0.97)
+    assert plant.uncertainty.per_joint["damping_elbow_nms_rad"].status == "identified"
+
+
+def test_sample_plant_uses_per_joint_friction_ranges(plant) -> None:
+    u = plant.uncertainty
+    for seed in range(20):
+        e = sample_plant(plant, seed=seed).effects
+        for key in ("damping_shoulder_nms_rad", "damping_elbow_nms_rad", "coulomb_elbow_nm",
+                    "damping_motor_nms_rad", "coulomb_motor_nm"):
+            b = u.per_joint[key]
+            assert b.low <= getattr(e, key) <= b.high, key
 
 
 def test_mass_spd_and_hanging_equilibrium(dyn) -> None:

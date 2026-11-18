@@ -1,4 +1,6 @@
-# Identified model of the belt-driven Acrobot, rig session 14 Nov 2026.
+# Identified model of the belt-driven Acrobot, rig sessions 14 Nov 2026 and 18 Nov 2026.
+# Sections above `day2_2026_11_18` describe the 14 Nov fit; the simulator plant
+# (params/acrobat_plant.yaml) uses the two-day fit at the end of this file.
 # Method: docs/identification-guide/identification-guide.pdf; history and decisions:
 # docs/identification-guide/identification-log.pdf; summary:
 # docs/identification-guide/robot-model.pdf.
@@ -70,5 +72,29 @@ known_limitations:
   - shoulder equation keeps 7-12% unexplained torque (stand sway / link-1 mass distribution suspected)
   - static holding (stiction) and direction asymmetry not modelled
   - torque-speed curve below top speed not measured
-  - single session; second-day repeat pending
+  - second-day repeat done 18 Nov (see day2_2026_11_18)
   - belt tensioner squeak in one direction under investigation; friction may change after servicing
+
+day2_2026_11_18:
+  data: [ident_profile_092947 (fit repeat, 0.7-1.1 Hz, 150 counts, shoulder +-101 deg),
+         ident_profile_093121 (held out, 0.8/0.9/1.0/1.15 Hz, 150 counts, shoulder +-56 deg),
+         ident_profile_093306 (powered releases)]
+  data_location: "Jetson data/2026-11-18/ ; local data/rig_2026-11-18/ (git-ignored)"
+  hanging_scale_p4_nm: "3.64-3.70 (F 11.92 N at d 0.305-0.310 m); 3.586 kept, within error"
+  release_filter_fix: "release windows cut off by the end of a log hold the catch; one 3.8 s window shifted k by 36%. free_swing_mask now drops them"
+  repeatability:
+    driven_only_fits: {k_14nov: 0.00240, k_18nov: 0.00233, p5_14nov: 0.113, p5_18nov: 0.118, note: "about 3% between days"}
+    with_clean_releases: {k_14nov: 0.00213, k_18nov: 0.00239, p5_14nov: 0.110, p5_18nov: 0.127}
+    common_scale: "k, p2, p3, p5 and friction move together (about +-7%) with equal held-out prediction: a weakly identified direction"
+    filter_sensitivity: "the same direction moves with the derivative cutoff: k 0.00223 (6 Hz), 0.00201 (8 Hz), 0.00184 (10 Hz), 0.00165 (12 Hz); open question"
+  validation_open_loop:           # median (p90) error, degrees
+    model_14nov_on_18nov_heldout_56deg: {constant: {sh_0.2s: 0.7, l2_0.2s: 5.0, sh_0.8s: 2.1, l2_0.8s: 13.3}, vel_strength: {l2_0.2s: 4.0, l2_0.8s: 10.1}}
+    model_14nov_on_18nov_fit_run_101deg: {constant: {sh_0.2s: 0.6, l2_0.2s: 5.7, l2_p90_0.2s: 20.1, l2_0.8s: 13.5}, vel_strength: {l2_0.2s: 5.0, l2_0.8s: 11.1}}
+    cross_validation_4fold_173733: {l2_0.2s: "5-7 (11-24)", l2_0.8s: "12-24 (46-130)", sh_0.8s: "1.6-2.3 (4-8)"}
+  two_day_fit:                    # used by params/acrobat_plant.yaml since 18 Nov
+    base: {p1: 0.1093, p2: 0.00244, p3: 0.00524, p4: 3.5863, p5: 0.1178}
+    physical: {lc2_m: 0.0313, izz1_com_kgm2: 0.02339, izz2_com_kgm2: 0.00140}
+    friction: {b1: 0.0121, b2: 0.0082, fc2: 0.0411, bm: 0.00117, fcm: 0.0380}
+    torque_per_count_nm: 0.00223
+    condition_number: 5.2
+    samples: 95339

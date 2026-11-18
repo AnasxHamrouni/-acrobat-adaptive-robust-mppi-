@@ -9,8 +9,8 @@
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcommand{\code}[1]{\texttt{\small #1}}
 \title{Belt-driven Acrobot: robot description and identified model}
-\author{Anas Hamrouni\\ \small Result of the rig identification of 14 November 2026}
-\date{Version 1, 15 November 2026}
+\author{Anas Hamrouni\\ \small Result of the rig identification of 14 and 18 November 2026}
+\date{Version 2, 18 November 2026}
 \begin{document}
 \maketitle
 
@@ -46,26 +46,26 @@ $F_1=b_1\dot q_1+f_{c1}\sigma(\dot q_1)+F_m$, $F_2=b_2\dot q_2+f_{c2}\sigma(\dot
 \section{Identified parameters}
 \noindent\begin{tabularx}{\linewidth}{@{}lLrr@{}}
 \toprule
-Quantity & Meaning & Identified & CAD / before \\ \midrule
+Quantity & Meaning & Two-day fit & CAD / before \\ \midrule
 $l_{c1}$ & link-1 CoM from shoulder (m) & 0.1504 (ref.) & 0.1504 \\
-$l_{c2}$ & link-2 CoM from elbow (m) & \textbf{0.0299} & 0.0607 \\
-$I_{zz1}$ & link-1 inertia about CoM (kg\,m$^2$) & 0.0235 & 0.0182 \\
-$I_{zz2}$ & link-2 inertia about CoM (kg\,m$^2$) & 0.00130 & 0.00272 \\
+$l_{c2}$ & link-2 CoM from elbow (m) & \textbf{0.0313} & 0.0607 \\
+$I_{zz1}$ & link-1 inertia about CoM (kg\,m$^2$) & 0.0234 & 0.0182 \\
+$I_{zz2}$ & link-2 inertia about CoM (kg\,m$^2$) & 0.00140 & 0.00272 \\
 $J$ & rotor inertia (kg\,m$^2$) & 0.00055 (datasheet) & 0.00055 \\ \midrule
-$p_1$ & $I_{zz1}+m_1l_{c1}^2+m_2l_1^2$ & 0.1094 & 0.1041 \\
-$p_2$ & $I_{zz2}+m_2l_{c2}^2+J$ & 0.00230 & 0.00512 \\
-$p_3$ & $m_2l_1l_{c2}$ & 0.00501 & 0.01017 \\
+$p_1$ & $I_{zz1}+m_1l_{c1}^2+m_2l_1^2$ & 0.1093 & 0.1041 \\
+$p_2$ & $I_{zz2}+m_2l_{c2}^2+J$ & 0.00244 & 0.00512 \\
+$p_3$ & $m_2l_1l_{c2}$ & 0.00524 & 0.01017 \\
 $p_4$ & $g(m_1l_{c1}+m_2l_1)$, fixed scale & 3.586 & 3.586 \\
-$p_5$ & $g\,m_2l_{c2}$ & 0.147 (fit 0.111) & 0.298 \\ \midrule
-$b_1,\ f_{c1}$ & shoulder viscous / Coulomb & 0.0137 / 0 & 0.0246 / 0.0277 \\
-$b_2,\ f_{c2}$ & elbow viscous / Coulomb & 0.0077 / 0.0399 & 0.0505 / 0.0042 \\
-$b_m,\ f_{cm}$ & motor-shaft viscous / Coulomb & 0.00136 / 0.0370 & 0 / 0 \\
-$k$ & torque per current count (N\,m) & $2.14\times10^{-3}$ & -- \\
+$p_5$ & $g\,m_2l_{c2}$ & 0.154 (fit 0.118) & 0.298 \\ \midrule
+$b_1,\ f_{c1}$ & shoulder viscous / Coulomb & 0.0121 / 0 & 0.0246 / 0.0277 \\
+$b_2,\ f_{c2}$ & elbow viscous / Coulomb & 0.0082 / 0.0411 & 0.0505 / 0.0042 \\
+$b_m,\ f_{cm}$ & motor-shaft viscous / Coulomb & 0.00117 / 0.0380 & 0 / 0 \\
+$k$ & torque per current count (N\,m) & $2.23\times10^{-3}$ ($\pm8\,\%$) & -- \\
 $d$ & actuator delay & 4\,ms (2.5--5.7) & 55\,ms \\
 \bottomrule
 \end{tabularx}
 
-\medskip\noindent Units: friction in N\,m and N\,m\,s/rad. ``Before'' values are from the September passive releases with the motor unpowered. $p_5$ follows from the physically consistent $l_{c2}$; the free fit gave 0.111 (see Section~6).
+\medskip\noindent Units: friction in N\,m and N\,m\,s/rad. ``Before'' values are from the September passive releases with the motor unpowered. The two-day fit combines 14 and 18 Nov (14 Nov alone: $k=2.13\times10^{-3}$, $l_{c2}=2.99$\,cm). $p_5$ follows from the physically consistent $l_{c2}$; the free fit gave 0.118 (see Section~6). $k$, $p_2$, $p_3$, $p_5$ and the friction share a weakly identified common scale: they moved together by 12--16\,\% between days with equal prediction, hence $\pm8\,\%$ on $k$.
 
 \section{Friction and actuator behaviour}
 \begin{itemize}
@@ -89,15 +89,17 @@ Identified, velocity-strengthening friction & 1.6 & 5.9 (14.3) & \textbf{14.0} (
 \bottomrule
 \end{tabularx}
 
+\medskip\noindent\textbf{Day 2 (18 Nov), 14 Nov model on unseen runs.} Large-motion held-out run ($\pm56^\circ$): shoulder 2.1$^\circ$ at 0.8\,s; link~2 5.0$^\circ$ at 0.2\,s and 13.3$^\circ$ at 0.8\,s (4.0 and 10.1$^\circ$ with velocity-strengthening friction). Day-2 fit run ($\pm101^\circ$): link~2 5.7 and 13.5$^\circ$. The model holds from $\pm23^\circ$ to $\pm101^\circ$; swing-up angles near $\pm180^\circ$ are checked closed-loop only.
+
 \medskip
 The shoulder is predicted within 1--2$^\circ$. Link~2 drifts about 5--6$^\circ$ in 0.2\,s and about 14--16$^\circ$ in 0.8\,s, while it often spins at 10--28\,rad/s. The identified models cut link~2's worst cases (90th percentile) from 78$^\circ$ to about 50$^\circ$ at 0.8\,s and from 23$^\circ$ to 14$^\circ$ at 0.2\,s relative to CAD. MPPI replans every 20\,ms, so the short-horizon error matters most.
 
 \section{Important notes}
 \begin{itemize}
-  \item \textbf{Scale reference.} $p_4$ is fixed from the weighed masses, $l_1$ and CAD $l_{c1}$. A 5\,\% error there scales every parameter and $k$ by 5\,\% but does not change the predicted motion. A hanging-scale check is pending.
+  \item \textbf{Scale reference.} $p_4$ is fixed from the weighed masses, $l_1$ and CAD $l_{c1}$. A 5\,\% error there scales every parameter and $k$ by 5\,\% but does not change the predicted motion. Hanging-scale check (18 Nov): $p_4=3.64$--$3.70$\,N\,m, 1.5--3\,\% above the value used, within its error.
   \item \textbf{Link~2 CAD is wrong.} Its CoM is about 3\,cm from the elbow, not 6\,cm, likely because the elbow pulley's mass sits on the axis. Using $l_{c2}$ from $p_3$ (physically consistent) predicted better than the unconstrained fit.
   \item \textbf{Shoulder model limitation.} 7--12\,\% of the shoulder torque stays unexplained (suspected: stand sway, link-1 mass distribution). Shoulder friction is too small to identify.
-  \item \textbf{Single session.} The second-day repeat is pending. Friction may change after servicing the belt tensioner.
+  \item \textbf{Repeatability.} Driven runs repeat within about 3\,\% between days. Release data needs care: a window cut off by the end of a log held the catch and moved $k$ by 36\,\% (now filtered). The derivative-filter cutoff also moves the common scale ($k$ 0.00223 at 6\,Hz, 0.00184 at 10\,Hz); the cutoff choice is still open. Friction may change after servicing the belt tensioner.
   \item \textbf{Simulator gap.} The plant file holds the physical parameters, constant friction, the 4\,ms delay and $k$. The velocity-strengthening friction, top speed and static holding are documented here but not yet simulated. The earlier simulated swing-up used link-2 speeds up to 74\,rad/s, which are impossible on this hardware.
 \end{itemize}
 
@@ -107,7 +109,7 @@ The shoulder is predicted within 1--2$^\circ$. Link~2 drifts about 5--6$^\circ$ 
 Item & Location \\ \midrule
 Identified model (all values) & \code{params/identified\_model\_2026-11-14.yaml} \\
 Simulator plant (updated) & \code{params/acrobat\_plant.yaml}, \code{sim/acrobat.xml} \\
-Rig data & Jetson \code{data/2026-11-14/}; copy on Mac \code{data/rig\_2026-11-14/} \\
+Rig data & Jetson \code{data/2026-11-14/}, \code{data/2026-11-18/}; copies on Mac \code{data/rig\_2026-11-14/}, \code{data/rig\_2026-11-18/} \\
 Hanging zero & Jetson \code{data/hang\_zero.json} (shoulder 311336, elbow 425852 counts) \\
 Tool & \code{acrobat-ident-run} (zero, hold, step, profile, release, fit) \\
 Code & \code{src/acrobat/identify/} (\code{regressor.py}, \code{rig.py}, \code{excitation\_design.py}) \\

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -128,6 +128,10 @@ class PlantUncertainty:
     torque_gain: Bound
     belt_efficiency: Bound
     backlash_rad: Bound
+    # Optional per-joint friction ranges (absolute values). When present they replace the
+    # shared ``damping_nms_rad`` / ``coulomb_nm`` ranges in ``sample_plant``; the shared
+    # ranges stay as the search bounds of the passive friction fit.
+    per_joint: dict[str, Bound] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -235,10 +239,16 @@ def sample_plant(
     com2 = (plant.lc2 + u.lc_abs_m.sample(rng), plant.link2.com_m[1], plant.link2.com_m[2])
     i1 = plant.link1.inertia_used.scaled(u.izz1_rel.sample(rng))
     i2 = plant.link2.inertia_used.scaled(u.izz2_rel.sample(rng))
-    damp1 = u.damping_nms_rad.sample(rng)
-    damp2 = u.damping_nms_rad.sample(rng)
-    fc1 = u.coulomb_nm.sample(rng)
-    fc2 = u.coulomb_nm.sample(rng)
+    def draw(key: str, shared: Bound) -> float:
+        return u.per_joint.get(key, shared).sample(rng)
+
+    damp1 = draw("damping_shoulder_nms_rad", u.damping_nms_rad)
+    damp2 = draw("damping_elbow_nms_rad", u.damping_nms_rad)
+    fc1 = draw("coulomb_shoulder_nm", u.coulomb_nm)
+    fc2 = draw("coulomb_elbow_nm", u.coulomb_nm)
+    eff = plant.effects
+    dm = u.per_joint["damping_motor_nms_rad"].sample(rng) if "damping_motor_nms_rad" in u.per_joint else eff.damping_motor_nms_rad
+    fm = u.per_joint["coulomb_motor_nm"].sample(rng) if "coulomb_motor_nm" in u.per_joint else eff.coulomb_motor_nm
     effects = replace(
         plant.effects,
         delay_s=u.delay_s.sample(rng),
@@ -248,6 +258,8 @@ def sample_plant(
         damping_elbow_nms_rad=damp2,
         coulomb_shoulder_nm=fc1,
         coulomb_elbow_nm=fc2,
+        damping_motor_nms_rad=dm,
+        coulomb_motor_nm=fm,
         backlash_rad=u.backlash_rad.sample(rng),
     )
     return replace(
@@ -317,7 +329,18 @@ def _uncertainty(raw: Mapping[str, Any]) -> PlantUncertainty:
         torque_gain=_bound(raw, "torque_gain"),
         belt_efficiency=_bound(raw, "belt_efficiency"),
         backlash_rad=_bound(raw, "backlash_rad"),
+        per_joint={key: _bound(raw, key) for key in PER_JOINT_FRICTION_KEYS if key in raw},
     )
+
+
+PER_JOINT_FRICTION_KEYS = (
+    "damping_shoulder_nms_rad",
+    "damping_elbow_nms_rad",
+    "coulomb_shoulder_nm",
+    "coulomb_elbow_nm",
+    "damping_motor_nms_rad",
+    "coulomb_motor_nm",
+)
 
 
 def _bound(raw: Mapping[str, Any], key: str) -> Bound:
