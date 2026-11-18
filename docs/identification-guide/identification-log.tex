@@ -15,7 +15,7 @@
 \begin{document}
 \maketitle
 
-\noindent\textbf{Status.} The model is identified on two days, validated on large motion and checked with a hanging scale; the plant file uses the two-day fit (Section~10). Still open: belt-tensioner check, the derivative-filter sensitivity of the common scale (Section~10.4), and adding velocity-strengthening friction to the simulator.
+\noindent\textbf{Status.} The model is identified on two days, validated on large motion and checked with a hanging scale; the plant file uses the two-day fit (Section~10). Still open: belt-tensioner check and adding velocity-strengthening friction to the simulator. The derivative-filter cutoff is settled at 6\,Hz on evidence (Section~10.6).
 
 \section*{Key points in short}
 \begin{itemize}
@@ -245,7 +245,7 @@ The model holds from $\pm23^\circ$ to $\pm101^\circ$. Swing-up angles near $\pm1
   \item \textbf{Driven runs agree:} $k$ 0.00240 vs 0.00233, $p_5$ 0.113 vs 0.118.
   \item \textbf{Releases were the problem.} The free-swing filter kept the last window of each release run until the end of the log, including the catch (energy rose at up to 16\,W). On 18 Nov that 3.8\,s window moved $k$ from 0.00239 to 0.00176.
   \item \textbf{Common scale.} After the fix the clean fits still differ by 12--16\,\% between days, but $k$, $p_2$, $p_3$, $p_5$ and the friction move together and predict equally well: a weakly identified direction.
-  \item \textbf{Filter sensitivity.} The same direction moves with the derivative cutoff: $k$ = 0.00223, 0.00201, 0.00184, 0.00165 at 6, 8, 10, 12\,Hz. In simulation with known truth, 6\,Hz already leaves $k$ about 7\,\% low. This is an open question: the cutoff is not yet chosen on evidence.
+  \item \textbf{Filter sensitivity.} The same direction moves with the derivative cutoff: $k$ = 0.00223, 0.00201, 0.00184, 0.00165 at 6, 8, 10, 12\,Hz. Resolved in Section~10.6.
 \end{itemize}
 \begin{decision}
 Drop release windows that do not end at rest (\code{free\_swing\_mask}). Use the clean two-day fit in the plant file: $k = 0.00223$\,N\,m/count, $l_{c2} = 3.13$\,cm, $I_{zz2} = 0.0014$\,kg\,m$^2$. Set the robust-ensemble torque scale to $\pm8\,\%$ and the other ranges from the spread across fits.
@@ -270,10 +270,21 @@ Delay & 2--8\,ms & step tests \\
 \end{center}
 Belt efficiency is fixed at 1: belt losses are inside the identified $k$.
 
+\subsection{Choosing the derivative-filter cutoff}
+\begin{itemize}
+  \item \textbf{Positions, not current.} Filtering the measured current at 6--12\,Hz changes nothing; raising the cutoff of the encoder angles alone reproduces the whole drop in $k$. Commanded current gives the same picture.
+  \item \textbf{Above 6\,Hz the data is not rigid-body motion.} Simulating the fit run with the identified model and the measured current, link~2's acceleration power matches the rig within $\pm25\,\%$ up to 6\,Hz, but the rig has 5--50$\times$ more above it (6--20\,Hz; the shoulder from 8\,Hz). This is unmodelled content (belt elasticity, vibration, noise). Letting it into $\ddot q$ acts as noise in the regressor and pulls $k$ and the link-2 terms toward zero.
+  \item \textbf{Held-out prediction agrees.} On the $\pm56^\circ$ run the shoulder and link~2 at 0.8\,s are best at 4--6\,Hz and clearly worse at 10--12\,Hz (link~2 13.7$^\circ\to$17.6$^\circ$).
+  \item \textbf{Remaining bias.} In simulation with known truth and rig-like encoders, a 6\,Hz cutoff leaves $k$, $p_5$ and $p_2$ about 4\,\% low (8--12\,Hz: 2\,\%; 4\,Hz: 15\,\%).
+\end{itemize}
+\begin{decision}
+Keep the 6\,Hz cutoff: it passes the rigid-body band and stops the unmodelled band. Expect $k$ and the link-2 terms to be about 4\,\% low; the $\pm8\,\%$ torque-scale range covers this. An independent check of the common scale needs a known added mass on link~2 (it shifts $p_5$ by exactly $g\,m\,r$).
+\end{decision}
+
 \section{Open items}
 \begin{enumerate}
   \item Inspect the belt tensioner idler (bearing, tension, flange rubbing) before more motor tests.
-  \item Choose the derivative-filter cutoff on evidence (simulation with known truth and held-out prediction); it moves $k$ and the link-2 terms together.
+  \item Optional: known added mass on link~2 to pin the common scale of $k$ and the link-2 terms.
   \item Add the velocity-strengthening friction and the speed limit to the simulator and GPU kernel.
   \item Retune nominal MPPI swing-up on the identified plant (it was tuned on CAD).
   \item Log model prediction error during closed-loop swing-up, to validate near $\pm180^\circ$.

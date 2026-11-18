@@ -86,7 +86,8 @@ day2_2026_11_18:
     driven_only_fits: {k_14nov: 0.00240, k_18nov: 0.00233, p5_14nov: 0.113, p5_18nov: 0.118, note: "about 3% between days"}
     with_clean_releases: {k_14nov: 0.00213, k_18nov: 0.00239, p5_14nov: 0.110, p5_18nov: 0.127}
     common_scale: "k, p2, p3, p5 and friction move together (about +-7%) with equal held-out prediction: a weakly identified direction"
-    filter_sensitivity: "the same direction moves with the derivative cutoff: k 0.00223 (6 Hz), 0.00201 (8 Hz), 0.00184 (10 Hz), 0.00165 (12 Hz); open question"
+    filter_sensitivity: "the same direction moves with the derivative cutoff: k 0.00223 (6 Hz), 0.00201 (8 Hz), 0.00184 (10 Hz), 0.00165 (12 Hz)"
+    cutoff_decision: "keep 6 Hz: the effect comes from the encoder angles (not the current); above 6 Hz link 2 has 5-50x the rigid-model acceleration power (unmodelled), held-out prediction is best at 4-6 Hz; simulated bias at 6 Hz about -4% on k, p2, p5"
   validation_open_loop:           # median (p90) error, degrees
     model_14nov_on_18nov_heldout_56deg: {constant: {sh_0.2s: 0.7, l2_0.2s: 5.0, sh_0.8s: 2.1, l2_0.8s: 13.3}, vel_strength: {l2_0.2s: 4.0, l2_0.8s: 10.1}}
     model_14nov_on_18nov_fit_run_101deg: {constant: {sh_0.2s: 0.6, l2_0.2s: 5.7, l2_p90_0.2s: 20.1, l2_0.8s: 13.5}, vel_strength: {l2_0.2s: 5.0, l2_0.8s: 11.1}}
