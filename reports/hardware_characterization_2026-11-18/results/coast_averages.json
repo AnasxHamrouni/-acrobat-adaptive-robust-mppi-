@@ -1,0 +1,26 @@
+[
+ {
+  "run": "powered (ident_hold_120532)",
+  "from_speed": 25.1,
+  "to_speed": 0.9,
+  "time_s": 0.414,
+  "angle_rad": 6.35,
+  "mean_friction_nm": 0.12
+ },
+ {
+  "run": "e-stop 12:07",
+  "from_speed": 25.4,
+  "to_speed": 0.9,
+  "time_s": 0.192,
+  "angle_rad": 2.63,
+  "mean_friction_nm": 0.385
+ },
+ {
+  "run": "e-stop 12:09",
+  "from_speed": 25.0,
+  "to_speed": 0.9,
+  "time_s": 0.26,
+  "angle_rad": 2.43,
+  "mean_friction_nm": 0.226
+ }
+]

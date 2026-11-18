@@ -1,0 +1,375 @@
+{
+ "run": "raw/ident_hold_120532",
+ "params": {
+  "p2": 0.00244,
+  "p5": 0.118,
+  "k": 0.00223
+ },
+ "shoulder_motion_deg": 0.615242080411478,
+ "torque_speed": {
+  "n": 7931,
+  "positive": {
+   "top_speed_rad_s": 30.042280263481832,
+   "n": 3965,
+   "current_at_zero_speed": 435.904885198827,
+   "slope_counts_per_rad_s": -11.317270082001821,
+   "no_load_speed_rad_s": 38.51678735599489,
+   "speed_range": [
+    2.025747407894455,
+    30.042280263481832
+   ]
+  },
+  "negative": {
+   "top_speed_rad_s": 29.41556022692515,
+   "n": 3966,
+   "current_at_zero_speed": 435.65399798035185,
+   "slope_counts_per_rad_s": -11.945460354466343,
+   "no_load_speed_rad_s": 36.47025606823626,
+   "speed_range": [
+    2.205390670902617,
+    29.41556022692515
+   ]
+  }
+ },
+ "steady": [
+  {
+   "i_cmd": 300.0,
+   "speed_rad_s": 28.774626049816018,
+   "i_meas": 100.71719226856561,
+   "friction_nm": 0.22459933875890134
+  },
+  {
+   "i_cmd": -300.0,
+   "speed_rad_s": -27.414121642460557,
+   "i_meas": -105.98800436205016,
+   "friction_nm": -0.23635324972737187
+  }
+ ],
+ "coast_powered": [
+  {
+   "speed_rad_s": 25.0,
+   "friction_nm": 0.043688161670923105
+  },
+  {
+   "speed_rad_s": 23.0,
+   "friction_nm": 0.5262129279378246
+  },
+  {
+   "speed_rad_s": 21.0,
+   "friction_nm": 0.14964697063027874
+  },
+  {
+   "speed_rad_s": 19.0,
+   "friction_nm": 0.14228847042398107
+  },
+  {
+   "speed_rad_s": 17.0,
+   "friction_nm": 0.3673317484407324
+  },
+  {
+   "speed_rad_s": 15.0,
+   "friction_nm": 0.025215546574737752
+  },
+  {
+   "speed_rad_s": 13.0,
+   "friction_nm": 0.14234526133892436
+  },
+  {
+   "speed_rad_s": 11.0,
+   "friction_nm": 0.10631530912847531
+  },
+  {
+   "speed_rad_s": 9.0,
+   "friction_nm": 0.12407667325484308
+  },
+  {
+   "speed_rad_s": 7.0,
+   "friction_nm": 0.17157960673147588
+  },
+  {
+   "speed_rad_s": 5.0,
+   "friction_nm": 0.10068354853312893
+  },
+  {
+   "speed_rad_s": 3.0,
+   "friction_nm": 0.04469021933559676
+  },
+  {
+   "speed_rad_s": -23.0,
+   "friction_nm": -0.5046982473037216
+  },
+  {
+   "speed_rad_s": -21.0,
+   "friction_nm": -0.052649767379388576
+  },
+  {
+   "speed_rad_s": -19.0,
+   "friction_nm": -0.5245538037231687
+  },
+  {
+   "speed_rad_s": -17.0,
+   "friction_nm": -0.3148467881907378
+  },
+  {
+   "speed_rad_s": -15.0,
+   "friction_nm": 0.0213948989691732
+  },
+  {
+   "speed_rad_s": -13.0,
+   "friction_nm": -0.13448422703881074
+  },
+  {
+   "speed_rad_s": -11.0,
+   "friction_nm": -0.12024296647916854
+  },
+  {
+   "speed_rad_s": -9.0,
+   "friction_nm": -0.22661288517764577
+  },
+  {
+   "speed_rad_s": -7.0,
+   "friction_nm": -0.16138998450421535
+  },
+  {
+   "speed_rad_s": -5.0,
+   "friction_nm": -0.07340430583877493
+  },
+  {
+   "speed_rad_s": -3.0,
+   "friction_nm": -0.09134053673972406
+  }
+ ],
+ "coast_powered_mechanical": [
+  {
+   "speed_rad_s": 25.0,
+   "friction_nm": 0.07393896193649693
+  },
+  {
+   "speed_rad_s": 23.0,
+   "friction_nm": 0.5984177289803042
+  },
+  {
+   "speed_rad_s": 21.0,
+   "friction_nm": 0.16617311825916917
+  },
+  {
+   "speed_rad_s": 19.0,
+   "friction_nm": 0.14728928469733857
+  },
+  {
+   "speed_rad_s": 17.0,
+   "friction_nm": 0.36474366120925417
+  },
+  {
+   "speed_rad_s": 15.0,
+   "friction_nm": 0.06516788756553339
+  },
+  {
+   "speed_rad_s": 13.0,
+   "friction_nm": 0.18157954530793155
+  },
+  {
+   "speed_rad_s": 11.0,
+   "friction_nm": 0.12944835110105807
+  },
+  {
+   "speed_rad_s": 9.0,
+   "friction_nm": 0.15531558218225902
+  },
+  {
+   "speed_rad_s": 7.0,
+   "friction_nm": 0.20361527821060663
+  },
+  {
+   "speed_rad_s": 5.0,
+   "friction_nm": 0.1335682367638827
+  },
+  {
+   "speed_rad_s": 3.0,
+   "friction_nm": 0.08054486184814014
+  },
+  {
+   "speed_rad_s": -23.0,
+   "friction_nm": -0.5799196820424101
+  },
+  {
+   "speed_rad_s": -21.0,
+   "friction_nm": -0.07151076568066678
+  },
+  {
+   "speed_rad_s": -19.0,
+   "friction_nm": -0.5534367380941126
+  },
+  {
+   "speed_rad_s": -17.0,
+   "friction_nm": -0.36217133865084333
+  },
+  {
+   "speed_rad_s": -15.0,
+   "friction_nm": -0.027980808768574037
+  },
+  {
+   "speed_rad_s": -13.0,
+   "friction_nm": -0.16782960756672158
+  },
+  {
+   "speed_rad_s": -11.0,
+   "friction_nm": -0.13438620624020367
+  },
+  {
+   "speed_rad_s": -9.0,
+   "friction_nm": -0.2528496021548802
+  },
+  {
+   "speed_rad_s": -7.0,
+   "friction_nm": -0.19042964208780544
+  },
+  {
+   "speed_rad_s": -5.0,
+   "friction_nm": -0.08682381664010858
+  },
+  {
+   "speed_rad_s": -3.0,
+   "friction_nm": -0.10651948677739684
+  }
+ ],
+ "drive_current_at_zero_command": [
+  {
+   "speed_rad_s": 0.5,
+   "friction_nm": 0.00892,
+   "n": 27
+  },
+  {
+   "speed_rad_s": 3.5,
+   "friction_nm": 0.046830000000000004,
+   "n": 8
+  },
+  {
+   "speed_rad_s": 14.5,
+   "friction_nm": 0.07359,
+   "n": 22
+  },
+  {
+   "speed_rad_s": 18.5,
+   "friction_nm": 0.057980000000000004,
+   "n": 14
+  },
+  {
+   "speed_rad_s": 19.5,
+   "friction_nm": -0.0223,
+   "n": 13
+  },
+  {
+   "speed_rad_s": 20.5,
+   "friction_nm": 0.049060000000000006,
+   "n": 23
+  },
+  {
+   "speed_rad_s": 21.5,
+   "friction_nm": -0.037910000000000006,
+   "n": 10
+  },
+  {
+   "speed_rad_s": 22.5,
+   "friction_nm": 0.03568,
+   "n": 14
+  },
+  {
+   "speed_rad_s": 25.5,
+   "friction_nm": -0.00446,
+   "n": 21
+  },
+  {
+   "speed_rad_s": 28.5,
+   "friction_nm": 0.26202500000000006,
+   "n": 10
+  },
+  {
+   "speed_rad_s": -0.5,
+   "friction_nm": -0.013380000000000001,
+   "n": 37
+  },
+  {
+   "speed_rad_s": -1.5,
+   "friction_nm": -0.00223,
+   "n": 187
+  },
+  {
+   "speed_rad_s": -2.5,
+   "friction_nm": -0.00446,
+   "n": 101
+  },
+  {
+   "speed_rad_s": -3.5,
+   "friction_nm": -0.00446,
+   "n": 14
+  },
+  {
+   "speed_rad_s": -4.5,
+   "friction_nm": -0.02007,
+   "n": 11
+  },
+  {
+   "speed_rad_s": -5.5,
+   "friction_nm": -0.01115,
+   "n": 13
+  },
+  {
+   "speed_rad_s": -15.5,
+   "friction_nm": -0.08028,
+   "n": 20
+  },
+  {
+   "speed_rad_s": -21.5,
+   "friction_nm": 0.05575000000000001,
+   "n": 11
+  },
+  {
+   "speed_rad_s": -22.5,
+   "friction_nm": -0.057980000000000004,
+   "n": 11
+  },
+  {
+   "speed_rad_s": -23.5,
+   "friction_nm": -0.043485,
+   "n": 8
+  },
+  {
+   "speed_rad_s": -24.5,
+   "friction_nm": 0.0669,
+   "n": 13
+  },
+  {
+   "speed_rad_s": -25.5,
+   "friction_nm": -0.23192000000000002,
+   "n": 18
+  },
+  {
+   "speed_rad_s": -26.5,
+   "friction_nm": -0.08251000000000001,
+   "n": 17
+  },
+  {
+   "speed_rad_s": -28.5,
+   "friction_nm": 0.08028,
+   "n": 8
+  }
+ ],
+ "fit_coast_powered": {
+  "viscous_nms_rad": 0.010247501378924362,
+  "coulomb_nm": 0.040866527328766375,
+  "rms_nm": 0.14051084574601821,
+  "n": 23
+ },
+ "fit_steady_and_coast": {
+  "viscous_nms_rad": 0.008365208643832335,
+  "coulomb_nm": 0.06064980639119908,
+  "rms_nm": 0.13670516515176326,
+  "n": 25
+ },
+ "releases": [],
+ "plots": [
+  "torque_speed.png",
+  "friction_vs_speed.png"
+ ]
+}

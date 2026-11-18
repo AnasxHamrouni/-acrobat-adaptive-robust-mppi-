@@ -1,4 +1,6 @@
-# Hardware characterization plan (saved 15 Nov 2026, not started)
+# Hardware characterization plan (saved 15 Nov 2026)
+
+**Status 18 Nov 2026:** tests 1–3 done (staircase instead of a single coast-down for friction, two e-stop coasts) plus a phone base-vibration test. Data, plots and results: `reports/hardware_characterization_2026-11-18/README.md`. Tests 4–5 and the existing-data plots 6–10 are still open.
 
 Goal: plots of the drive and arm for a "Hardware characterization" PDF next to the identification documents, as extra evidence for credible experiments.
 
