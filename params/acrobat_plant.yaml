@@ -132,8 +132,11 @@ joints:
   shoulder:
     axis: [0.0, 0.0, 1.0]
     actuated: false
-    limit_rad: [-3.1416, 3.1416]
-    limit_note: Encoder cable crosses this joint; not a measured mechanical stop
+    # No mechanical stop. The encoder cable is protected by the run-time shoulder abort
+    # (e.g. --shoulder-limit-deg), not by physics, so the simulator has no limit here.
+    # Until 18 Nov 2026 the MJCF had ±pi, a wall exactly at the upright.
+    limit_rad: null
+    limit_note: Encoder cable crosses this joint; not a measured mechanical stop (software abort only)
   elbow:
     axis: [0.0, 0.0, 1.0]
     actuated: true

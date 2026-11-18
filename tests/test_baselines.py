@@ -42,8 +42,10 @@ def test_energy_reference_follows_shoulder_speed_and_deficit(dyn) -> None:
     assert ctl.reference(np.array([0.0, 0.0, -1.0, 0.0])) < 0.0
     assert ctl.reference(np.array([0.0, 0.0, 0.0, 0.0])) == 0.0
     # far above the target energy the swing is damped instead (reference reverses)
-    fast = np.array([np.pi, 0.0, 8.0, 0.0])
+    fast = np.array([np.pi / 2, 0.0, 10.0, 0.0])
     assert ctl.energy_deficit(fast) < 0.0 and ctl.reference(fast) < 0.0
+    # at the top the link-2 swing is faded out so link 2 arrives straight
+    assert ctl.reference(np.array([np.pi, 0.0, 1.0, 0.0])) == 0.0
     assert abs(ctl.command(np.array([0.0, 3.0, 0.0, 0.0]))) <= ctl.config.u_max
 
 
@@ -100,3 +102,24 @@ def test_catch_holds_frictionless_plant(plant) -> None:
         r = env.step(u)
     e = upright_error(np.concatenate((r.q, r.qd)))
     assert abs(e[0]) < np.radians(1.0)
+
+
+def test_mujoco_has_no_wall_at_the_upright(plant, tmp_path) -> None:
+    """The shoulder has no mechanical stop: MuJoCo must follow the planar model across q1 = ±π."""
+    from acrobat.plant_mjcf import render_mjcf
+
+    assert 'limited="false"' in render_mjcf(plant).split('name="shoulder"')[1].split("/>")[0]
+    pytest.importorskip("mujoco")
+    from acrobat.sim_env import AcrobatEnv
+
+    clean = _frictionless(plant)
+    envs = [PlanarAcrobatEnv(clean, delay=False, encoder_noise=False, seed=0),
+            AcrobatEnv(clean, delay=False, encoder_noise=False, seed=0, xml_path=tmp_path / "m.xml")]
+    ends = []
+    for env in envs:
+        r = env.reset(np.array([np.pi - 0.02, 0.0]), np.array([1.0, 0.0]))  # crosses q1 = π
+        for _ in range(100):
+            r = env.step(0.0)
+        ends.append(np.concatenate((r.q, r.qd)))
+    assert ends[1][0] > np.pi
+    np.testing.assert_allclose(ends[0], ends[1], atol=2e-3)

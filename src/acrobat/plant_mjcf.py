@@ -64,6 +64,20 @@ def _drive_blocks(plant: AcrobatPlant) -> tuple[str, str]:
     return tendon_xml, actuator
 
 
+def _shoulder_limit_xml(plant: AcrobatPlant) -> str:
+    """Shoulder range from ``joints.shoulder.limit_rad`` (null = no mechanical stop).
+
+    Until 18 Nov 2026 this was hard-coded to ±π, which put a joint-limit wall exactly at the
+    upright (q1 = ±π) and broke every balance attempt in MuJoCo.
+    """
+    joints = plant.raw.get("joints", {}) or {}
+    limit = (joints.get("shoulder", {}) or {}).get("limit_rad")
+    if limit is None:
+        return 'limited="false"'
+    lo, hi = (float(v) for v in limit)
+    return f'limited="true" range="{lo:.12g} {hi:.12g}"'
+
+
 def render_mjcf(plant: AcrobatPlant | None = None) -> str:
     if plant is None:
         plant = load_plant(DEFAULT_PLANT_PATH)
@@ -85,6 +99,7 @@ def render_mjcf(plant: AcrobatPlant | None = None) -> str:
     b2 = effects.damping_elbow_nms_rad
     fc1 = effects.coulomb_shoulder_nm
     fc2 = effects.coulomb_elbow_nm
+    shoulder_limit = _shoulder_limit_xml(plant)
     # Body frames stay SolidWorks ( +X along the link, +Z hinge ).
     # World is MuJoCo Z-up: the mount maps plant +X to world −Z so q=0 hangs down.
     return f"""<!-- Generated from params/acrobat_plant.yaml. Do not edit numbers here;
@@ -113,8 +128,8 @@ def render_mjcf(plant: AcrobatPlant | None = None) -> str:
         <inertial pos="{l1.com_m[0]} {l1.com_m[1]} {l1.com_m[2]}"
                   mass="{l1.mass_scale_kg}"
                   fullinertia="{i1.mujoco_fullinertia()}"/>
-        <joint name="shoulder" type="hinge" axis="0 0 1" limited="true"
-               range="-3.1416 3.1416" damping="{b1:.12g}" frictionloss="{fc1:.12g}"/>
+        <joint name="shoulder" type="hinge" axis="0 0 1" {shoulder_limit}
+               damping="{b1:.12g}" frictionloss="{fc1:.12g}"/>
         <geom name="link1_visual" type="mesh" mesh="link1"
               rgba="0.55 0.58 0.62 1" contype="0" conaffinity="0"/>
         <geom name="link1_collision" type="capsule" fromto="0 0 0 {plant.l1_m} 0 0" size="0.02"

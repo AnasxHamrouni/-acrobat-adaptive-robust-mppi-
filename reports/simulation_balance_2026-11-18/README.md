@@ -5,6 +5,15 @@ Why the swing-up reaches the top but cannot hold it, and which robot changes wou
 `params/acrobat_plant.yaml` at commit 54adb13 (identified friction, 4 ms delay, supply-voltage
 torque limit).
 
+> **Correction (later on 18 Nov).** Two errors affected the hold results in this report:
+> (1) the MuJoCo model had a shoulder joint limit at ±180°, a wall exactly at the upright
+> (fixed: `joints.shoulder.limit_rad: null`); (2) the quick LQR checks counted a run as failed
+> unless link 2 also ended within ~6° of straight, so holds with a small link-2 offset were
+> counted as falls. With both fixed, **a 200–300 g tip mass alone lets N hold the top in 9–10
+> of 10 MuJoCo runs**; lower elbow friction helps but is not required. Today's robot still
+> cannot hold. Current results: `reports/baselines_2026-11-18/README.md`. The rest of this
+> report is kept as it was for the record.
+
 ## Result in one picture
 
 `swingup_comparison.gif` (MuJoCo, 15 s, real delay and drive limits; red ball = tip mass) and

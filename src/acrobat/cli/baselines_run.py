@@ -47,7 +47,9 @@ def plant_variant(plant: AcrobatPlant, *, tip_g: float = 0.0, tip_r_m: float = 0
         mn = m + dm
         lcn = (m * lc + dm * tip_r_m) / mn
         add = m * (lc - lcn) ** 2 + dm * (tip_r_m - lcn) ** 2  # parallel axis: iyy and izz
-        inertia = replace(l2.inertia_used, iyy=l2.inertia_used.iyy + add, izz=l2.inertia_used.izz + add)
+        # -1e-7 on iyy: a flat link sits exactly on MuJoCo's A + B >= C limit (iyy = ixx + izz, iyy the
+        # largest) and rounding can fail it; iyy does not enter the planar motion.
+        inertia = replace(l2.inertia_used, iyy=l2.inertia_used.iyy + add - 1e-7, izz=l2.inertia_used.izz + add)
         plant = replace(plant, link2=replace(l2, mass_scale_kg=mn, com_m=(lcn, l2.com_m[1], l2.com_m[2]), inertia_used=inertia))
     if elbow_friction != 1.0:
         e = plant.effects

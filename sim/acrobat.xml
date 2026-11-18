@@ -24,8 +24,8 @@
         <inertial pos="0.1504 0.0 -0.0009"
                   mass="1.317"
                   fullinertia="0.00389833333333 0.0258264583333 0.02339 0 -0.000162430555556 0"/>
-        <joint name="shoulder" type="hinge" axis="0 0 1" limited="true"
-               range="-3.1416 3.1416" damping="0.0121" frictionloss="0"/>
+        <joint name="shoulder" type="hinge" axis="0 0 1" limited="false"
+               damping="0.0121" frictionloss="0"/>
         <geom name="link1_visual" type="mesh" mesh="link1"
               rgba="0.55 0.58 0.62 1" contype="0" conaffinity="0"/>
         <geom name="link1_collision" type="capsule" fromto="0 0 0 0.335 0 0" size="0.02"

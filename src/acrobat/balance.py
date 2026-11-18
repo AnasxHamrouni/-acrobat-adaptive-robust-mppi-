@@ -28,9 +28,11 @@ class CatchConfig:
     q_weights: tuple[float, float, float, float] = (10.0, 10.0, 1.0, 1.0)
     r_weight: float = 3.0
     dt: float = 0.004               # LQR rate (250 Hz)
-    entry_q1_deg: float = 4.0
+    # Entry region tuned 18 Nov 2026 with the energy swing-up (300 g tip, 70% elbow friction):
+    # 8° / 2 rad/s catches every arrival; 4° / 1 rad/s let the arm pass over the top.
+    entry_q1_deg: float = 8.0
     entry_q2_deg: float = 25.0
-    entry_qd1: float = 1.0          # rad/s
+    entry_qd1: float = 2.0          # rad/s
     entry_qd2: float = 6.0          # rad/s
     exit_q1_deg: float = 15.0
     exit_q2_deg: float = 150.0
