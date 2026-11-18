@@ -36,9 +36,6 @@ def _as_batch_u(u: Array, n: int) -> Array:
 DRIVES = ("direct", "remote")
 
 
-# Sign smoothing of the velocity-strengthening term, as in the identification fit.
-STRIBECK_SIGN_EPS = 0.02
-
 @dataclass(frozen=True)
 class AcrobatDynamics:
     """2D acrobot: M qdd + C qd + G + F = B u_applied.
@@ -203,8 +200,15 @@ class AcrobatDynamics:
         return tau[0] if squeeze else tau
 
     def stribeck(self, v: Array, fs: float) -> Array:
-        """Velocity-strengthening term f_s·exp(-(v/v_s)²)·tanh(v/0.02)."""
-        return fs * np.exp(-((v / self.stribeck_vs) ** 2)) * np.tanh(v / STRIBECK_SIGN_EPS)
+        """Velocity-strengthening term f_s·exp(-(v/v_s)²)·tanh(v/ε), ε = ``coulomb_eps``.
+
+        The same sign smoothing as the Coulomb term keeps the friction passive: with
+        fc + f_s > 0 the sum is tanh(v/ε)·(fc + f_s·exp(...)), never against the motion's sign.
+        (The identification used tanh(v/0.02) here, which made friction slightly negative
+        below ~0.03 rad/s; held-out prediction is identical with ε = 0.05.)
+        """
+        eps = max(self.coulomb_eps, 1e-9)
+        return fs * np.exp(-((v / self.stribeck_vs) ** 2)) * np.tanh(v / eps)
 
     def stribeck_force(self, qd: Array) -> Array:
         """Generalized force of the velocity-strengthening terms alone (part of ``friction``)."""

@@ -206,13 +206,13 @@ __device__ float apply_input(float u, float motor_speed) {
     return fminf(fmaxf(applied, -c_p[P_TAU_MAX]), c_p[P_TAU_MAX]);
 }
 
-// Velocity-strengthening term f_s·exp(-(v/v_s)^2)·tanh(v/0.02), as AcrobatDynamics.stribeck.
-__device__ float stribeck(float v, float fs) {
+// Velocity-strengthening term f_s·exp(-(v/v_s)^2)·tanh(v/eps), as AcrobatDynamics.stribeck.
+__device__ float stribeck(float v, float fs, float eps) {
     if (fs == 0.f) {
         return 0.f;
     }
     float r = v / c_p[P_VS];
-    return fs * expf(-r * r) * tanhf(v / 0.02f);
+    return fs * expf(-r * r) * tanhf(v / eps);
 }
 
 __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, float* costs, int n, int steps, float dt) {
@@ -247,8 +247,8 @@ __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, floa
             + c_p[P_M2] * (c_p[P_L1] * sinf(q1) + c_p[P_LC2] * sinf(q12)));
         float g2 = c_p[P_G] * c_p[P_M2] * c_p[P_LC2] * sinf(q12);
         float f1 = c_p[P_B1] * dq1 + c_p[P_FC1] * tanhf(dq1 / eps);
-        float f2 = c_p[P_B2] * dq2 + c_p[P_FC2] * tanhf(dq2 / eps) + stribeck(dq2, c_p[P_FS2]);
-        float drag = c_p[P_MOTOR_B] * speed + c_p[P_MOTOR_FC] * tanhf(speed / eps) + stribeck(speed, c_p[P_FSM]);
+        float f2 = c_p[P_B2] * dq2 + c_p[P_FC2] * tanhf(dq2 / eps) + stribeck(dq2, c_p[P_FS2], eps);
+        float drag = c_p[P_MOTOR_B] * speed + c_p[P_MOTOR_FC] * tanhf(speed / eps) + stribeck(speed, c_p[P_FSM], eps);
         f1 += drag * c_p[P_C0];
         f2 += drag * c_p[P_C1];
         float rhs1 = -cor1 - g1 - f1 + applied * c_p[P_IN0];

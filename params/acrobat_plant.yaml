@@ -76,8 +76,10 @@ effects:
   coulomb_shoulder_nm: 0.0
   coulomb_elbow_nm: 0.0735
   coulomb_tanh_eps_rad_s: 0.05
-  # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/0.02), added to the elbow
-  # (v = q2') and motor-shaft (v = q1' + q2') friction. Low-speed level fc + fs.
+  # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/0.05), added to the elbow
+  # (v = q2') and motor-shaft (v = q1' + q2') friction. Low-speed level fc + fs. The fit used
+  # tanh(v/0.02), which made friction negative below ~0.03 rad/s; 0.05 (the Coulomb smoothing)
+  # keeps it passive with identical held-out prediction.
   stribeck_elbow_nm: -0.052
   stribeck_motor_nm: -0.028
   stribeck_speed_rad_s: 1.6

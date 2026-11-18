@@ -180,3 +180,11 @@ def test_stribeck_scaled_with_sampled_coulomb(plant) -> None:
         assert s.stribeck_elbow_nm == pytest.approx(e.stribeck_elbow_nm * s.coulomb_elbow_nm / e.coulomb_elbow_nm)
         assert s.coulomb_elbow_nm + s.stribeck_elbow_nm > 0.0
         assert s.coulomb_motor_nm + s.stribeck_motor_nm > 0.0
+
+
+def test_friction_is_passive_at_low_speed(dyn) -> None:
+    """Friction never pushes along the motion (the velocity-strengthening term must not flip it)."""
+    v = np.concatenate((-np.logspace(-4, 1.5, 200), np.logspace(-4, 1.5, 200)))
+    for qd in (np.column_stack((np.zeros_like(v), v)), np.column_stack((v, np.zeros_like(v)))):
+        power = np.sum(dyn.friction(qd) * qd, axis=1)
+        assert np.all(power >= 0.0)

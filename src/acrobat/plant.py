@@ -94,8 +94,8 @@ class PlantEffects:
     encoder: EncoderEffects
     damping_motor_nms_rad: float = 0.0
     coulomb_motor_nm: float = 0.0
-    # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/0.02) added to the elbow and
-    # motor-shaft friction (f_s < 0: friction lower at low speed than the Coulomb level).
+    # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/eps) added to the elbow and
+    # motor-shaft friction (eps = coulomb_tanh_eps_rad_s) (f_s < 0: friction lower at low speed than the Coulomb level).
     stribeck_elbow_nm: float = 0.0
     stribeck_motor_nm: float = 0.0
     stribeck_speed_rad_s: float = 1.0
