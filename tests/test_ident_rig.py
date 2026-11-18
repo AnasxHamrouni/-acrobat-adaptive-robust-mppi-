@@ -12,7 +12,7 @@ import pytest
 
 from acrobat.cli.ident_run import main as ident_main
 from acrobat.dynamics import AcrobatDynamics
-from acrobat.exceptions import SafetyError
+from acrobat.exceptions import CommunicationError, SafetyError
 from acrobat.identify.rig import (
     RAD_PER_COUNT,
     EncoderSample,
@@ -248,3 +248,26 @@ def test_bus_overvoltage_aborts_and_stops(dyn, tmp_path: Path) -> None:
     assert res.aborted is not None and "bus voltage" in res.aborted
     assert rig.stopped == 1
     assert res.summary["vbus_max_seen_v"] == pytest.approx(28.5)
+
+
+def test_drive_loss_mid_run_keeps_logs(dyn, tmp_path: Path) -> None:
+    """An e-stop cuts the drive: commands and the final stop time out, but the run is saved."""
+    rig = SimRig(dyn, k=0.002, delay_s=0.0)
+    send = rig.send_torque_closed_loop
+
+    def send_until_estop(iq: int):
+        if rig.t > 2.0:
+            raise CommunicationError("Timed out waiting for reply 0xA1 from 0x141 on can0")
+        return send(iq)
+
+    def dead_stop() -> None:
+        raise CommunicationError("Timed out waiting for reply 0x80 from 0x141 on can0")
+
+    rig.send_torque_closed_loop = send_until_estop
+    rig.stop = dead_stop
+    res = _run(rig, hold_schedule([4], hold_s=5.0), tmp_path, "hold")
+    assert res.aborted is not None and res.aborted.startswith("drive stopped answering")
+    assert res.summary["stop_error"] is not None
+    assert (res.run_dir / "commands.csv").exists() and res.command_rows > 100
+    enc_t = [s.rx_ns for s in rig.log]
+    assert (enc_t[-1] - enc_t[0]) / 1e9 > 4.5  # encoders logged ~3 s past the drive loss

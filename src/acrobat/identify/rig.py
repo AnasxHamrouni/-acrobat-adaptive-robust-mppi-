@@ -35,7 +35,7 @@ from typing import Callable, Protocol, Sequence
 
 import numpy as np
 
-from acrobat.exceptions import SafetyError
+from acrobat.exceptions import CommunicationError, SafetyError
 from acrobat.protocol import TORQUE_PROBE_MAX_ABS_IQ
 
 _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
@@ -411,9 +411,19 @@ def run_schedule(
                 sleep_fn(delay)
     except KeyboardInterrupt:
         aborted = "operator interrupt"
+    except CommunicationError as exc:
+        # e-stop or power loss: the drive stops answering mid-run. Keep the logs (the coast after an
+        # e-stop is wanted data) instead of losing them with the exception.
+        aborted = f"drive stopped answering (e-stop or power loss): {exc}"
     finally:
-        motor.stop()
-    sleep_fn(1.0)
+        try:
+            motor.stop()
+        except CommunicationError as exc:
+            stop_error = str(exc)
+        else:
+            stop_error = None
+    # keep logging the encoders a little longer after a drive loss so the whole coast is recorded
+    sleep_fn(3.0 if aborted is not None and aborted.startswith("drive stopped") else 1.0)
     enc = source.samples()
     with (run_dir / "commands.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=CMD_FIELDS)
@@ -428,6 +438,7 @@ def run_schedule(
     summary: dict[str, object] = {
         "mode": mode,
         "aborted": aborted,
+        "stop_error": stop_error,
         "ok": aborted is None,
         "rate_hz": rate_hz,
         "command_rows": len(rows),
