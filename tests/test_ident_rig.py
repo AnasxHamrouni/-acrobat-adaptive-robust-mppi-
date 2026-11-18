@@ -227,6 +227,20 @@ def test_free_swing_mask_skips_hand_contact() -> None:
     assert np.count_nonzero(mask & (t > 5.0)) / 500.0 > 5.0        # several seconds of free swing kept
 
 
+def test_free_swing_mask_drops_window_cut_off_by_log_end() -> None:
+    from acrobat.identify.rig import free_swing_mask
+
+    t = np.arange(0.0, 12.0, 0.002)
+    q = np.zeros_like(t)
+    lift = (t >= 1.0) & (t < 3.0)
+    q[lift] = np.radians(60.0) * (t[lift] - 1.0) / 2.0
+    q[(t >= 3.0) & (t < 4.0)] = np.radians(60.0)
+    free = t >= 4.0
+    # light damping: still swinging when the log ends, so the catch may be inside
+    q[free] = np.radians(60.0) * np.exp(-0.05 * (t[free] - 4.0)) * np.cos(5.9 * (t[free] - 4.0))
+    assert not np.any(free_swing_mask(t, q))
+
+
 def test_bus_overvoltage_aborts_and_stops(dyn, tmp_path: Path) -> None:
     rig = SimRig(dyn, k=0.002, delay_s=0.0)
     rig.vbus = 28.5

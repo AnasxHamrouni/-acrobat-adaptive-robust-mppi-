@@ -665,6 +665,8 @@ def free_swing_mask(
     A lift starts when the arm leaves rest; the release is the first turning point of the
     shoulder (velocity sign change) beyond ``min_release_deg`` after that. The free window
     runs from the release + ``margin_s`` until the arm is back at rest, minus ``margin_s``.
+    A window that has not come back to rest when the log ends is dropped: it can hold the
+    catch (one such 3.8 s window shifted k by 36% on 18 Nov 2026).
     """
 
     dt = float(np.median(np.diff(t)))
@@ -694,6 +696,9 @@ def free_swing_mask(
         k = release + 1
         while k < n and not at_rest[k]:
             k += 1
+        if k >= n:
+            # the log ended mid-swing: the operator may already be catching the arm
+            break
         a, b = release + m, k - m
         if b > a:
             mask[a:b] = True
