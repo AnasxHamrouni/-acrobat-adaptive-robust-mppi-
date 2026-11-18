@@ -44,7 +44,7 @@ friction:                         # drive powered; F terms in N*m, speeds in rad
   elbow:    {viscous: 0.0077, coulomb: 0.0399}
   motor_shaft: {viscous: 0.00136, coulomb: 0.0370, acts_on: "q1 + q2"}
   coulomb_smoothing_rad_s: 0.05   # tanh(v / 0.05)
-  velocity_strengthening:         # best prediction; not yet in simulator/kernel
+  velocity_strengthening:         # best prediction; in params/acrobat_plant.yaml, simulators and GPU kernel since 18 Nov
     form: "f_s * exp(-(v/v_s)^2) * tanh(v/0.02) added to elbow and motor friction"
     v_s_rad_s: 1.6
     f_s_elbow_nm: -0.052

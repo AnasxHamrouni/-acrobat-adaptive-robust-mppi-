@@ -73,11 +73,15 @@ Base motion is ruled out as a cause of the model error: in the band where the ar
 the residual, and the higher bands lie above the 6 Hz fit filter. Limits: the phone measures
 translation, not base tilt; the idle baseline is 4 s (the run started about 5 s after recording).
 
-## Consequences for the simulator
+## Consequences for the simulator (implemented 18 Nov)
 
-- Use the velocity-strengthening friction, about 15% lower at high speed (or the line fit above).
-- Add a link-2 speed limit of about 29 rad/s, with deliverable current falling to the friction
-  level there.
+- The plant uses the identified velocity-strengthening friction. Scaling it down to the staircase
+  made the day-2 held-out prediction worse (link 2 at 0.8 s: 8.7° → 14.8° median), so it is kept
+  as identified; it is about 15% high above 16 rad/s and the friction ranges cover that.
+- Supply-voltage limit on the motor torque (simulators and GPU kernel):
+  τ_m ∈ [−0.972 − 0.0259·ω_m, 0.972 − 0.0259·ω_m] N·m, from the spin-up line above. With the
+  identified friction the clamped model reaches 27.5 rad/s (rig 27.4–28.7). Below 12 rad/s the
+  line is extrapolated (stall ≈ 0.97 N·m, about 1.5 A from 24 V for a DC motor).
 
 ## Reproduce
 

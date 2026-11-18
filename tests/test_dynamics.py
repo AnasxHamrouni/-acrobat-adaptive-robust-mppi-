@@ -37,6 +37,8 @@ def _frictionless(plant):
         coulomb_elbow_nm=0.0,
         damping_motor_nms_rad=0.0,
         coulomb_motor_nm=0.0,
+        stribeck_elbow_nm=0.0,
+        stribeck_motor_nm=0.0,
     )
     return _replace(plant, effects=eff)
 
@@ -126,6 +128,9 @@ def test_delay_fifo() -> None:
 
 
 def test_planar_env_delay_and_clip(plant) -> None:
+    from dataclasses import replace as _replace
+
+    plant = _replace(plant, stall_torque_nm=0.0)  # clip only; the voltage limit has its own tests
     env = PlanarAcrobatEnv(plant, delay=True, encoder_noise=False, seed=0)
     env.reset()
     first = env.step(10.0)
@@ -136,3 +141,42 @@ def test_planar_env_delay_and_clip(plant) -> None:
     after = env.step(10.0)
     assert after.u_applied == pytest.approx(plant.tau_max_nm)
     assert abs(after.u_applied) <= plant.tau_max_nm + 1e-12
+
+
+def test_voltage_limit_follows_motor_speed(dyn) -> None:
+    """Driving along the motor-shaft motion the torque falls with speed; braking gets more."""
+    assert dyn.stall_torque > 0.0 and dyn.back_emf > 0.0
+    w = 12.0
+    qd = np.array([0.0, w])  # link 1 still: motor-shaft speed = w (1:1 remote drive)
+    drive = float(dyn.apply_input(10.0, qd))
+    brake = float(dyn.apply_input(-10.0, qd))
+    assert drive == pytest.approx(dyn.stall_torque - dyn.back_emf * w)
+    assert brake == pytest.approx(-min(dyn.stall_torque + dyn.back_emf * w, dyn.tau_max))
+    # no speed given: plain clip, as before
+    assert float(dyn.apply_input(10.0)) == pytest.approx(dyn.tau_max)
+    # beyond the no-load speed the drive cannot push along the motion at all
+    assert float(dyn.apply_input(10.0, np.array([0.0, 40.0]))) < 0.0
+
+
+def test_clamped_top_speed_matches_rig(plant) -> None:
+    """Link 1 clamped, full command: link 2 settles near the measured 27.4-28.7 rad/s."""
+    from dataclasses import replace as _replace
+
+    dyn = AcrobatDynamics.from_plant(plant)
+    big = _replace(dyn, m1=1e6, izz1=1e6)  # clamp link 1 by making it immovable
+    x = np.array([0.0, 0.0, 0.0, 0.0])
+    for _ in range(3000):  # 6 s
+        u = big.apply_input(1.0, x[2:])
+        x = big.step(x, u, plant.effects.timestep_s)
+    assert 26.5 < x[3] < 29.5
+
+
+def test_stribeck_scaled_with_sampled_coulomb(plant) -> None:
+    from acrobat.plant import sample_plant
+
+    e = plant.effects
+    for seed in range(20):
+        s = sample_plant(plant, seed=seed).effects
+        assert s.stribeck_elbow_nm == pytest.approx(e.stribeck_elbow_nm * s.coulomb_elbow_nm / e.coulomb_elbow_nm)
+        assert s.coulomb_elbow_nm + s.stribeck_elbow_nm > 0.0
+        assert s.coulomb_motor_nm + s.stribeck_motor_nm > 0.0

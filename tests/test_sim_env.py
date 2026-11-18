@@ -28,6 +28,8 @@ def _frictionless(plant):
         coulomb_elbow_nm=0.0,
         damping_motor_nms_rad=0.0,
         coulomb_motor_nm=0.0,
+        stribeck_elbow_nm=0.0,
+        stribeck_motor_nm=0.0,
     )
     return _replace(plant, effects=eff)
 

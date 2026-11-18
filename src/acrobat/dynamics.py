@@ -36,6 +36,9 @@ def _as_batch_u(u: Array, n: int) -> Array:
 DRIVES = ("direct", "remote")
 
 
+# Sign smoothing of the velocity-strengthening term, as in the identification fit.
+STRIBECK_SIGN_EPS = 0.02
+
 @dataclass(frozen=True)
 class AcrobatDynamics:
     """2D acrobot: M qdd + C qd + G + F = B u_applied.
@@ -72,6 +75,11 @@ class AcrobatDynamics:
     rotor_inertia: float = 0.0
     motor_damping: float = 0.0
     motor_coulomb: float = 0.0
+    fs2: float = 0.0
+    fsm: float = 0.0
+    stribeck_vs: float = 1.0
+    stall_torque: float = 0.0
+    back_emf: float = 0.0
 
     def __post_init__(self) -> None:
         if self.drive not in DRIVES:
@@ -80,6 +88,8 @@ class AcrobatDynamics:
             raise ValueError("belt_ratio must be positive")
         if self.rotor_inertia < 0.0:
             raise ValueError("rotor_inertia must be >= 0")
+        if self.stribeck_vs <= 0.0:
+            raise ValueError("stribeck_vs must be positive")
 
     @property
     def input_vector(self) -> Array:
@@ -124,6 +134,11 @@ class AcrobatDynamics:
             rotor_inertia=plant.rotor_inertia_kgm2,
             motor_damping=effects.damping_motor_nms_rad,
             motor_coulomb=effects.coulomb_motor_nm,
+            fs2=effects.stribeck_elbow_nm,
+            fsm=effects.stribeck_motor_nm,
+            stribeck_vs=effects.stribeck_speed_rad_s,
+            stall_torque=plant.stall_torque_nm,
+            back_emf=plant.back_emf_nms_rad,
         )
 
     def mass_matrix(self, q: Array) -> Array:
@@ -187,8 +202,23 @@ class AcrobatDynamics:
         tau = np.stack((g1, g2), axis=-1)
         return tau[0] if squeeze else tau
 
+    def stribeck(self, v: Array, fs: float) -> Array:
+        """Velocity-strengthening term f_s·exp(-(v/v_s)²)·tanh(v/0.02)."""
+        return fs * np.exp(-((v / self.stribeck_vs) ** 2)) * np.tanh(v / STRIBECK_SIGN_EPS)
+
+    def stribeck_force(self, qd: Array) -> Array:
+        """Generalized force of the velocity-strengthening terms alone (part of ``friction``)."""
+        qd = np.asarray(qd, dtype=float)
+        out = np.zeros_like(qd)
+        if self.fs2 != 0.0:
+            out[..., 1] += self.stribeck(qd[..., 1], self.fs2)
+        if self.fsm != 0.0:
+            c = self.motor_shaft_vector
+            out = out + self.stribeck(qd @ c, self.fsm)[..., None] * c
+        return out
+
     def friction(self, qd: Array) -> Array:
-        """Joint and motor-shaft viscous + smooth Coulomb, shape (2,) or (N, 2)."""
+        """Joint and motor-shaft viscous + smooth Coulomb (+ velocity-strengthening), shape (2,) or (N, 2)."""
         qd = np.asarray(qd, dtype=float)
         squeeze = qd.shape == (2,)
         if squeeze:
@@ -196,21 +226,36 @@ class AcrobatDynamics:
         eps = max(self.coulomb_eps, 1e-9)
         f1 = self.b1 * qd[..., 0] + self.fc1 * np.tanh(qd[..., 0] / eps)
         f2 = self.b2 * qd[..., 1] + self.fc2 * np.tanh(qd[..., 1] / eps)
+        if self.fs2 != 0.0:
+            f2 = f2 + self.stribeck(qd[..., 1], self.fs2)
         tau = np.stack((f1, f2), axis=-1)
-        if self.motor_damping != 0.0 or self.motor_coulomb != 0.0:
+        if self.motor_damping != 0.0 or self.motor_coulomb != 0.0 or self.fsm != 0.0:
             c = self.motor_shaft_vector
             speed = qd @ c
             drag = self.motor_damping * speed + self.motor_coulomb * np.tanh(speed / eps)
+            if self.fsm != 0.0:
+                drag = drag + self.stribeck(speed, self.fsm)
             tau = tau + drag[..., None] * c
         return tau[0] if squeeze else tau
 
-    def apply_input(self, u: Array) -> Array:
-        """Commanded motor torque → elbow-referenced drive torque after gain, backlash deadzone, clip."""
+    def apply_input(self, u: Array, qd: Array | None = None) -> Array:
+        """Commanded motor torque → elbow-referenced drive torque after gain, backlash deadzone, clip.
+
+        With ``qd`` and ``stall_torque`` > 0 the supply-voltage limit applies: the motor torque
+        stays in gain·[-stall - k_e·w_m, stall - k_e·w_m], w_m the motor-shaft speed. Driving
+        along the motion, the available torque falls to zero at w_m = stall / k_e; braking gets more.
+        """
         u = np.asarray(u, dtype=float)
         applied = self.transmission_gain * self.belt_ratio * u
         if self.backlash_rad > 0.0:
             thresh = 0.05 * self.tau_max * (self.backlash_rad / 0.02)
             applied = np.where(np.abs(applied) < thresh, 0.0, applied)
+        if qd is not None and self.stall_torque > 0.0:
+            w_m = np.asarray(qd, dtype=float) @ self.motor_shaft_vector
+            scale = self.transmission_gain * self.belt_ratio
+            lo = scale * (-self.stall_torque - self.back_emf * w_m)
+            hi = scale * (self.stall_torque - self.back_emf * w_m)
+            applied = np.minimum(np.maximum(applied, lo), hi)
         return np.clip(applied, -self.tau_max, self.tau_max)
 
     def accelerations(self, q: Array, qd: Array, u: Array) -> Array:
@@ -230,7 +275,7 @@ class AcrobatDynamics:
         return qdd[0] if squeeze else qdd
 
     def accelerations_from_command(self, q: Array, qd: Array, u_cmd: Array) -> Array:
-        return self.accelerations(q, qd, self.apply_input(u_cmd))
+        return self.accelerations(q, qd, self.apply_input(u_cmd, qd))
 
     def potential(self, q: Array) -> Array:
         q = np.asarray(q, dtype=float)
@@ -330,7 +375,7 @@ class AcrobatDynamics:
         for t in range(horizon):
             u = controls[:, t]
             if command:
-                u = self.apply_input(u)
+                u = self.apply_input(u, x[:, 2:])
             x = self.step(x, u, dt, method=method)
             traj[:, t + 1] = x
         return traj[0] if single else traj

@@ -56,9 +56,14 @@ transmission:
 # drive powered, measured current as torque, p4 fixed, release windows cut off by
 # the end of a log dropped); 14 Nov-only values in brackets. See
 # params/identified_model_2026-11-14.yaml and docs/identification-guide/.
-# Constant (viscous + Coulomb) part only: the
-# velocity-strengthening term is in the identified-model file and not yet in the
-# simulator/kernel. Shoulder Coulomb friction is not identifiable (~0) -> 0.
+# Since 18 Nov 2026 (characterization) the elbow and motor friction use the
+# velocity-strengthening fit (14 Nov, k = 0.00223 like the two-day fit): it predicts the
+# day-2 held-out run best (link-2 error at 0.8 s: median 8.7 deg vs 17.6 deg for the
+# constant two-day fit). Above ~16 rad/s it is ~15% higher than the clamped staircase
+# (reports/hardware_characterization_2026-11-18); scaling it down to match made the
+# held-out prediction worse, so it is kept and the friction ranges cover the gap.
+# Constant two-day fit, for reference: b2 0.0082, fc2 0.0411, bm 0.00117, fcm 0.0380.
+# Shoulder Coulomb friction is not identifiable (~0) -> 0.
 # Previous values (26 Sep passive releases, motor unpowered): b1 0.0246, b2 0.0505,
 # fc1 0.0277, fc2 0.0042; delay 0.055 (pre-mount position command).
 effects:
@@ -67,15 +72,20 @@ effects:
   torque_gain: 1.0
   belt_efficiency: 1.0
   damping_shoulder_nms_rad: 0.0121     # [0.0137]
-  damping_elbow_nms_rad: 0.0082        # [0.0077]
+  damping_elbow_nms_rad: 0.0046
   coulomb_shoulder_nm: 0.0
-  coulomb_elbow_nm: 0.0411             # [0.0399]
+  coulomb_elbow_nm: 0.0735
   coulomb_tanh_eps_rad_s: 0.05
+  # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/0.02), added to the elbow
+  # (v = q2') and motor-shaft (v = q1' + q2') friction. Low-speed level fc + fs.
+  stribeck_elbow_nm: -0.052
+  stribeck_motor_nm: -0.028
+  stribeck_speed_rad_s: 1.6
   backlash_rad: 0.0
   # Drag on the motor shaft, acting on its speed relative to the stator
-  # (q1 + q2 for a remote drive). Two-day fit, drive powered.
-  damping_motor_nms_rad: 0.00117        # [0.00136]
-  coulomb_motor_nm: 0.0380             # [0.0370]
+  # (q1 + q2 for a remote drive). Velocity-strengthening fit, drive powered.
+  damping_motor_nms_rad: 0.0004
+  coulomb_motor_nm: 0.0499
   encoder:
     counts_per_rev: 16384
     noise_std_counts: 1.5
@@ -95,10 +105,22 @@ actuator:
   # terms move together between days (a weakly identified common scale, ~+-7%) with
   # equal held-out prediction, so treat k as uncertain by about +-8%.
   torque_per_count_nm: 0.00223         # [0.00214]
-  # Measured top speed of the motor shaft (q1 + q2), link 1 clamped, 24 V LRS-350-24
-  # (+28.2 / -26.4 rad/s); there the drive delivers only ~125 / ~143 counts. The
-  # datasheet 96 rpm (10 rad/s) is wrong. Not yet enforced by the simulator.
-  speed_max_rad_s: 26.4
+  # Measured top speed of the motor shaft (q1 + q2), link 1 clamped, 24 V LRS-350-24:
+  # 18 Nov +28.7 / -27.4 rad/s at ~100 counts for every command from 100 to 300
+  # (14 Nov: +28.2 / -26.4 at ~125 / ~143 counts). The datasheet 96 rpm (10 rad/s) is wrong.
+  # Informational; the simulator limits speed through voltage_limit below.
+  speed_max_rad_s: 27.4
+  # Supply-voltage (back-EMF) limit on the motor torque, enforced by the simulator and the
+  # GPU kernel: tau_m in [-stall - k_e*w, stall - k_e*w], w = motor-shaft speed. From the
+  # spin-up at 300 counts (18 Nov, link 1 clamped): deliverable current 436 - 11.6*|w|
+  # counts, times k = 0.00223. Measured from 12 to 29 rad/s; below 12 rad/s it is a
+  # straight-line (DC motor) extrapolation: stall ~0.97 N*m, no-load speed 37.5 rad/s.
+  # With the identified friction the model's top speed is 27.4 rad/s (measured 27.4-28.7).
+  voltage_limit:
+    stall_torque_nm: 0.972
+    back_emf_nms_rad: 0.0259
+    source: reports/hardware_characterization_2026-11-18 (ident_hold_120532 spin-up)
+    status: identified above 12 rad/s, extrapolated below
   delay_in_mjcf: false
   # Rotor spins at q1 + n·q2 in both drive modes. Datasheet: 5500 g·cm² = 5.5e-4 kg·m²
   # (docs/ms12025-v3-datasheet.md); pulleys not included. Set with the remote-drive switch.
@@ -129,7 +151,7 @@ visual:
     euler_xyz_rad: [0.0, 0.0, 0.0]
 
 open_items:
-  - "joint friction identified 14 Nov (drive powered); velocity-strengthening term and torque-speed limit not yet in the simulator"
+  - "velocity-strengthening friction and the voltage (torque-speed) limit in the simulator and kernel since 18 Nov; the limit below 12 rad/s is extrapolated (a standstill current test above 436 counts would check it)"
   - "link inertials - link-1 planar izz and link-2 CoM and izz identified 14 Nov (see the identified blocks); CAD kept for reference"
   - belt efficiency and backlash (unidentified)
   - command delay buffer in the control loop (FIFO in sim_env, not a MuJoCo filter)
@@ -149,12 +171,15 @@ uncertainty:
   damping_nms_rad: {low: 0.0, high: 0.05, status: engineering_bound}
   coulomb_nm: {low: 0.0, high: 0.15, status: engineering_bound}
   # Per-joint friction ranges used by sample_plant (constant and velocity-strengthening fits).
+  # The velocity-strengthening terms are scaled with the drawn Coulomb level (same shape).
+  # Widened 18 Nov so the nominal velocity-strengthening values sit inside and the ~15% lower
+  # friction measured above 16 rad/s (clamped staircase) is covered.
   damping_shoulder_nms_rad: {low: 0.008, high: 0.018, status: identified}   # 0.0121-0.0163
   coulomb_shoulder_nm: {low: 0.0, high: 0.04, status: unidentified}        # not identifiable (~1% of shoulder torque)
-  damping_elbow_nms_rad: {low: 0.004, high: 0.009, status: identified}      # 0.0044-0.0088
-  coulomb_elbow_nm: {low: 0.03, high: 0.075, status: identified}            # 0.033-0.074
-  damping_motor_nms_rad: {low: 0.0004, high: 0.0015, status: identified}    # 0.0004-0.0014
-  coulomb_motor_nm: {low: 0.029, high: 0.053, status: identified}           # 0.029-0.053
+  damping_elbow_nms_rad: {low: 0.003, high: 0.009, status: identified}      # fits 0.0044-0.0088; staircase ~0.0036
+  coulomb_elbow_nm: {low: 0.03, high: 0.085, status: identified}            # fits 0.033-0.074
+  damping_motor_nms_rad: {low: 0.0002, high: 0.0015, status: identified}    # fits 0.0004-0.0014
+  coulomb_motor_nm: {low: 0.029, high: 0.058, status: identified}           # fits 0.029-0.053
   delay_s: {low: 0.002, high: 0.008, status: identified}
   # Multiplies torque_per_count_nm: k is 0.00213-0.00239 between days (a weakly
   # identified common scale shared with p2, p3, p5 and friction).

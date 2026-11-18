@@ -104,7 +104,7 @@ def dyn() -> AcrobatDynamics:
     # drive friction would hold the arm still at the small test currents).
     return replace(
         AcrobatDynamics.from_plant(load_plant(PLANT)),
-        backlash_rad=0.0, motor_damping=0.0, motor_coulomb=0.0, fc2=0.0042, b2=0.05,
+        backlash_rad=0.0, motor_damping=0.0, motor_coulomb=0.0, fs2=0.0, fsm=0.0, fc2=0.0042, b2=0.05,
     )
 
 

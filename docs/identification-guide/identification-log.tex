@@ -262,8 +262,8 @@ Masses & $\pm3\,\%$ & weighed \\
 CoM & $\pm4$\,mm & $l_{c2}$ between fits; $p_4$ hanging check \\
 $I_{zz1}$ / $I_{zz2}$ & $\pm5\,\%$ / $\pm10\,\%$ & between fits \\
 Shoulder viscous & 0.008--0.018 N\,m\,s/rad & fits; Coulomb 0--0.04 N\,m (not identifiable) \\
-Elbow viscous / Coulomb & 0.004--0.009 / 0.03--0.075 & constant and velocity-strengthening fits \\
-Motor viscous / Coulomb & 0.0004--0.0015 / 0.029--0.053 & same \\
+Elbow viscous / Coulomb & 0.003--0.009 / 0.03--0.085 & constant and velocity-strengthening fits, staircase \\
+Motor viscous / Coulomb & 0.0002--0.0015 / 0.029--0.058 & same \\
 Delay & 2--8\,ms & step tests \\
 \bottomrule
 \end{tabular}
@@ -285,7 +285,7 @@ Keep the 6\,Hz cutoff: it passes the rigid-body band and stops the unmodelled ba
 \begin{enumerate}
   \item Inspect the belt tensioner idler (bearing, tension, flange rubbing) before more motor tests.
   \item Optional: known added mass on link~2 to pin the common scale of $k$ and the link-2 terms.
-  \item Add the velocity-strengthening friction and the speed limit to the simulator and GPU kernel.
+  \item Done 18 Nov: velocity-strengthening friction and the supply-voltage (torque-speed) limit are in the simulators and the GPU kernel (hardware characterization report). Optional: a standstill current test above 436 counts to check the limit below 12\,rad/s.
   \item Retune nominal MPPI swing-up on the identified plant (it was tuned on CAD).
   \item Log model prediction error during closed-loop swing-up, to validate near $\pm180^\circ$.
 \end{enumerate}

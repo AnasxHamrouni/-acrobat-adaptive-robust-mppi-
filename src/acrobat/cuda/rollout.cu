@@ -35,6 +35,11 @@ enum {
     P_ROTOR,
     P_MOTOR_B,
     P_MOTOR_FC,
+    P_FS2,
+    P_FSM,
+    P_VS,
+    P_STALL,
+    P_BEMF,
     P_IN0,
     P_IN1,
     P_C0,
@@ -182,8 +187,10 @@ __device__ bool exploded(float q1, float q2, float dq1, float dq2) {
         || (dq1 * dq1 + dq2 * dq2) > 6400.f;
 }
 
-__device__ float apply_input(float u) {
-    float applied = c_p[P_GAIN] * c_p[P_BELT] * u;
+// motor_speed: motor-shaft speed c·qd. Supply-voltage limit as AcrobatDynamics.apply_input.
+__device__ float apply_input(float u, float motor_speed) {
+    float scale = c_p[P_GAIN] * c_p[P_BELT];
+    float applied = scale * u;
     float backlash = c_p[P_BACKLASH];
     if (backlash > 0.f) {
         float thresh = 0.05f * c_p[P_TAU_MAX] * (backlash / 0.02f);
@@ -191,7 +198,21 @@ __device__ float apply_input(float u) {
             applied = 0.f;
         }
     }
+    if (c_p[P_STALL] > 0.f) {
+        float lo = scale * (-c_p[P_STALL] - c_p[P_BEMF] * motor_speed);
+        float hi = scale * (c_p[P_STALL] - c_p[P_BEMF] * motor_speed);
+        applied = fminf(fmaxf(applied, lo), hi);
+    }
     return fminf(fmaxf(applied, -c_p[P_TAU_MAX]), c_p[P_TAU_MAX]);
+}
+
+// Velocity-strengthening term f_s·exp(-(v/v_s)^2)·tanh(v/0.02), as AcrobatDynamics.stribeck.
+__device__ float stribeck(float v, float fs) {
+    if (fs == 0.f) {
+        return 0.f;
+    }
+    float r = v / c_p[P_VS];
+    return fs * expf(-r * r) * tanhf(v / 0.02f);
 }
 
 __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, float* costs, int n, int steps, float dt) {
@@ -212,7 +233,8 @@ __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, floa
     float eps = fmaxf(c_p[P_EPS], 1e-9f);
     for (int t = 0; t < steps; ++t) {
         float u = u_row[t];
-        float applied = apply_input(u);
+        float speed = c_p[P_C0] * dq1 + c_p[P_C1] * dq2;
+        float applied = apply_input(u, speed);
         float m11, m12, m22;
         mass_matrix(q2, m11, m12, m22);
         float s2 = sinf(q2);
@@ -225,9 +247,8 @@ __global__ void rollout_cost(float4 x0, const float* __restrict__ controls, floa
             + c_p[P_M2] * (c_p[P_L1] * sinf(q1) + c_p[P_LC2] * sinf(q12)));
         float g2 = c_p[P_G] * c_p[P_M2] * c_p[P_LC2] * sinf(q12);
         float f1 = c_p[P_B1] * dq1 + c_p[P_FC1] * tanhf(dq1 / eps);
-        float f2 = c_p[P_B2] * dq2 + c_p[P_FC2] * tanhf(dq2 / eps);
-        float speed = c_p[P_C0] * dq1 + c_p[P_C1] * dq2;
-        float drag = c_p[P_MOTOR_B] * speed + c_p[P_MOTOR_FC] * tanhf(speed / eps);
+        float f2 = c_p[P_B2] * dq2 + c_p[P_FC2] * tanhf(dq2 / eps) + stribeck(dq2, c_p[P_FS2]);
+        float drag = c_p[P_MOTOR_B] * speed + c_p[P_MOTOR_FC] * tanhf(speed / eps) + stribeck(speed, c_p[P_FSM]);
         f1 += drag * c_p[P_C0];
         f2 += drag * c_p[P_C1];
         float rhs1 = -cor1 - g1 - f1 + applied * c_p[P_IN0];

@@ -94,6 +94,11 @@ class PlantEffects:
     encoder: EncoderEffects
     damping_motor_nms_rad: float = 0.0
     coulomb_motor_nm: float = 0.0
+    # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/0.02) added to the elbow and
+    # motor-shaft friction (f_s < 0: friction lower at low speed than the Coulomb level).
+    stribeck_elbow_nm: float = 0.0
+    stribeck_motor_nm: float = 0.0
+    stribeck_speed_rad_s: float = 1.0
 
     @property
     def delay_steps(self) -> int:
@@ -152,6 +157,11 @@ class AcrobatPlant:
     uncertainty: PlantUncertainty
     drive: str = "direct"
     rotor_inertia_kgm2: float = 0.0
+    # Supply-voltage (back-EMF) limit on the motor torque: tau_m in
+    # [-stall - back_emf * w_m, stall - back_emf * w_m], w_m = motor-shaft speed.
+    # stall_torque_nm = 0 turns it off.
+    stall_torque_nm: float = 0.0
+    back_emf_nms_rad: float = 0.0
 
     @property
     def g(self) -> float:
@@ -203,6 +213,11 @@ def load_plant(path: Path | None = None) -> AcrobatPlant:
     rotor_inertia = float(actuator.get("rotor_inertia_kgm2", 0.0))
     if rotor_inertia < 0.0:
         raise PlantError("actuator.rotor_inertia_kgm2 must be >= 0")
+    vlim = actuator.get("voltage_limit") or {}
+    stall = float(vlim.get("stall_torque_nm", 0.0))
+    back_emf = float(vlim.get("back_emf_nms_rad", 0.0))
+    if stall < 0.0 or back_emf < 0.0:
+        raise PlantError("actuator.voltage_limit values must be >= 0")
     return AcrobatPlant(
         raw=raw,
         l1_m=float(geometry["l1_m"]),
@@ -220,6 +235,8 @@ def load_plant(path: Path | None = None) -> AcrobatPlant:
         uncertainty=_uncertainty(_mapping(raw, "uncertainty")),
         drive=drive,
         rotor_inertia_kgm2=rotor_inertia,
+        stall_torque_nm=stall,
+        back_emf_nms_rad=back_emf,
     )
 
 
@@ -249,6 +266,11 @@ def sample_plant(
     eff = plant.effects
     dm = u.per_joint["damping_motor_nms_rad"].sample(rng) if "damping_motor_nms_rad" in u.per_joint else eff.damping_motor_nms_rad
     fm = u.per_joint["coulomb_motor_nm"].sample(rng) if "coulomb_motor_nm" in u.per_joint else eff.coulomb_motor_nm
+
+    def _scaled(fs: float, fc_new: float, fc_nom: float) -> float:
+        # keep the friction shape: the velocity-strengthening term scales with the Coulomb level,
+        # so the low-speed friction fc + fs never turns negative
+        return fs * fc_new / fc_nom if fc_nom > 0.0 else 0.0
     effects = replace(
         plant.effects,
         delay_s=u.delay_s.sample(rng),
@@ -260,6 +282,8 @@ def sample_plant(
         coulomb_elbow_nm=fc2,
         damping_motor_nms_rad=dm,
         coulomb_motor_nm=fm,
+        stribeck_elbow_nm=_scaled(eff.stribeck_elbow_nm, fc2, eff.coulomb_elbow_nm),
+        stribeck_motor_nm=_scaled(eff.stribeck_motor_nm, fm, eff.coulomb_motor_nm),
         backlash_rad=u.backlash_rad.sample(rng),
     )
     return replace(
@@ -309,6 +333,9 @@ def _effects(raw: Mapping[str, Any]) -> PlantEffects:
         backlash_rad=float(raw["backlash_rad"]),
         damping_motor_nms_rad=float(raw.get("damping_motor_nms_rad", 0.0)),
         coulomb_motor_nm=float(raw.get("coulomb_motor_nm", 0.0)),
+        stribeck_elbow_nm=float(raw.get("stribeck_elbow_nm", 0.0)),
+        stribeck_motor_nm=float(raw.get("stribeck_motor_nm", 0.0)),
+        stribeck_speed_rad_s=float(raw.get("stribeck_speed_rad_s", 1.0)),
         encoder=EncoderEffects(
             counts_per_rev=int(encoder["counts_per_rev"]),
             noise_std_counts=float(encoder["noise_std_counts"]),

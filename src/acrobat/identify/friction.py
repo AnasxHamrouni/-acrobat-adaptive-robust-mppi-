@@ -512,6 +512,8 @@ def _dynamics_with_friction(
         backlash_rad=0.0,
         motor_damping=0.0,
         motor_coulomb=0.0,
+        fs2=0.0,
+        fsm=0.0,
     )
 
 

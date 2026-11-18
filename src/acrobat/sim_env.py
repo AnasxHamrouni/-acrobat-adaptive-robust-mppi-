@@ -137,7 +137,7 @@ class PlanarAcrobatEnv:
 
     def step(self, u_cmd: float) -> StepResult:
         delayed = self.delay.push(float(u_cmd))
-        applied = float(self.model.apply_input(delayed))
+        applied = float(self.model.apply_input(delayed, self.x[2:]))
         qdd = self.model.accelerations(self.x[:2], self.x[2:], applied)
         self.x = self.model.step(self.x, applied, self.dt, method=self.integrator)
         self.t += self.dt
@@ -222,8 +222,11 @@ class AcrobatEnv:
 
     def step(self, u_cmd: float) -> StepResult:
         delayed = self.delay.push(float(u_cmd))
-        applied = float(self.dynamics.apply_input(delayed))
+        applied = float(self.dynamics.apply_input(delayed, self.qd))
         self.mj_data.ctrl[0] = applied
+        # MJCF holds the viscous and Coulomb parts (damping / frictionloss); the
+        # velocity-strengthening term has no MJCF form, so it is applied as a force.
+        self.mj_data.qfrc_applied[:2] = -self.dynamics.stribeck_force(self.qd)
         self._mujoco.mj_step(self.mj_model, self.mj_data)
         self.t += self.dt
         q = self.q
@@ -273,7 +276,10 @@ def match_accelerations(
             backlash_rad=0.0,
             damping_motor_nms_rad=0.0,
             coulomb_motor_nm=0.0,
+            stribeck_elbow_nm=0.0,
+            stribeck_motor_nm=0.0,
         ),
+        stall_torque_nm=0.0,
     )
     dyn = AcrobatDynamics.from_plant(clean)
     env = AcrobatEnv(clean, delay=False, encoder_noise=False, xml_path=xml_path, seed=seed)

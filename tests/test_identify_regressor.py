@@ -39,7 +39,7 @@ def nominal() -> AcrobatDynamics:
 def hidden() -> AcrobatDynamics:
     """A plant the fit does not know: sampled masses, inertias, friction, gain; motor drag on."""
     dyn = AcrobatDynamics.from_plant(sample_plant(load_plant(PLANT), np.random.default_rng(7)))
-    return replace(dyn, backlash_rad=0.0, b1=0.02, motor_damping=0.0, motor_coulomb=0.0)
+    return replace(dyn, backlash_rad=0.0, b1=0.02, motor_damping=0.0, motor_coulomb=0.0, fs2=0.0, fsm=0.0)
 
 
 def _random_states(dyn: AcrobatDynamics, n: int = 300):
@@ -52,14 +52,14 @@ def _random_states(dyn: AcrobatDynamics, n: int = 300):
 
 
 def test_regressor_reproduces_dynamics_exactly(nominal) -> None:
-    dyn = replace(nominal, motor_damping=0.003, motor_coulomb=0.01, transmission_gain=0.9)
+    dyn = replace(nominal, motor_damping=0.003, motor_coulomb=0.01, fs2=0.0, fsm=0.0, transmission_gain=0.9)
     q, qd, qdd, u = _random_states(dyn)
     resid = predicted_torque_residual(base_params_from_dynamics(dyn), q, qd, qdd, u, eps=dyn.coulomb_eps)
     assert np.max(np.abs(resid)) < 1e-10
 
 
 def test_motor_free_rows_drop_actuator_terms(nominal) -> None:
-    dyn = replace(nominal, motor_damping=0.003, motor_coulomb=0.01, transmission_gain=0.9)
+    dyn = replace(nominal, motor_damping=0.003, motor_coulomb=0.01, fs2=0.0, fsm=0.0, transmission_gain=0.9)
     q, qd, qdd, u = _random_states(dyn)
     rows = motor_free_rows(regressor_rows(q, qd, qdd, u, eps=dyn.coulomb_eps))
     for name in ("k", "bm", "fcm", "p2", "p5"):
