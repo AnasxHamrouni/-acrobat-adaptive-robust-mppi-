@@ -1,0 +1,707 @@
+[
+ {
+  "case": {
+   "name": "current__mppi",
+   "tip_g": 0,
+   "elbow_frac": 1.0,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 8.144,
+  "longest_up_s": 0.802,
+  "up_frac_last5": 0.2608,
+  "still_up_at_end": false,
+  "wm_max": 29.765238001447074,
+  "u_max": 1.668195682284521,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "current__mppi_lqr",
+   "tip_g": 0,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 8.144,
+  "longest_up_s": 0.34400000000000003,
+  "up_frac_last5": 0.1364,
+  "still_up_at_end": false,
+  "wm_max": 29.765238001447074,
+  "u_max": 1.668195682284521,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "current_frictionless__mppi",
+   "tip_g": 0,
+   "elbow_frac": 1.0,
+   "frictionless": true,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 10.272,
+  "longest_up_s": 0.506,
+  "up_frac_last5": 0.1296,
+  "still_up_at_end": false,
+  "wm_max": 29.512696648303795,
+  "u_max": 1.7210292765571436,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "current_frictionless__mppi_lqr",
+   "tip_g": 0,
+   "elbow_frac": 1.0,
+   "frictionless": true,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 10.272,
+  "longest_up_s": 0.076,
+  "up_frac_last5": 0.0332,
+  "still_up_at_end": false,
+  "wm_max": 29.435621568648706,
+  "u_max": 1.7210292765571436,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "elbow50__mppi",
+   "tip_g": 0,
+   "elbow_frac": 0.5,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 8.558,
+  "longest_up_s": 0.62,
+  "up_frac_last5": 0.322,
+  "still_up_at_end": false,
+  "wm_max": 28.265944329789377,
+  "u_max": 1.7040879581415447,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "elbow50__mppi_lqr",
+   "tip_g": 0,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 8.558,
+  "longest_up_s": 0.26,
+  "up_frac_last5": 0.1432,
+  "still_up_at_end": true,
+  "wm_max": 28.265944329789377,
+  "u_max": 1.7040879581415447,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300__mppi",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 1.514,
+  "up_frac_last5": 0.4652,
+  "still_up_at_end": true,
+  "wm_max": 17.882758946012707,
+  "u_max": 1.3531190678326563,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 1.52,
+  "up_frac_last5": 0.4724,
+  "still_up_at_end": false,
+  "wm_max": 25.089169794912145,
+  "u_max": 1.3531190678326563,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow0__mppi",
+   "tip_g": 300,
+   "elbow_frac": 0.0,
+   "frictionless": false,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.126,
+  "longest_up_s": 1.43,
+  "up_frac_last5": 0.5256,
+  "still_up_at_end": false,
+  "wm_max": 20.017061764612862,
+  "u_max": 1.3541025765812091,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow0__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 0.0,
+   "frictionless": false,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.126,
+  "longest_up_s": 1.16,
+  "up_frac_last5": 0.1024,
+  "still_up_at_end": true,
+  "wm_max": 23.772984565958385,
+  "u_max": 1.4940716660266902,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__mppi",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 1.26,
+  "up_frac_last5": 0.384,
+  "still_up_at_end": false,
+  "wm_max": 17.431386920509176,
+  "u_max": 1.336671614486081,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 0.28800000000000003,
+  "up_frac_last5": 0.1644,
+  "still_up_at_end": false,
+  "wm_max": 23.695491687578865,
+  "u_max": 1.4307619662498146,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__mppi",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 1.6320000000000001,
+  "up_frac_last5": 0.5284,
+  "still_up_at_end": false,
+  "wm_max": 13.662959613977112,
+  "u_max": 1.3056582855202448,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 1.59,
+  "up_frac_last5": 0.451638689048761,
+  "still_up_at_end": true,
+  "wm_max": 24.723319275812397,
+  "u_max": 1.4902558889037767,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_frictionless__mppi",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "frictionless": true,
+   "controller": "mppi",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.3580000000000005,
+  "longest_up_s": 1.218,
+  "up_frac_last5": 0.298,
+  "still_up_at_end": false,
+  "wm_max": 16.203645158145314,
+  "u_max": 1.3912783077754745,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "tip300_frictionless__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "frictionless": true,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.3580000000000005,
+  "longest_up_s": 0.59,
+  "up_frac_last5": 0.1488,
+  "still_up_at_end": false,
+  "wm_max": 23.393522506852918,
+  "u_max": 1.5492405529667908,
+  "batch": "out1",
+  "batch_note": "MPPI and first LQR hand-back rule (left LQR when link 2 > 60 deg)"
+ },
+ {
+  "case": {
+   "name": "current__mppi_lqr",
+   "tip_g": 0,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 8.144,
+  "longest_up_s": 0.246,
+  "up_frac_last5": 0.138,
+  "still_up_at_end": false,
+  "wm_max": 29.765238001447074,
+  "u_max": 1.668195682284521,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "current_frictionless__mppi_lqr",
+   "tip_g": 0,
+   "elbow_frac": 1.0,
+   "frictionless": true,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 10.272,
+  "longest_up_s": 1.3800000000000001,
+  "up_frac_last5": 0.3548,
+  "still_up_at_end": true,
+  "wm_max": 31.741758790089843,
+  "u_max": 1.7210292765571436,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "elbow50__mppi_lqr",
+   "tip_g": 0,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 8.558,
+  "longest_up_s": 0.254,
+  "up_frac_last5": 0.1128,
+  "still_up_at_end": false,
+  "wm_max": 28.274294914650316,
+  "u_max": 1.7040879581415447,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "tip300__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 1.52,
+  "up_frac_last5": 0.3864,
+  "still_up_at_end": false,
+  "wm_max": 24.374152511703322,
+  "u_max": 1.4732927014716979,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow0__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 0.0,
+   "frictionless": false,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.126,
+  "longest_up_s": 2.184,
+  "up_frac_last5": 0.5028,
+  "still_up_at_end": true,
+  "wm_max": 24.17956509324187,
+  "u_max": 1.3186549477276865,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 2.078,
+  "up_frac_last5": 0.5464,
+  "still_up_at_end": false,
+  "wm_max": 25.122342274470256,
+  "u_max": 1.458745093767994,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 1.258,
+  "up_frac_last5": 0.3604,
+  "still_up_at_end": false,
+  "wm_max": 24.731900446810737,
+  "u_max": 1.612556221572398,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "tip300_frictionless__mppi_lqr",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "frictionless": true,
+   "controller": "mppi+lqr",
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.3580000000000005,
+  "longest_up_s": 6.458,
+  "up_frac_last5": 1.0,
+  "still_up_at_end": true,
+  "wm_max": 25.87519167542374,
+  "u_max": 1.507272568764646,
+  "batch": "out2",
+  "batch_note": "LQR hand back only if shoulder > 15 deg"
+ },
+ {
+  "case": {
+   "name": "tip300__lqr_e2_R3",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "entry_deg": 2.0,
+   "entry_qd1": 0.4,
+   "R": 3.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 0.75,
+  "up_frac_last5": 0.3164,
+  "shoulder_up_last5": 0.4268,
+  "still_up_at_end": false,
+  "wm_max": 24.161872161542355,
+  "u_max": 1.4210675331227556,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300__lqr_e2_R300",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "entry_deg": 2.0,
+   "entry_qd1": 0.4,
+   "R": 300.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 0.856,
+  "up_frac_last5": 0.3708,
+  "shoulder_up_last5": 0.4744,
+  "still_up_at_end": false,
+  "wm_max": 24.40042697418903,
+  "u_max": 1.4810116186649678,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300__lqr_e4_R3",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "entry_deg": 4.0,
+   "entry_qd1": 1.0,
+   "R": 3.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 2.408,
+  "up_frac_last5": 0.5496,
+  "shoulder_up_last5": 0.6104,
+  "still_up_at_end": false,
+  "wm_max": 24.42501901309676,
+  "u_max": 1.5019762644906853,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300__lqr_e4_R300",
+   "tip_g": 300,
+   "elbow_frac": 1.0,
+   "controller": "mppi+lqr",
+   "entry_deg": 4.0,
+   "entry_qd1": 1.0,
+   "R": 300.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 9.762,
+  "longest_up_s": 1.4000000000000001,
+  "up_frac_last5": 0.3728,
+  "shoulder_up_last5": 0.516,
+  "still_up_at_end": false,
+  "wm_max": 24.358112604458928,
+  "u_max": 1.4870392972537583,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__lqr_e2_R3",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "entry_deg": 2.0,
+   "entry_qd1": 0.4,
+   "R": 3.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 2.886,
+  "up_frac_last5": 0.4848,
+  "shoulder_up_last5": 0.5748,
+  "still_up_at_end": false,
+  "wm_max": 24.132969616921958,
+  "u_max": 1.5010705032693457,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__lqr_e2_R300",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "entry_deg": 2.0,
+   "entry_qd1": 0.4,
+   "R": 300.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 1.858,
+  "up_frac_last5": 0.3108,
+  "shoulder_up_last5": 0.4464,
+  "still_up_at_end": false,
+  "wm_max": 24.298368391486694,
+  "u_max": 1.4718789167258959,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__lqr_e4_R3",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "entry_deg": 4.0,
+   "entry_qd1": 1.0,
+   "R": 3.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 0.756,
+  "up_frac_last5": 0.1512,
+  "shoulder_up_last5": 0.3224,
+  "still_up_at_end": false,
+  "wm_max": 25.019062442888277,
+  "u_max": 1.5063530664374034,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow50__lqr_e4_R300",
+   "tip_g": 300,
+   "elbow_frac": 0.5,
+   "controller": "mppi+lqr",
+   "entry_deg": 4.0,
+   "entry_qd1": 1.0,
+   "R": 300.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 6.816,
+  "longest_up_s": 1.844,
+  "up_frac_last5": 0.4568,
+  "shoulder_up_last5": 0.5328,
+  "still_up_at_end": false,
+  "wm_max": 25.063231677072547,
+  "u_max": 1.4650644253599845,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__lqr_e2_R3",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi+lqr",
+   "entry_deg": 2.0,
+   "entry_qd1": 0.4,
+   "R": 3.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 2.2880000000000003,
+  "up_frac_last5": 0.4392,
+  "shoulder_up_last5": 0.5128,
+  "still_up_at_end": false,
+  "wm_max": 24.762610450453472,
+  "u_max": 1.4940878243828224,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__lqr_e2_R300",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi+lqr",
+   "entry_deg": 2.0,
+   "entry_qd1": 0.4,
+   "R": 300.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 1.6440000000000001,
+  "up_frac_last5": 0.5252,
+  "shoulder_up_last5": 0.5832,
+  "still_up_at_end": true,
+  "wm_max": 24.534377250302825,
+  "u_max": 1.4785959690103199,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__lqr_e4_R3",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi+lqr",
+   "entry_deg": 4.0,
+   "entry_qd1": 1.0,
+   "R": 3.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 2.868,
+  "up_frac_last5": 0.6,
+  "shoulder_up_last5": 0.6464,
+  "still_up_at_end": false,
+  "wm_max": 24.712551523597597,
+  "u_max": 1.4803931704381021,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ },
+ {
+  "case": {
+   "name": "tip300_elbow70__lqr_e4_R300",
+   "tip_g": 300,
+   "elbow_frac": 0.7,
+   "controller": "mppi+lqr",
+   "entry_deg": 4.0,
+   "entry_qd1": 1.0,
+   "R": 300.0,
+   "seed": 0,
+   "duration": 15.0
+  },
+  "t_first_up": 5.816,
+  "longest_up_s": 0.516,
+  "up_frac_last5": 0.2096,
+  "shoulder_up_last5": 0.3456,
+  "still_up_at_end": true,
+  "wm_max": 23.27144084912603,
+  "u_max": 1.411508595733133,
+  "batch": "out3",
+  "batch_note": "LQR entry/gain sweep"
+ }
+]

@@ -77,3 +77,6 @@ docs/literature-pdfs/_*.json
 # Claude Code: personal settings stay local; shared skills, rules and settings.json are tracked
 .claude/settings.local.json
 !reports/hardware_characterization_2026-11-18/plots/
+!reports/simulation_balance_2026-11-18/
+!reports/simulation_balance_2026-11-18/**
+!reports/simulation_balance_2026-11-18/**/*.png
