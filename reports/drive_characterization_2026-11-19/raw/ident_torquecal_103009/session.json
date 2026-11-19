@@ -1,0 +1,91 @@
+{
+  "test": "torque_cal",
+  "direction": 1,
+  "radius_m": 0.2,
+  "hold_s": 4.0,
+  "levels": [
+    50,
+    100,
+    150,
+    200,
+    300,
+    400,
+    500,
+    600,
+    800,
+    1000
+  ],
+  "repeat": 1,
+  "entries": [
+    {
+      "rep": 0,
+      "iq_cmd": 50,
+      "run_dir": "level_r0_+0050",
+      "aborted": null,
+      "scale_kg": 0.05
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 100,
+      "run_dir": "level_r0_+0100",
+      "aborted": null,
+      "scale_kg": 0.115
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 150,
+      "run_dir": "level_r0_+0150",
+      "aborted": null,
+      "scale_kg": 0.2
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 200,
+      "run_dir": "level_r0_+0200",
+      "aborted": null,
+      "scale_kg": 0.28
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 300,
+      "run_dir": "level_r0_+0300",
+      "aborted": null,
+      "scale_kg": 0.435
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 400,
+      "run_dir": "level_r0_+0400",
+      "aborted": null,
+      "scale_kg": 0.575
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 500,
+      "run_dir": "level_r0_+0500",
+      "aborted": null,
+      "scale_kg": 0.715
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 600,
+      "run_dir": "level_r0_+0600",
+      "aborted": null,
+      "scale_kg": 0.855
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 800,
+      "run_dir": "level_r0_+0800",
+      "aborted": null,
+      "scale_kg": 1.14
+    },
+    {
+      "rep": 0,
+      "iq_cmd": 1000,
+      "run_dir": "level_r0_+1000",
+      "aborted": null,
+      "scale_kg": 1.42
+    }
+  ]
+}

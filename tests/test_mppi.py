@@ -428,7 +428,7 @@ def test_cuda_rollout_matches_numpy_cost_all_tasks(task: str) -> None:
     dyn = replace(AcrobatDynamics.from_plant(plant), fc1=0.02, motor_damping=0.002, motor_coulomb=0.03)
     assert dyn.fc1 > 0.0 and dyn.b2 > 0.0 and dyn.motor_coulomb > 0.0
     # velocity-strengthening friction and the voltage limit (controls of ~1 N*m hit it)
-    assert dyn.fs2 != 0.0 and dyn.fsm != 0.0 and dyn.stall_torque > 0.0
+    assert dyn.fs2 != 0.0 and dyn.fsm != 0.0 and len(dyn.ts_speed) >= 2
     dt = plant.effects.timestep_s
     stage_scale = 0.1
     cuda = CudaRollout(dyn, task, cfg["costs"], stage_scale=stage_scale)

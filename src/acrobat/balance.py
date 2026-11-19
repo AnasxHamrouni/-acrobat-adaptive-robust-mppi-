@@ -58,7 +58,7 @@ def linearize_upright(dyn: AcrobatDynamics, *, frictionless: bool = True, h: flo
     d = dyn
     if frictionless:
         d = replace(dyn, b1=0.0, b2=0.0, fc1=0.0, fc2=0.0, motor_damping=0.0, motor_coulomb=0.0, fs2=0.0, fsm=0.0)
-    d = replace(d, stall_torque=0.0)
+    d = replace(d, ts_speed=(), ts_torque=())
 
     def f(x: Array, u: float) -> Array:
         return np.concatenate((x[2:], d.accelerations(x[:2], x[2:], u)))

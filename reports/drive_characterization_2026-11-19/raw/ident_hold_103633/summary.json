@@ -1,0 +1,139 @@
+{
+  "mode": "hold",
+  "aborted": null,
+  "stop_error": null,
+  "ok": true,
+  "rate_hz": 200.0,
+  "command_rows": 8200,
+  "encoder_rows": 42851,
+  "rest_counts": {
+    "shoulder": 311336,
+    "elbow": 425852
+  },
+  "zero_source": "saved hanging zero",
+  "start_pose_deg": {
+    "q1": 0.703125,
+    "q2": 72695.36865234375
+  },
+  "sign": [
+    1,
+    1
+  ],
+  "limits": {
+    "shoulder_deg": 9.0,
+    "tilt_deg": Infinity,
+    "speed_rad_s": 40.0,
+    "stale_ms": 150.0,
+    "rest_ptp_deg": 0.5,
+    "vbus_max_v": 27.0,
+    "vbus_every_ticks": 10,
+    "link2_motion_deg": Infinity
+  },
+  "segments": [
+    {
+      "t0": 0.0,
+      "t1": 1.0,
+      "iq": 0,
+      "label": "lead"
+    },
+    {
+      "t0": 1.0,
+      "t1": 2.0,
+      "iq": 450,
+      "label": "hold+450"
+    },
+    {
+      "t0": 2.0,
+      "t1": 6.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 6.0,
+      "t1": 7.0,
+      "iq": -450,
+      "label": "hold-450"
+    },
+    {
+      "t0": 7.0,
+      "t1": 11.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 11.0,
+      "t1": 12.0,
+      "iq": 600,
+      "label": "hold+600"
+    },
+    {
+      "t0": 12.0,
+      "t1": 16.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 16.0,
+      "t1": 17.0,
+      "iq": -600,
+      "label": "hold-600"
+    },
+    {
+      "t0": 17.0,
+      "t1": 21.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 21.0,
+      "t1": 22.0,
+      "iq": 800,
+      "label": "hold+800"
+    },
+    {
+      "t0": 22.0,
+      "t1": 26.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 26.0,
+      "t1": 27.0,
+      "iq": -800,
+      "label": "hold-800"
+    },
+    {
+      "t0": 27.0,
+      "t1": 31.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 31.0,
+      "t1": 32.0,
+      "iq": 1000,
+      "label": "hold+1000"
+    },
+    {
+      "t0": 32.0,
+      "t1": 36.0,
+      "iq": 0,
+      "label": "rest"
+    },
+    {
+      "t0": 36.0,
+      "t1": 37.0,
+      "iq": -1000,
+      "label": "hold-1000"
+    },
+    {
+      "t0": 37.0,
+      "t1": 41.0,
+      "iq": 0,
+      "label": "rest"
+    }
+  ],
+  "probe_cap_abs_iq": 1024,
+  "vbus_max_seen_v": 24.3,
+  "finished_utc": "2026-11-19T07:37:17.233128+00:00"
+}

@@ -23,20 +23,20 @@
       <body name="link1" pos="0 0 0">
         <inertial pos="0.1504 0.0 -0.0009"
                   mass="1.317"
-                  fullinertia="0.00389833333333 0.0258264583333 0.02339 0 -0.000162430555556 0"/>
+                  fullinertia="0.00399166666667 0.0264447916667 0.02395 0 -0.000166319444444 0"/>
         <joint name="shoulder" type="hinge" axis="0 0 1" limited="false"
-               damping="0.0121" frictionloss="0"/>
+               damping="0.0056" frictionloss="0"/>
         <geom name="link1_visual" type="mesh" mesh="link1"
               rgba="0.55 0.58 0.62 1" contype="0" conaffinity="0"/>
         <geom name="link1_collision" type="capsule" fromto="0 0 0 0.335 0 0" size="0.02"
               group="3" rgba="0.2 0.4 0.8 0"/>
 
         <body name="link2" pos="0.335 0 0">
-          <inertial pos="0.0313 0.0 -0.008"
+          <inertial pos="0.0329 0.0 -0.008"
                     mass="0.5"
-                    fullinertia="8.75e-05 0.0014875 0.0014 0 0.000175 0"/>
+                    fullinertia="0.000101875 0.00173187326812 0.00163 0 0.00020375 0"/>
           <joint name="elbow" type="hinge" axis="0 0 1"
-                 damping="0.0046" frictionloss="0.0735"/>
+                 damping="0.00537" frictionloss="0.0881"/>
           <geom name="link2_visual" type="mesh" mesh="link2"
                 rgba="0.75 0.55 0.35 1" contype="0" conaffinity="0"/>
           <geom name="link2_collision" type="capsule" fromto="0 0 0 0.2 0 0" size="0.015"
@@ -48,13 +48,13 @@
   </worldbody>
 
   <tendon>
-    <fixed name="drive" armature="0.00055" damping="0.0004" frictionloss="0.0499">
+    <fixed name="drive" armature="0.00055" damping="0.00126" frictionloss="0.0621">
       <joint joint="shoulder" coef="1"/>
       <joint joint="elbow" coef="1"/>
     </fixed>
   </tendon>
 
   <actuator>
-    <motor name="drive_motor" tendon="drive" gear="1" ctrlrange="-3.5 3.5" ctrllimited="true"/>
+    <motor name="drive_motor" tendon="drive" gear="1" ctrlrange="-2.8672 2.8672" ctrllimited="true"/>
   </actuator>
 </mujoco>

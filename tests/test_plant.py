@@ -29,7 +29,7 @@ def test_load_plant_masses_and_lengths(tmp_path: Path) -> None:
     assert plant.link2.mass_scale_kg == pytest.approx(0.500)
     assert plant.link1.com_m == pytest.approx((0.1504, 0.0, -0.0009))
     assert plant.link2.com_m == pytest.approx((0.0607, 0.0, -0.008))
-    assert plant.tau_max_nm == 3.5
+    assert plant.tau_max_nm == pytest.approx(1024 * 0.0028)  # software cap x measured k
     assert plant.effects.delay_s == pytest.approx(0.004)
     assert plant.effects.encoder.counts_per_rev == 16384
     assert plant.gravity_world_m_s2 == (9.81, 0.0, 0.0)
@@ -84,13 +84,14 @@ def test_identified_link_values_override_cad() -> None:
 
 
 def test_mjcf_contains_explicit_inertial_and_joint_to_joint() -> None:
-    xml = render_mjcf(load_plant(PLANT))
+    plant = load_plant(PLANT)
+    xml = render_mjcf(plant)
     assert 'axis="0 0 1"' in xml
     assert "fullinertia=" in xml
     assert 'pos="0.335 0 0"' in xml
     assert 'fromto="0 0 0 0.335 0 0"' in xml
     assert 'fromto="0 0 0 0.2 0 0"' in xml
-    assert 'ctrlrange="-3.5 3.5"' in xml
+    assert f'ctrlrange="-{plant.tau_max_nm} {plant.tau_max_nm}"' in xml
     assert "link1-shoulder-joint.stl" in xml
     assert "link2-elbow-joint.stl" in xml
     assert 'gravity="0.0 0.0 -9.81"' in xml

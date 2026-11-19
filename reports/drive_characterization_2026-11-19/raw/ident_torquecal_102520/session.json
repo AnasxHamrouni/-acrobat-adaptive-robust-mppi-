@@ -1,0 +1,19 @@
+{
+  "test": "torque_cal",
+  "direction": -1,
+  "radius_m": 0.2,
+  "hold_s": 4.0,
+  "levels": [
+    1000
+  ],
+  "repeat": 1,
+  "entries": [
+    {
+      "rep": 0,
+      "iq_cmd": -1000,
+      "run_dir": "level_r0_-1000",
+      "aborted": null,
+      "scale_kg": 2.08
+    }
+  ]
+}

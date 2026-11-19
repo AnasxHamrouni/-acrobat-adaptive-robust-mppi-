@@ -83,3 +83,7 @@ docs/literature-pdfs/_*.json
 !reports/baselines_2026-11-18/
 !reports/baselines_2026-11-18/**
 !reports/baselines_2026-11-18/**/*.png
+!reports/drive_characterization_2026-11-19/
+!reports/drive_characterization_2026-11-19/**
+!reports/drive_characterization_2026-11-19/**/*.png
+!reports/drive_characterization_2026-11-19/**/*.csv

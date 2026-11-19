@@ -91,14 +91,14 @@ def test_energy_conserved_rk4(plant) -> None:
 
 
 def test_saturation_and_gain(dyn, plant) -> None:
-    assert float(dyn.apply_input(10.0)) == pytest.approx(3.5)
-    assert float(dyn.apply_input(-10.0)) == pytest.approx(-3.5)
+    assert float(dyn.apply_input(10.0)) == pytest.approx(plant.tau_max_nm)
+    assert float(dyn.apply_input(-10.0)) == pytest.approx(-plant.tau_max_nm)
     from dataclasses import replace
 
     scaled = AcrobatDynamics.from_plant(
         replace(plant, effects=replace(plant.effects, torque_gain=0.5))
     )
-    assert float(scaled.apply_input(3.5)) == pytest.approx(1.75)
+    assert float(scaled.apply_input(2.0)) == pytest.approx(1.0)
 
 
 def test_rollout_batch_shapes(dyn, plant) -> None:
@@ -130,7 +130,7 @@ def test_delay_fifo() -> None:
 def test_planar_env_delay_and_clip(plant) -> None:
     from dataclasses import replace as _replace
 
-    plant = _replace(plant, stall_torque_nm=0.0)  # clip only; the voltage limit has its own tests
+    plant = _replace(plant, torque_speed_rad_s=(), torque_speed_nm=())  # clip only; the table has its own tests
     env = PlanarAcrobatEnv(plant, delay=True, encoder_noise=False, seed=0)
     env.reset()
     first = env.step(10.0)
@@ -143,32 +143,34 @@ def test_planar_env_delay_and_clip(plant) -> None:
     assert abs(after.u_applied) <= plant.tau_max_nm + 1e-12
 
 
-def test_voltage_limit_follows_motor_speed(dyn) -> None:
-    """Driving along the motor-shaft motion the torque falls with speed; braking gets more."""
-    assert dyn.stall_torque > 0.0 and dyn.back_emf > 0.0
-    w = 12.0
+def test_torque_speed_table_limits_torque_along_the_motion(dyn) -> None:
+    """Along the motor-shaft motion the torque follows the measured table; braking gets tau_max."""
+    assert len(dyn.ts_speed) >= 2 and dyn.ts_torque[0] == pytest.approx(dyn.tau_max)
+    w = 20.0
     qd = np.array([0.0, w])  # link 1 still: motor-shaft speed = w (1:1 remote drive)
-    drive = float(dyn.apply_input(10.0, qd))
-    brake = float(dyn.apply_input(-10.0, qd))
-    assert drive == pytest.approx(dyn.stall_torque - dyn.back_emf * w)
-    assert brake == pytest.approx(-min(dyn.stall_torque + dyn.back_emf * w, dyn.tau_max))
-    # no speed given: plain clip, as before
-    assert float(dyn.apply_input(10.0)) == pytest.approx(dyn.tau_max)
-    # beyond the no-load speed the drive cannot push along the motion at all
-    assert float(dyn.apply_input(10.0, np.array([0.0, 40.0]))) < 0.0
+    lim = float(np.interp(w, dyn.ts_speed, dyn.ts_torque))
+    assert float(dyn.apply_input(10.0, qd)) == pytest.approx(lim)
+    assert float(dyn.apply_input(-10.0, qd)) == pytest.approx(-dyn.tau_max)
+    assert float(dyn.apply_input(-10.0, -qd)) == pytest.approx(-lim)
+    assert float(dyn.apply_input(10.0)) == pytest.approx(dyn.tau_max)   # no speed: plain clip
+    assert float(dyn.apply_input(10.0, np.array([0.0, 40.0]))) == pytest.approx(0.0)  # past the table
 
 
 def test_clamped_top_speed_matches_rig(plant) -> None:
-    """Link 1 clamped, full command: link 2 settles near the measured 27.4-28.7 rad/s."""
+    """Link 1 clamped, full command: link 2 settles near the measured top speed."""
     from dataclasses import replace as _replace
 
     dyn = AcrobatDynamics.from_plant(plant)
     big = _replace(dyn, m1=1e6, izz1=1e6)  # clamp link 1 by making it immovable
     x = np.array([0.0, 0.0, 0.0, 0.0])
+    speeds = []
     for _ in range(3000):  # 6 s
         u = big.apply_input(1.0, x[2:])
         x = big.step(x, u, plant.effects.timestep_s)
-    assert 26.5 < x[3] < 29.5
+        speeds.append(x[3])
+    # link 2's weight makes the speed oscillate on the steep part of the limit: use the mean
+    # over the last second (measured: median 28.6 rad/s, peaks 29.8-30.0, 19 Nov)
+    assert 27.5 < float(np.mean(speeds[-500:])) < 30.5
 
 
 def test_stribeck_scaled_with_sampled_coulomb(plant) -> None:

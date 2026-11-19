@@ -71,23 +71,27 @@ effects:
   delay_s: 0.004
   torque_gain: 1.0
   belt_efficiency: 1.0
-  damping_shoulder_nms_rad: 0.0121     # [0.0137]
-  damping_elbow_nms_rad: 0.0046
+  # 19 Nov 2026: refit of the two-day data (velocity-strengthening model) with the torque
+  # scale fixed by the static scale calibration (k = 0.0028, see actuator) and shoulder
+  # Coulomb fixed at 0. Previous (14 Nov fit, k = 0.00223): b1 0.0121, b2 0.0046,
+  # fc2 0.0735, fs2 -0.052, bm 0.0004, fcm 0.0499, fsm -0.028.
+  damping_shoulder_nms_rad: 0.0056
+  damping_elbow_nms_rad: 0.00537
   coulomb_shoulder_nm: 0.0
-  coulomb_elbow_nm: 0.0735
+  coulomb_elbow_nm: 0.0881
   coulomb_tanh_eps_rad_s: 0.05
   # Velocity-strengthening term f_s * exp(-(v/v_s)^2) * tanh(v/0.05), added to the elbow
   # (v = q2') and motor-shaft (v = q1' + q2') friction. Low-speed level fc + fs. The fit used
   # tanh(v/0.02), which made friction negative below ~0.03 rad/s; 0.05 (the Coulomb smoothing)
   # keeps it passive with identical held-out prediction.
-  stribeck_elbow_nm: -0.052
-  stribeck_motor_nm: -0.028
+  stribeck_elbow_nm: -0.0739
+  stribeck_motor_nm: -0.0358
   stribeck_speed_rad_s: 1.6
   backlash_rad: 0.0
   # Drag on the motor shaft, acting on its speed relative to the stator
   # (q1 + q2 for a remote drive). Velocity-strengthening fit, drive powered.
-  damping_motor_nms_rad: 0.0004
-  coulomb_motor_nm: 0.0499
+  damping_motor_nms_rad: 0.00126
+  coulomb_motor_nm: 0.0621
   encoder:
     counts_per_rev: 16384
     noise_std_counts: 1.5
@@ -95,34 +99,36 @@ effects:
 
 actuator:
   joint: elbow
-  tau_max_nm: 3.5
-  tau_max_source: MS12025 V3 datasheet nominal (1.5 A, 24 V); unmeasured on hardware
+  # Software command cap 1024 counts x k. The drive delivers it at standstill in both
+  # directions (scale calibration 19 Nov 2026: measured/commanded current 1.000 up to 1000).
+  tau_max_nm: 2.8672
+  tau_max_source: 1024-count software cap x k = 0.0028 N*m/count (measured 19 Nov 2026)
   tau_stall_nm: 5.0
   tau_stall_note: Datasheet stall at 8.1 A; not reachable on the 24 V / 2 A bench PSU
   delay_mean_s: 0.004
   delay_robust_s: 0.006
   delay_source: Mounted current-step test 14 Nov 2026, 0xA1 to motion onset, median 3.9 ms (2.5-5.7, n=10)
-  # Torque scale from current counts (0xA1) to N*m at the joint. Two-day fit (14 + 18 Nov
-  # 2026); 14 Nov alone 0.00213, 18 Nov alone 0.00239. k, p2, p3, p5 and the friction
-  # terms move together between days (a weakly identified common scale, ~+-7%) with
-  # equal held-out prediction, so treat k as uncertain by about +-8%.
-  torque_per_count_nm: 0.00223         # [0.00214]
-  # Measured top speed of the motor shaft (q1 + q2), link 1 clamped, 24 V LRS-350-24:
-  # 18 Nov +28.7 / -27.4 rad/s at ~100 counts for every command from 100 to 300
-  # (14 Nov: +28.2 / -26.4 at ~125 / ~143 counts). The datasheet 96 rpm (10 rad/s) is wrong.
-  # Informational; the simulator limits speed through voltage_limit below.
-  speed_max_rad_s: 27.4
-  # Supply-voltage (back-EMF) limit on the motor torque, enforced by the simulator and the
-  # GPU kernel: tau_m in [-stall - k_e*w, stall - k_e*w], w = motor-shaft speed. From the
-  # spin-up at 300 counts (18 Nov, link 1 clamped): deliverable current 436 - 11.6*|w|
-  # counts, times k = 0.00223. Measured from 12 to 29 rad/s; below 12 rad/s it is a
-  # straight-line (DC motor) extrapolation: stall ~0.97 N*m, no-load speed 37.5 rad/s.
-  # With the identified friction the model's top speed is 27.4 rad/s (measured 27.4-28.7).
-  voltage_limit:
-    stall_torque_nm: 0.972
-    back_emf_nms_rad: 0.0259
-    source: reports/hardware_characterization_2026-11-18 (ident_hold_120532 spin-up)
-    status: identified above 12 rad/s, extrapolated below
+  # Torque per current count (0xA1) at link 2, measured statically 19 Nov 2026: link 1 clamped,
+  # link 2 tied by a horizontal string to a spring scale at r = 0.20 m, 50-1000 counts:
+  # +0.00283 / -0.00280 (repeat), both 0.00277 (R2 0.9986); static friction ~0.13 N*m.
+  # The dynamic identification gave 0.00223-0.00237 but cannot fix the absolute torque scale
+  # on this robot (the motor torque reaches link 1 only through the weak coupling); refitting
+  # it with k = 0.0028 is as good or better. reports/drive_characterization_2026-11-19.
+  torque_per_count_nm: 0.0028          # [identification 0.00223]
+  # Top speed of the motor shaft (q1 + q2), link 1 clamped, 24 V: 29.8-30.0 rad/s (19 Nov,
+  # commands 450-1000). Informational; the simulator limits speed through the table below.
+  speed_max_rad_s: 30.0
+  # Measured torque-speed limit (spin-ups at 450-1000 counts, link 1 clamped, 19 Nov 2026):
+  # largest current the drive delivers ALONG the motion at each motor-shaft speed, converted
+  # with torque_per_count_nm. Up to 10 rad/s: measured current while accelerating (full command
+  # at standstill, ~800-850 counts at a 1000 command; the drive's current loop lags slightly).
+  # Above: fitted so simulated spin-ups (link 1 clamped) match the measured speed-time curves
+  # (times to 24-27 rad/s within ~10-20 ms, top speed 29.3 vs 28.6 rad/s); the 200 Hz current
+  # readings undersample this fast part. Braking against the motion is limited only by tau_max_nm.
+  torque_speed_limit:
+    speed_rad_s:    [0.0, 6.5, 10.0, 14.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0]
+    current_counts: [1024, 840, 790, 684, 515, 382, 323, 200, 77, 0]
+    source: data/rig_2026-11-19 ident_hold_103532, ident_hold_103633; ident_torquecal_103009, _104723
   delay_in_mjcf: false
   # Rotor spins at q1 + n·q2 in both drive modes. Datasheet: 5500 g·cm² = 5.5e-4 kg·m²
   # (docs/ms12025-v3-datasheet.md); pulleys not included. Set with the remote-drive switch.
@@ -156,7 +162,7 @@ visual:
     euler_xyz_rad: [0.0, 0.0, 0.0]
 
 open_items:
-  - "velocity-strengthening friction and the voltage (torque-speed) limit in the simulator and kernel since 18 Nov; the limit below 12 rad/s is extrapolated (a standstill current test above 436 counts would check it)"
+  - "torque per count and the torque-speed limit measured 19 Nov (scale calibration, spin-ups); the identification refitted with that k; the velocity-strengthening friction in the simulator and kernel"
   - "link inertials - link-1 planar izz and link-2 CoM and izz identified 14 Nov (see the identified blocks); CAD kept for reference"
   - belt efficiency and backlash (unidentified)
   - command delay buffer in the control loop (FIFO in sim_env, not a MuJoCo filter)
@@ -179,12 +185,12 @@ uncertainty:
   # The velocity-strengthening terms are scaled with the drawn Coulomb level (same shape).
   # Widened 18 Nov so the nominal velocity-strengthening values sit inside and the ~15% lower
   # friction measured above 16 rad/s (clamped staircase) is covered.
-  damping_shoulder_nms_rad: {low: 0.008, high: 0.018, status: identified}   # 0.0121-0.0163
+  damping_shoulder_nms_rad: {low: 0.004, high: 0.016, status: identified}   # fits 0.0056-0.0163
   coulomb_shoulder_nm: {low: 0.0, high: 0.04, status: unidentified}        # not identifiable (~1% of shoulder torque)
   damping_elbow_nms_rad: {low: 0.003, high: 0.009, status: identified}      # fits 0.0044-0.0088; staircase ~0.0036
-  coulomb_elbow_nm: {low: 0.03, high: 0.085, status: identified}            # fits 0.033-0.074
+  coulomb_elbow_nm: {low: 0.04, high: 0.11, status: identified}             # fits 0.033-0.088 (k = 0.0028: 0.088)
   damping_motor_nms_rad: {low: 0.0002, high: 0.0015, status: identified}    # fits 0.0004-0.0014
-  coulomb_motor_nm: {low: 0.029, high: 0.058, status: identified}           # fits 0.029-0.053
+  coulomb_motor_nm: {low: 0.035, high: 0.08, status: identified}            # fits 0.029-0.062 (k = 0.0028: 0.062)
   delay_s: {low: 0.002, high: 0.008, status: identified}
   # Multiplies torque_per_count_nm: k is 0.00213-0.00239 between days (a weakly
   # identified common scale shared with p2, p3, p5 and friction).
@@ -205,7 +211,7 @@ link1:
   # 18 Nov gave 3.64-3.70, within its error). CAD planar izz was 0.0182.
   identified:
     apply: true
-    izz_com_kgm2: 0.02339               # [0.02346]
+    izz_com_kgm2: 0.02395               # 19 Nov refit at k = 0.0028 [two-day 0.02339]
   # Moments at CoM, aligned with shoulder-joint (SW "Lxx…Lzz").
   inertia_com_cad:
     ixx: 0.0024
@@ -219,13 +225,13 @@ link1:
     scale: 1.2633093525179855
     com_m: [0.1504, 0.0, -0.0009]
     inertia_com:
-      ixx: 0.00389833
-      iyy: 0.0258265
-      izz: 0.02339
-      ixy: 0.0
-      ixz: -0.000162431
-      iyz: 0.0
-    i_planar_izz: 0.02339
+      ixx: 0.00399167
+      iyy: 0.0264448
+      izz: 0.02395
+      ixy: 0
+      ixz: -0.000166319
+      iyz: 0
+    i_planar_izz: 0.02395
 
 link2:
   name: link2
@@ -239,8 +245,10 @@ link2:
   # CAD CoM (6.07 cm) is wrong, likely because the elbow pulley sits on the axis.
   identified:
     apply: true
-    com_x_m: 0.0313                     # [0.0299]
-    izz_com_kgm2: 0.00140               # [0.00130]
+    # 19 Nov refit at k = 0.0028: lc2 from p3 (3.29 cm) predicts held-out motion best (link 2 at
+    # 0.8 s: 8.8 / 13.8 deg vs 10.4 / 15.1 with lc2 from p5 = 2.77 cm); implied g*m2*lc2 = 0.161 N*m.
+    com_x_m: 0.0329                     # [two-day 0.0313]
+    izz_com_kgm2: 0.00163               # [two-day 0.00140]
   inertia_com_cad:
     ixx: 0.0001
     iyy: 0.0017
@@ -251,12 +259,12 @@ link2:
   used:
     mass_kg: 0.5
     scale: 1.7018379850238257
-    com_m: [0.0313, 0.0, -0.008]
+    com_m: [0.0329, 0.0, -0.008]
     inertia_com:
-      ixx: 8.75e-05
-      iyy: 0.0014875
-      izz: 0.0014
-      ixy: 0.0
-      ixz: 0.000175
-      iyz: 0.0
-    i_planar_izz: 0.0014
+      ixx: 0.000101875
+      iyy: 0.00173188
+      izz: 0.00163
+      ixy: 0
+      ixz: 0.00020375
+      iyz: 0
+    i_planar_izz: 0.00163

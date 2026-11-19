@@ -50,7 +50,7 @@ def _ideal_plant():
     e = p.effects
     eff = replace(e, damping_shoulder_nms_rad=0.0, damping_elbow_nms_rad=0.0, coulomb_elbow_nm=0.0, stribeck_elbow_nm=0.0,
                   damping_motor_nms_rad=0.0, coulomb_motor_nm=0.0, stribeck_motor_nm=0.0)
-    return replace(p, effects=eff, stall_torque_nm=0.0, tau_max_nm=100.0)
+    return replace(p, effects=eff, torque_speed_rad_s=(), torque_speed_nm=(), tau_max_nm=100.0)
 
 
 def test_energy_matches_the_model_energy() -> None:

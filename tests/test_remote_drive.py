@@ -55,7 +55,7 @@ def _states(n: int = 16, seed: int = 3):
 def test_yaml_is_remote_drive(plant) -> None:
     assert plant.drive == "remote"
     assert plant.rotor_inertia_kgm2 == pytest.approx(ROTOR)
-    assert plant.effects.damping_motor_nms_rad == pytest.approx(0.0004)
+    assert plant.effects.damping_motor_nms_rad == pytest.approx(0.00126)
     dyn = AcrobatDynamics.from_plant(plant)
     assert dyn.input_vector == pytest.approx([1.0, 1.0])
     assert '<motor name="drive_motor" tendon="drive"' in render_mjcf(plant)
@@ -152,7 +152,7 @@ def test_invalid_drive_rejected(plant, tmp_path: Path) -> None:
 def test_yaml_switch_to_remote(tmp_path: Path) -> None:
     text = (
         PLANT.read_text(encoding="utf-8")
-        .replace("damping_motor_nms_rad: 0.0004", "damping_motor_nms_rad: 0.002")
+        .replace("damping_motor_nms_rad: 0.00126", "damping_motor_nms_rad: 0.002")
     )
     path = tmp_path / "plant.yaml"
     path.write_text(text, encoding="utf-8")

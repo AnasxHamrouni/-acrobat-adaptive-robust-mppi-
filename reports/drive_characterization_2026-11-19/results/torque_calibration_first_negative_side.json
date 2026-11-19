@@ -1,0 +1,364 @@
+{
+  "params": {
+    "p5_nm": 0.118,
+    "k_ref_nm_per_count": 0.00223,
+    "window_s": 2.0
+  },
+  "points": [
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -50,
+      "i_meas": -50.53366583541147,
+      "i_meas_std": 2.622459826042497,
+      "tracking": 1.0106733167082294,
+      "scale_kg": 0.05,
+      "phi_deg": 72724.0649607885,
+      "torque_nm": -0.08948849317044691,
+      "k_point": 0.0017708688196481056
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -100,
+      "i_meas": -100.355,
+      "i_meas_std": 3.064143436590396,
+      "tracking": 1.00355,
+      "scale_kg": 0.14,
+      "phi_deg": 72723.71339388542,
+      "torque_nm": -0.2664609716165667,
+      "k_point": 0.00265518381362729
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -150,
+      "i_meas": -150.25935162094763,
+      "i_meas_std": 3.0478427150223535,
+      "tracking": 1.0017290108063175,
+      "scale_kg": 0.235,
+      "phi_deg": 72723.5781061192,
+      "torque_nm": -0.4528069332351357,
+      "k_point": 0.0030135025098298775
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -200,
+      "i_meas": -200.15,
+      "i_meas_std": 3.1132780152116193,
+      "tracking": 1.00075,
+      "scale_kg": 0.345,
+      "phi_deg": 72723.44420155423,
+      "torque_nm": -0.6685783641900832,
+      "k_point": 0.003340386531052127
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -300,
+      "i_meas": -300.3275,
+      "i_meas_std": 3.0838683094451356,
+      "tracking": 1.0010916666666667,
+      "scale_kg": 0.575,
+      "phi_deg": 72723.22998939364,
+      "torque_nm": -1.119709228634804,
+      "k_point": 0.003728294041121123
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -400,
+      "i_meas": -400.2219451371571,
+      "i_meas_std": 3.1808525037097604,
+      "tracking": 1.0005548628428926,
+      "scale_kg": 0.815,
+      "phi_deg": 72723.02682984718,
+      "torque_nm": -1.590568399760533,
+      "k_point": 0.003974215854693928
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -500,
+      "i_meas": -500.7655860349127,
+      "i_meas_std": 3.5212093703201477,
+      "tracking": 1.0015311720698254,
+      "scale_kg": 1.01,
+      "phi_deg": 72722.80967927148,
+      "torque_nm": -1.9734536531253168,
+      "k_point": 0.003940873151350561
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -600,
+      "i_meas": -600.5025,
+      "i_meas_std": 3.9089632576937845,
+      "tracking": 1.0008375,
+      "scale_kg": 1.22,
+      "phi_deg": 72722.5810055422,
+      "torque_nm": -2.3858980264380016,
+      "k_point": 0.003973169181540462
+    },
+    {
+      "session": "ident_torquecal_101121",
+      "rep": 0,
+      "iq_cmd": -800,
+      "i_meas": -800.27,
+      "i_meas_std": 2.9651475511346823,
+      "tracking": 1.0003374999999999,
+      "scale_kg": 1.59,
+      "phi_deg": 72722.16907108961,
+      "torque_nm": -3.112878689040257,
+      "k_point": 0.003889785558674269
+    },
+    {
+      "session": "ident_torquecal_102520",
+      "rep": 0,
+      "iq_cmd": -1000,
+      "i_meas": -1000.48,
+      "i_meas_std": 3.3518054836162556,
+      "tracking": 1.00048,
+      "scale_kg": 2.08,
+      "phi_deg": 72723.55204037593,
+      "torque_nm": -4.06580952067006,
+      "k_point": 0.004063858868413222
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 50,
+      "i_meas": 50.1175,
+      "i_meas_std": 1.560030047787542,
+      "tracking": 1.00235,
+      "scale_kg": 0.05,
+      "phi_deg": 72722.96785031618,
+      "torque_nm": 0.10407794350851633,
+      "k_point": 0.0020766786752834106
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 100,
+      "i_meas": 100.315,
+      "i_meas_std": 2.2069832350971765,
+      "tracking": 1.00315,
+      "scale_kg": 0.115,
+      "phi_deg": 72723.49360727519,
+      "torque_nm": 0.23240127646407321,
+      "k_point": 0.002316715112037813
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 150,
+      "i_meas": 150.13715710723193,
+      "i_meas_std": 2.282677016542416,
+      "tracking": 1.0009143807148795,
+      "scale_kg": 0.2,
+      "phi_deg": 72723.80101127723,
+      "torque_nm": 0.3993592354709282,
+      "k_point": 0.002659962684558462
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 200,
+      "i_meas": 200.35,
+      "i_meas_std": 2.56661255354212,
+      "tracking": 1.00175,
+      "scale_kg": 0.28,
+      "phi_deg": 72723.99654461436,
+      "torque_nm": 0.556248261631425,
+      "k_point": 0.0027763826385396807
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 300,
+      "i_meas": 300.375,
+      "i_meas_std": 2.8300839210171844,
+      "tracking": 1.00125,
+      "scale_kg": 0.435,
+      "phi_deg": 72724.33198891483,
+      "torque_nm": 0.8599449194609355,
+      "k_point": 0.0028629044343268764
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 400,
+      "i_meas": 400.3092269326683,
+      "i_meas_std": 3.3557394390678676,
+      "tracking": 1.0007730673316708,
+      "scale_kg": 0.575,
+      "phi_deg": 72724.50239206121,
+      "torque_nm": 1.1339316782088271,
+      "k_point": 0.002832639374559192
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 500,
+      "i_meas": 500.1825,
+      "i_meas_std": 2.8695284891424233,
+      "tracking": 1.000365,
+      "scale_kg": 0.715,
+      "phi_deg": 72724.75127656451,
+      "torque_nm": 1.4077833838420224,
+      "k_point": 0.0028145394607808597
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 600,
+      "i_meas": 600.4114713216958,
+      "i_meas_std": 3.6069713713330827,
+      "tracking": 1.0006857855361597,
+      "scale_kg": 0.855,
+      "phi_deg": 72724.98656268754,
+      "torque_nm": 1.6814176194079293,
+      "k_point": 0.0028004421962601693
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 800,
+      "i_meas": 800.4613466334165,
+      "i_meas_std": 3.770091935092203,
+      "tracking": 1.0005766832917706,
+      "scale_kg": 1.14,
+      "phi_deg": 72725.34283813208,
+      "torque_nm": 2.237949998718315,
+      "k_point": 0.0027958251927225394
+    },
+    {
+      "session": "ident_torquecal_103009",
+      "rep": 0,
+      "iq_cmd": 1000,
+      "i_meas": 999.9725685785536,
+      "i_meas_std": 3.311243693676583,
+      "tracking": 0.9999725685785535,
+      "scale_kg": 1.42,
+      "phi_deg": 72725.60859053147,
+      "torque_nm": 2.7842349417057397,
+      "k_point": 0.002784311319322978
+    }
+  ],
+  "fit_all_through_origin": {
+    "k_nm_per_count": 0.0033725736687013307,
+    "rms_nm": 0.3009303131945692,
+    "n": 20,
+    "r2": 0.9695672905141892,
+    "max_abs_residual_nm": 0.6916170166077524
+  },
+  "fit_positive": {
+    "k_nm_per_count": 0.002825155315825333,
+    "rms_nm": 0.018949690796258224,
+    "n": 10,
+    "r2": 0.9994969657367652,
+    "max_abs_residual_nm": 0.03168190933383519,
+    "offset_nm": -0.01932226970910989
+  },
+  "fit_negative": {
+    "k_nm_per_count": 0.00417372691734851,
+    "rms_nm": 0.03936418036522912,
+    "n": 10,
+    "r2": 0.9990062557802799,
+    "max_abs_residual_nm": 0.08695356854538616,
+    "offset_nm": 0.14027618256084823
+  },
+  "k_vs_identified": 1.5123648738570987,
+  "tracking_by_command": [
+    [
+      -1000,
+      1.00048
+    ],
+    [
+      -800,
+      1.0003374999999999
+    ],
+    [
+      -600,
+      1.0008375
+    ],
+    [
+      -500,
+      1.0015311720698254
+    ],
+    [
+      -400,
+      1.0005548628428926
+    ],
+    [
+      -300,
+      1.0010916666666667
+    ],
+    [
+      -200,
+      1.00075
+    ],
+    [
+      -150,
+      1.0017290108063175
+    ],
+    [
+      -100,
+      1.00355
+    ],
+    [
+      -50,
+      1.0106733167082294
+    ],
+    [
+      50,
+      1.00235
+    ],
+    [
+      100,
+      1.00315
+    ],
+    [
+      150,
+      1.0009143807148795
+    ],
+    [
+      200,
+      1.00175
+    ],
+    [
+      300,
+      1.00125
+    ],
+    [
+      400,
+      1.0007730673316708
+    ],
+    [
+      500,
+      1.000365
+    ],
+    [
+      600,
+      1.0006857855361597
+    ],
+    [
+      800,
+      1.0005766832917706
+    ],
+    [
+      1000,
+      0.9999725685785535
+    ]
+  ],
+  "standstill_current": {
+    "max_measured_counts": 1000.48,
+    "max_torque_nm": 4.06580952067006,
+    "first_saturated_command": null,
+    "note": "saturated = measured current below 95% of the command"
+  },
+  "plots": [
+    "/private/tmp/claude-501/-Users-anashamrouni-Documents-InnopolisUniversity-Bachelor-Thesis--acrobat-adaptive-robust-mppi-/e198ca0c-a184-498b-9022-11c440bf6ad2/scratchpad/tc_first/torque_calibration.png"
+  ]
+}

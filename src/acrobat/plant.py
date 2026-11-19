@@ -157,11 +157,11 @@ class AcrobatPlant:
     uncertainty: PlantUncertainty
     drive: str = "direct"
     rotor_inertia_kgm2: float = 0.0
-    # Supply-voltage (back-EMF) limit on the motor torque: tau_m in
-    # [-stall - back_emf * w_m, stall - back_emf * w_m], w_m = motor-shaft speed.
-    # stall_torque_nm = 0 turns it off.
-    stall_torque_nm: float = 0.0
-    back_emf_nms_rad: float = 0.0
+    # Measured torque-speed limit of the drive: largest motor torque (N·m) the drive delivers
+    # *along* the motor-shaft motion at |w_m| = torque_speed_rad_s[i] (linear in between, 0 beyond
+    # the last point). Braking against the motion is limited only by tau_max_nm. Empty = off.
+    torque_speed_rad_s: tuple[float, ...] = ()
+    torque_speed_nm: tuple[float, ...] = ()
 
     @property
     def g(self) -> float:
@@ -213,11 +213,19 @@ def load_plant(path: Path | None = None) -> AcrobatPlant:
     rotor_inertia = float(actuator.get("rotor_inertia_kgm2", 0.0))
     if rotor_inertia < 0.0:
         raise PlantError("actuator.rotor_inertia_kgm2 must be >= 0")
-    vlim = actuator.get("voltage_limit") or {}
-    stall = float(vlim.get("stall_torque_nm", 0.0))
-    back_emf = float(vlim.get("back_emf_nms_rad", 0.0))
-    if stall < 0.0 or back_emf < 0.0:
-        raise PlantError("actuator.voltage_limit values must be >= 0")
+    ts_speed: tuple[float, ...] = ()
+    ts_torque: tuple[float, ...] = ()
+    tsl = actuator.get("torque_speed_limit")
+    if tsl:
+        k = float(actuator["torque_per_count_nm"])
+        ts_speed = tuple(float(v) for v in tsl["speed_rad_s"])
+        ts_torque = tuple(k * float(v) for v in tsl["current_counts"])
+        if len(ts_speed) != len(ts_torque) or len(ts_speed) < 2:
+            raise PlantError("actuator.torque_speed_limit needs matching speed_rad_s and current_counts (>= 2 points)")
+        if ts_speed[0] != 0.0 or any(b <= a for a, b in zip(ts_speed, ts_speed[1:])):
+            raise PlantError("actuator.torque_speed_limit.speed_rad_s must start at 0 and increase")
+        if any(t < 0.0 for t in ts_torque):
+            raise PlantError("actuator.torque_speed_limit.current_counts must be >= 0")
     return AcrobatPlant(
         raw=raw,
         l1_m=float(geometry["l1_m"]),
@@ -235,8 +243,8 @@ def load_plant(path: Path | None = None) -> AcrobatPlant:
         uncertainty=_uncertainty(_mapping(raw, "uncertainty")),
         drive=drive,
         rotor_inertia_kgm2=rotor_inertia,
-        stall_torque_nm=stall,
-        back_emf_nms_rad=back_emf,
+        torque_speed_rad_s=ts_speed,
+        torque_speed_nm=ts_torque,
     )
 
 
@@ -378,6 +386,17 @@ def _bound(raw: Mapping[str, Any], key: str) -> Bound:
     return Bound(low=float(item["low"]), high=float(item["high"]), status=status)
 
 
+def _keep_triangle_inequality(t: InertiaTensor, margin: float = 1e-6) -> InertiaTensor:
+    """A flat link sits exactly on I_a <= I_b + I_c (e.g. iyy = ixx + izz); rounding can break it
+    and MuJoCo then refuses the model. Pull the largest diagonal term just inside the limit."""
+    vals = {"ixx": t.ixx, "iyy": t.iyy, "izz": t.izz}
+    for name in vals:
+        others = sum(v for n, v in vals.items() if n != name)
+        if vals[name] >= others * (1.0 - margin):
+            vals[name] = others * (1.0 - margin)
+    return replace(t, **vals) if vals != {"ixx": t.ixx, "iyy": t.iyy, "izz": t.izz} else t
+
+
 def _link_inertial(link: Mapping[str, Any]) -> LinkInertial:
     mass_scale = float(link["mass_scale_kg"])
     mass_cad = float(link["mass_cad_kg"])
@@ -400,6 +419,7 @@ def _link_inertial(link: Mapping[str, Any]) -> LinkInertial:
             if target <= 0.0:
                 raise PlantError(f"{link.get('name', 'link')}: identified izz_com_kgm2 must be > 0")
             inertia_used = inertia_used.scaled(target / inertia_used.izz)
+    inertia_used = _keep_triangle_inequality(inertia_used)
     return LinkInertial(
         name=str(link.get("name", "")),
         frame=str(link.get("frame", "")),

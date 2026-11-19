@@ -38,8 +38,11 @@ enum {
     P_FS2,
     P_FSM,
     P_VS,
-    P_STALL,
-    P_BEMF,
+    P_TS_N,
+    P_TS_SPEED0,
+    P_TS_SPEED9 = P_TS_SPEED0 + 9,
+    P_TS_TORQUE0,
+    P_TS_TORQUE9 = P_TS_TORQUE0 + 9,
     P_IN0,
     P_IN1,
     P_C0,
@@ -187,7 +190,25 @@ __device__ bool exploded(float q1, float q2, float dq1, float dq2) {
         || (dq1 * dq1 + dq2 * dq2) > 6400.f;
 }
 
-// motor_speed: motor-shaft speed c·qd. Supply-voltage limit as AcrobatDynamics.apply_input.
+// Largest torque along |motor_speed| from the measured table (linear, 0 past the last point).
+__device__ float torque_limit_along(float w) {
+    int n = static_cast<int>(c_p[P_TS_N]);
+    float a = fabsf(w);
+    if (a <= c_p[P_TS_SPEED0]) {
+        return c_p[P_TS_TORQUE0];
+    }
+    for (int i = 1; i < n; ++i) {
+        float s0 = c_p[P_TS_SPEED0 + i - 1];
+        float s1 = c_p[P_TS_SPEED0 + i];
+        if (a <= s1) {
+            float f = (a - s0) / (s1 - s0);
+            return c_p[P_TS_TORQUE0 + i - 1] + f * (c_p[P_TS_TORQUE0 + i] - c_p[P_TS_TORQUE0 + i - 1]);
+        }
+    }
+    return 0.f;
+}
+
+// motor_speed: motor-shaft speed c·qd. Torque-speed limit as AcrobatDynamics.apply_input.
 __device__ float apply_input(float u, float motor_speed) {
     float scale = c_p[P_GAIN] * c_p[P_BELT];
     float applied = scale * u;
@@ -198,10 +219,14 @@ __device__ float apply_input(float u, float motor_speed) {
             applied = 0.f;
         }
     }
-    if (c_p[P_STALL] > 0.f) {
-        float lo = scale * (-c_p[P_STALL] - c_p[P_BEMF] * motor_speed);
-        float hi = scale * (c_p[P_STALL] - c_p[P_BEMF] * motor_speed);
-        applied = fminf(fmaxf(applied, lo), hi);
+    if (c_p[P_TS_N] >= 2.f) {
+        float lim = scale * torque_limit_along(motor_speed);
+        if (motor_speed >= 0.f) {
+            applied = fminf(applied, lim);
+        }
+        if (motor_speed <= 0.f) {
+            applied = fmaxf(applied, -lim);
+        }
     }
     return fminf(fmaxf(applied, -c_p[P_TAU_MAX]), c_p[P_TAU_MAX]);
 }

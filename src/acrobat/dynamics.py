@@ -75,8 +75,10 @@ class AcrobatDynamics:
     fs2: float = 0.0
     fsm: float = 0.0
     stribeck_vs: float = 1.0
-    stall_torque: float = 0.0
-    back_emf: float = 0.0
+    # Measured torque-speed limit (see AcrobatPlant): |w_m| breakpoints and largest torque along
+    # the motion at each (N·m, before transmission gain). Empty = off.
+    ts_speed: tuple[float, ...] = ()
+    ts_torque: tuple[float, ...] = ()
 
     def __post_init__(self) -> None:
         if self.drive not in DRIVES:
@@ -134,8 +136,8 @@ class AcrobatDynamics:
             fs2=effects.stribeck_elbow_nm,
             fsm=effects.stribeck_motor_nm,
             stribeck_vs=effects.stribeck_speed_rad_s,
-            stall_torque=plant.stall_torque_nm,
-            back_emf=plant.back_emf_nms_rad,
+            ts_speed=tuple(plant.torque_speed_rad_s),
+            ts_torque=tuple(plant.torque_speed_nm),
         )
 
     def mass_matrix(self, q: Array) -> Array:
@@ -242,23 +244,27 @@ class AcrobatDynamics:
             tau = tau + drag[..., None] * c
         return tau[0] if squeeze else tau
 
-    def apply_input(self, u: Array, qd: Array | None = None) -> Array:
-        """Commanded motor torque → elbow-referenced drive torque after gain, backlash deadzone, clip.
+    def torque_limit_along(self, w_m: Array) -> Array:
+        """Largest torque the drive delivers along a motor-shaft speed w_m (N·m, nominal gain)."""
+        return np.interp(np.abs(w_m), self.ts_speed, self.ts_torque, right=0.0)
 
-        With ``qd`` and ``stall_torque`` > 0 the supply-voltage limit applies: the motor torque
-        stays in gain·[-stall - k_e·w_m, stall - k_e·w_m], w_m the motor-shaft speed. Driving
-        along the motion, the available torque falls to zero at w_m = stall / k_e; braking gets more.
+    def apply_input(self, u: Array, qd: Array | None = None) -> Array:
+        """Commanded motor torque → elbow-referenced drive torque after gain, backlash deadzone, limits.
+
+        With ``qd`` and a torque-speed table, the torque *along* the motor-shaft motion is limited
+        to gain·table(|w_m|) (measured 19 Nov 2026); braking against the motion is limited only by
+        ``tau_max``. Without ``qd`` only the ``tau_max`` clip applies.
         """
         u = np.asarray(u, dtype=float)
         applied = self.transmission_gain * self.belt_ratio * u
         if self.backlash_rad > 0.0:
             thresh = 0.05 * self.tau_max * (self.backlash_rad / 0.02)
             applied = np.where(np.abs(applied) < thresh, 0.0, applied)
-        if qd is not None and self.stall_torque > 0.0:
+        if qd is not None and len(self.ts_speed) >= 2:
             w_m = np.asarray(qd, dtype=float) @ self.motor_shaft_vector
-            scale = self.transmission_gain * self.belt_ratio
-            lo = scale * (-self.stall_torque - self.back_emf * w_m)
-            hi = scale * (self.stall_torque - self.back_emf * w_m)
+            lim = self.transmission_gain * self.belt_ratio * self.torque_limit_along(w_m)
+            hi = np.where(w_m >= 0.0, lim, np.inf)
+            lo = np.where(w_m <= 0.0, -lim, -np.inf)
             applied = np.minimum(np.maximum(applied, lo), hi)
         return np.clip(applied, -self.tau_max, self.tau_max)
 

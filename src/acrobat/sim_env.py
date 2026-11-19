@@ -279,7 +279,8 @@ def match_accelerations(
             stribeck_elbow_nm=0.0,
             stribeck_motor_nm=0.0,
         ),
-        stall_torque_nm=0.0,
+        torque_speed_rad_s=(),
+        torque_speed_nm=(),
     )
     dyn = AcrobatDynamics.from_plant(clean)
     env = AcrobatEnv(clean, delay=False, encoder_noise=False, xml_path=xml_path, seed=seed)

@@ -43,8 +43,9 @@ PARAM_NAMES = (
     "fs2",
     "fsm",
     "stribeck_vs",
-    "stall_torque",
-    "back_emf",
+    "ts_n",
+    *(f"ts_speed_{i}" for i in range(10)),
+    *(f"ts_torque_{i}" for i in range(10)),
     "b0",
     "b1_in",
     "c0",
@@ -91,6 +92,22 @@ def nvcc_path() -> Path | None:
     return Path(found) if found else None
 
 
+TS_POINTS = 10
+
+
+def _torque_speed_params(dyn: AcrobatDynamics) -> dict[str, float]:
+    """Torque-speed table padded to TS_POINTS (the kernel's fixed size); ts_n = 0 turns it off."""
+    n = len(dyn.ts_speed)
+    if n > TS_POINTS:
+        raise ValueError(f"torque-speed table has {n} points; the kernel takes at most {TS_POINTS}")
+    speed = list(dyn.ts_speed) + [dyn.ts_speed[-1] + 1.0 + i for i in range(TS_POINTS - n)] if n else [0.0] * TS_POINTS
+    torque = list(dyn.ts_torque) + [0.0] * (TS_POINTS - n) if n else [0.0] * TS_POINTS
+    out = {"ts_n": float(n)}
+    out.update({f"ts_speed_{i}": float(v) for i, v in enumerate(speed)})
+    out.update({f"ts_torque_{i}": float(v) for i, v in enumerate(torque)})
+    return out
+
+
 def pack_cuda_params(
     dyn: AcrobatDynamics,
     task: str,
@@ -133,8 +150,7 @@ def pack_cuda_params(
         "fs2": dyn.fs2,
         "fsm": dyn.fsm,
         "stribeck_vs": dyn.stribeck_vs,
-        "stall_torque": dyn.stall_torque,
-        "back_emf": dyn.back_emf,
+        **_torque_speed_params(dyn),
         "b0": float(b[0]),
         "b1_in": float(b[1]),
         "c0": float(c[0]),
