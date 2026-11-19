@@ -2,7 +2,7 @@
 # catch at the top, and X (Xin et al. 2012, remotely driven acrobot) with its own LQR and switch. Task (18 Nov 2026): reach the top; holding is measured as a secondary
 # result. Run: python -m acrobat.cli.baselines_run --config configs/sim/baselines.yaml
 plant: params/acrobat_plant.yaml
-mppi_config: configs/sim/mppi_nominal.yaml   # N uses its mppi and swingup cost blocks
+mppi_config: configs/sim/mppi_swingup_tuned.yaml   # N: tuned 19 Nov (lam 0.1, sigma 1.6); mppi and swingup cost blocks
 data_root: data/sim
 backend: mujoco
 controllers: [N, E, X]

@@ -10,7 +10,13 @@ This report supersedes the 18 Nov numbers.
 
 ![results](baselines_by_robot.png)
 
-Video: `mujoco_N_E_today_vs_300g.gif` (N and retuned E, today's robot and +300 g, seed 0).
+Videos (MuJoCo, seed 0, 20 s): one per robot version with N (tuned), E (retuned) and X side by side,
+`videos/sim_today.gif`, `sim_tip100.gif`, `sim_tip200.gif`, `sim_tip300.gif`; and
+`mujoco_N_E_today_vs_300g.gif` (N before tuning and retuned E, today and +300 g).
+
+The robot versions differ only by a point mass on link 2 at 18 cm from the elbow; link 1, the
+belt drive and its measured torque limit, all friction values, the delay and the encoders are
+the same in every version.
 
 | Robot | Controller | Reached | Time to reach, median [range] (s) | Time at top before falling, median [max] (s) | At top at 20 s |
 |---|---|---|---|---|---|
@@ -58,11 +64,43 @@ k_d 0.15, command clip 2.87 N·m (the drive's cap; was 1 N·m). Trade-off: tuned
 differently (MuJoCo's is sticking dry friction), so the final choice was made in MuJoCo.
 Tuning effort: E got a dedicated sweep on this model; N was not retuned (same settings as 18 Nov).
 
+## Tuning N (19 Nov)
+
+Same goal as for E (reach the top on today's robot first, hold the +300 g robot second). MPPI's
+samples (768) and horizon (40 × 20 ms) stay fixed: that is the Jetson's real-time budget. Planar
+sweep of temperature λ, sampling noise σ and the swing-up energy weight (27 settings × 2 robots
+× 3 seeds, `n_sweep_planar_results.json`): every setting reached and held 3/3; the old settings
+were the slowest there. The three fastest were run with the full protocol in MuJoCo
+(`n_candidates_mujoco.txt`):
+
+| Robot | Old (λ 0.045, σ 1.0) | **A (λ 0.1, σ 1.6), adopted** | B (λ 0.02, σ 1.6, w_energy 0.4) | C (λ 0.02, σ 0.6, w_energy 1.6) |
+|---|---|---|---|---|
+| Today: time to reach, median | 6.7 s | **6.8 s** | 7.9 s | 6.7 s |
+| +200 g: held to the end | 5/10 | **6/10** | 8/10 | 5/10 |
+| +300 g: time to reach | 2.8 s | **2.6 s** | 4.4 s | 3.8 s |
+| +300 g: held to the end (median time at top) | 10/10 (15.2 s) | **10/10 (16.3 s)** | 10/10 (12.9 s) | 10/10 (16.0 s) |
+
+All reach the top 10/10 on every version. In MuJoCo the old settings were already close to the
+best; A is slightly better with 300 g and no worse elsewhere. Saved as
+`configs/sim/mppi_swingup_tuned.yaml` (used by `configs/sim/baselines.yaml`; `mppi_nominal.yaml`
+is unchanged for the regulate and pump tasks). Tuning effort: E had more settings (it is cheap
+to simulate), N fewer but the same criteria and the same MuJoCo confirmation.
+
+## Final comparison (MuJoCo, 10 seeds, tuned N and retuned E)
+
+| Robot | N reach (time) | N held to end | E reach (time) | E held to end | X reach |
+|---|---|---|---|---|---|
+| Today | 10/10 (6.8 s) | – | 10/10 (7.2 s) | – | 0/10 |
+| +100 g | 10/10 (3.6 s) | 1/10 | 10/10 (4.8 s) | 3/10* | 0/10 |
+| +200 g | 10/10 (4.3 s) | 6/10 | 10/10 (4.4 s) | 1/10 | 0/10 |
+| +300 g | 10/10 (2.6 s) | **10/10** | 10/10 (4.4 s) | **10/10** | 0/10 |
+
+\* passing over the top at 20 s rather than held (time at top 0.08 s median).
+
 ## Open items
 
 - GPU kernel parity for the new torque-speed table not yet run on the Jetson (offline).
-- N has not been retuned on the updated model (E has); for a fair final comparison give N a
-  comparable tuning budget. X stays as published.
+- X stays as published (no tuning beyond the paper's rules and the in-method search on 18-19 Nov).
 - The model accelerates ~20 % faster than the rig in the first ~20 ms of a current step (the
   drive's current loop lags; not modelled).
 

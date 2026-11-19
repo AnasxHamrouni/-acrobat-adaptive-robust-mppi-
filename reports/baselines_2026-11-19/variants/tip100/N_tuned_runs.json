@@ -1,0 +1,192 @@
+{
+ "config": {
+  "backend": "mujoco",
+  "catch": {},
+  "catch_enabled": true,
+  "controllers": [
+   "N",
+   "E",
+   "X"
+  ],
+  "data_root": "data/sim",
+  "delay": true,
+  "duration_s": 20.0,
+  "encoder_noise": false,
+  "energy": {},
+  "initial_angle_deg": 5.0,
+  "mppi_config": "/private/tmp/claude-501/-Users-anashamrouni-Documents-InnopolisUniversity-Bachelor-Thesis--acrobat-adaptive-robust-mppi-/e198ca0c-a184-498b-9022-11c440bf6ad2/scratchpad/ncand/mppi_A.yaml",
+  "plant": "params/acrobat_plant.yaml",
+  "seeds": 10,
+  "success": {
+   "link2_deg": 30.0,
+   "shoulder_deg": 10.0
+  },
+  "xin": {}
+ },
+ "variant": {
+  "tip_g": 100.0,
+  "elbow_friction": 1.0
+ },
+ "runs": [
+  {
+   "controller": "N",
+   "seed": 0,
+   "q0_deg": [
+    1.37,
+    -2.3
+   ],
+   "reached": true,
+   "t_reach_s": 3.544,
+   "longest_at_top_s": 0.374,
+   "at_top_at_end": true,
+   "time_at_top_s": 1.788,
+   "catch_active_s": 2.156,
+   "motor_speed_max_rad_s": 32.04139313553077,
+   "u_rms_nm": 1.3403552593113344
+  },
+  {
+   "controller": "N",
+   "seed": 1,
+   "q0_deg": [
+    0.12,
+    4.5
+   ],
+   "reached": true,
+   "t_reach_s": 3.71,
+   "longest_at_top_s": 1.292,
+   "at_top_at_end": false,
+   "time_at_top_s": 3.18,
+   "catch_active_s": 2.972,
+   "motor_speed_max_rad_s": 30.329385144706954,
+   "u_rms_nm": 1.3024945296485313
+  },
+  {
+   "controller": "N",
+   "seed": 2,
+   "q0_deg": [
+    -2.38,
+    -2.02
+   ],
+   "reached": true,
+   "t_reach_s": 3.556,
+   "longest_at_top_s": 0.378,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.68,
+   "catch_active_s": 2.56,
+   "motor_speed_max_rad_s": 31.18999220489922,
+   "u_rms_nm": 1.3511784118635073
+  },
+  {
+   "controller": "N",
+   "seed": 3,
+   "q0_deg": [
+    -4.14,
+    -2.63
+   ],
+   "reached": true,
+   "t_reach_s": 5.13,
+   "longest_at_top_s": 0.23,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.9520000000000001,
+   "catch_active_s": 1.468,
+   "motor_speed_max_rad_s": 32.44476050514297,
+   "u_rms_nm": 1.3864796613026256
+  },
+  {
+   "controller": "N",
+   "seed": 4,
+   "q0_deg": [
+    4.43,
+    0.11
+   ],
+   "reached": true,
+   "t_reach_s": 3.5260000000000002,
+   "longest_at_top_s": 0.42,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.838,
+   "catch_active_s": 2.488,
+   "motor_speed_max_rad_s": 30.149363938764104,
+   "u_rms_nm": 1.3393442612607533
+  },
+  {
+   "controller": "N",
+   "seed": 5,
+   "q0_deg": [
+    3.05,
+    3.08
+   ],
+   "reached": true,
+   "t_reach_s": 3.466,
+   "longest_at_top_s": 0.4,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.592,
+   "catch_active_s": 1.812,
+   "motor_speed_max_rad_s": 30.883277449110107,
+   "u_rms_nm": 1.3086497468451581
+  },
+  {
+   "controller": "N",
+   "seed": 6,
+   "q0_deg": [
+    0.38,
+    -1.57
+   ],
+   "reached": true,
+   "t_reach_s": 3.7880000000000003,
+   "longest_at_top_s": 0.372,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.508,
+   "catch_active_s": 2.16,
+   "motor_speed_max_rad_s": 31.724666474953178,
+   "u_rms_nm": 1.343275449978139
+  },
+  {
+   "controller": "N",
+   "seed": 7,
+   "q0_deg": [
+    1.25,
+    3.97
+   ],
+   "reached": true,
+   "t_reach_s": 3.412,
+   "longest_at_top_s": 0.47600000000000003,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.6640000000000001,
+   "catch_active_s": 1.936,
+   "motor_speed_max_rad_s": 30.247367743136465,
+   "u_rms_nm": 1.3337668727211855
+  },
+  {
+   "controller": "N",
+   "seed": 8,
+   "q0_deg": [
+    -1.73,
+    4.87
+   ],
+   "reached": true,
+   "t_reach_s": 3.71,
+   "longest_at_top_s": 0.558,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.69,
+   "catch_active_s": 2.128,
+   "motor_speed_max_rad_s": 31.023425971371605,
+   "u_rms_nm": 1.3474859460094921
+  },
+  {
+   "controller": "N",
+   "seed": 9,
+   "q0_deg": [
+    3.7,
+    -2.13
+   ],
+   "reached": true,
+   "t_reach_s": 3.982,
+   "longest_at_top_s": 0.756,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.9180000000000001,
+   "catch_active_s": 2.2960000000000003,
+   "motor_speed_max_rad_s": 30.44856018740244,
+   "u_rms_nm": 1.3212299447538811
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+# Swing-up baseline N, tuned 19 Nov 2026 on the model with the measured drive (k = 0.0028,
+# torque-speed table): copy of mppi_nominal.yaml with lam 0.1 (was 0.045) and sigma 1.6 (was 1.0).
+# Sweep: 27 settings x 2 robots x 3 seeds (planar), top 3 confirmed in MuJoCo (10 seeds, 4 robots).
+# Samples (768) and horizon (40 x 20 ms) unchanged: the Jetson's real-time budget.
+# Used by configs/sim/baselines.yaml. mppi_nominal.yaml stays for the regulate / pump tasks.
+# --- original header ---
+# Nominal MPPI (no uncertainty sampling). Same plant as MuJoCo evaluation.
+# Costs are per control step: the runner multiplies the summed stage cost by
+# 1/substeps (mppi_dt / timestep_s = 10). lam and terminal weights were divided
+# by 10 on 12 Nov 2026 so the sample weights match the earlier per-substep sum.
+plant: params/acrobat_plant.yaml
+data_root: data/sim
+sample: false
+delay: true
+encoder_noise: false
+task: regulate
+backend: planar
+seed: 0
+duration_s: 4.0
+task_duration_s:
+  regulate: 4.0
+  pump: 4.0
+  swingup: 10.0
+
+mppi:
+  n_samples: 768
+  horizon: 40
+  mppi_dt: 0.02
+  lam: 0.1
+  sigma: 1.6
+  sigma_hold: 0.25
+  hold_band: 0.55
+
+costs:
+  regulate:
+    q2_des: 0.25
+    w_q1: 0.5
+    w_q2: 10.0
+    w_qd: 0.04
+    w_u: 0.003
+    w_term: 0.6
+  pump:
+    w_hang: 1.0
+    w_energy: 1.2
+    w_qd: 0.002
+    e_max: 8.0
+    w_u: 0.0004
+    w_term: 0.4
+    w_term_energy: 0.24
+  swingup:
+    w_q1: 6.0
+    w_q2: 3.0
+    w_qd: 0.004
+    w_qd_hold: 0.45
+    w_energy: 0.8
+    w_over: 0.12
+    w_u: 0.0004
+    w_term: 4.0

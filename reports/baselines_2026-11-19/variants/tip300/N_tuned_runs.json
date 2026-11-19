@@ -1,0 +1,192 @@
+{
+ "config": {
+  "backend": "mujoco",
+  "catch": {},
+  "catch_enabled": true,
+  "controllers": [
+   "N",
+   "E",
+   "X"
+  ],
+  "data_root": "data/sim",
+  "delay": true,
+  "duration_s": 20.0,
+  "encoder_noise": false,
+  "energy": {},
+  "initial_angle_deg": 5.0,
+  "mppi_config": "/private/tmp/claude-501/-Users-anashamrouni-Documents-InnopolisUniversity-Bachelor-Thesis--acrobat-adaptive-robust-mppi-/e198ca0c-a184-498b-9022-11c440bf6ad2/scratchpad/ncand/mppi_A.yaml",
+  "plant": "params/acrobat_plant.yaml",
+  "seeds": 10,
+  "success": {
+   "link2_deg": 30.0,
+   "shoulder_deg": 10.0
+  },
+  "xin": {}
+ },
+ "variant": {
+  "tip_g": 300.0,
+  "elbow_friction": 1.0
+ },
+ "runs": [
+  {
+   "controller": "N",
+   "seed": 0,
+   "q0_deg": [
+    1.37,
+    -2.3
+   ],
+   "reached": true,
+   "t_reach_s": 2.5300000000000002,
+   "longest_at_top_s": 15.704,
+   "at_top_at_end": true,
+   "time_at_top_s": 16.188,
+   "catch_active_s": 15.652000000000001,
+   "motor_speed_max_rad_s": 23.74109441416803,
+   "u_rms_nm": 0.7209201968987679
+  },
+  {
+   "controller": "N",
+   "seed": 1,
+   "q0_deg": [
+    0.12,
+    4.5
+   ],
+   "reached": true,
+   "t_reach_s": 2.23,
+   "longest_at_top_s": 17.42,
+   "at_top_at_end": true,
+   "time_at_top_s": 17.576,
+   "catch_active_s": 17.736,
+   "motor_speed_max_rad_s": 22.90559677193028,
+   "u_rms_nm": 0.6226216687042827
+  },
+  {
+   "controller": "N",
+   "seed": 2,
+   "q0_deg": [
+    -2.38,
+    -2.02
+   ],
+   "reached": true,
+   "t_reach_s": 3.0700000000000003,
+   "longest_at_top_s": 16.486,
+   "at_top_at_end": true,
+   "time_at_top_s": 16.628,
+   "catch_active_s": 16.896,
+   "motor_speed_max_rad_s": 27.51135513761383,
+   "u_rms_nm": 0.684266442001187
+  },
+  {
+   "controller": "N",
+   "seed": 3,
+   "q0_deg": [
+    -4.14,
+    -2.63
+   ],
+   "reached": true,
+   "t_reach_s": 2.74,
+   "longest_at_top_s": 17.262,
+   "at_top_at_end": true,
+   "time_at_top_s": 17.262,
+   "catch_active_s": 17.228,
+   "motor_speed_max_rad_s": 20.06208134741153,
+   "u_rms_nm": 0.6713190642784236
+  },
+  {
+   "controller": "N",
+   "seed": 4,
+   "q0_deg": [
+    4.43,
+    0.11
+   ],
+   "reached": true,
+   "t_reach_s": 3.392,
+   "longest_at_top_s": 16.164,
+   "at_top_at_end": true,
+   "time_at_top_s": 16.334,
+   "catch_active_s": 16.504,
+   "motor_speed_max_rad_s": 23.577061010046663,
+   "u_rms_nm": 0.6822739361870398
+  },
+  {
+   "controller": "N",
+   "seed": 5,
+   "q0_deg": [
+    3.05,
+    3.08
+   ],
+   "reached": true,
+   "t_reach_s": 4.516,
+   "longest_at_top_s": 15.056000000000001,
+   "at_top_at_end": true,
+   "time_at_top_s": 15.18,
+   "catch_active_s": 15.436,
+   "motor_speed_max_rad_s": 22.310130055281093,
+   "u_rms_nm": 0.782293402207658
+  },
+  {
+   "controller": "N",
+   "seed": 6,
+   "q0_deg": [
+    0.38,
+    -1.57
+   ],
+   "reached": true,
+   "t_reach_s": 2.38,
+   "longest_at_top_s": 17.008,
+   "at_top_at_end": true,
+   "time_at_top_s": 17.328,
+   "catch_active_s": 17.344,
+   "motor_speed_max_rad_s": 20.275939080648183,
+   "u_rms_nm": 0.6626099068764475
+  },
+  {
+   "controller": "N",
+   "seed": 7,
+   "q0_deg": [
+    1.25,
+    3.97
+   ],
+   "reached": true,
+   "t_reach_s": 2.412,
+   "longest_at_top_s": 16.056,
+   "at_top_at_end": true,
+   "time_at_top_s": 16.234,
+   "catch_active_s": 16.004,
+   "motor_speed_max_rad_s": 23.75548069329346,
+   "u_rms_nm": 0.7506909482728787
+  },
+  {
+   "controller": "N",
+   "seed": 8,
+   "q0_deg": [
+    -1.73,
+    4.87
+   ],
+   "reached": true,
+   "t_reach_s": 2.258,
+   "longest_at_top_s": 17.744,
+   "at_top_at_end": true,
+   "time_at_top_s": 17.744,
+   "catch_active_s": 17.696,
+   "motor_speed_max_rad_s": 24.03922607375401,
+   "u_rms_nm": 0.5949355657183115
+  },
+  {
+   "controller": "N",
+   "seed": 9,
+   "q0_deg": [
+    3.7,
+    -2.13
+   ],
+   "reached": true,
+   "t_reach_s": 5.55,
+   "longest_at_top_s": 13.266,
+   "at_top_at_end": true,
+   "time_at_top_s": 13.268,
+   "catch_active_s": 13.212,
+   "motor_speed_max_rad_s": 25.169384670648107,
+   "u_rms_nm": 0.9071339493030937
+  }
+ ]
+}
