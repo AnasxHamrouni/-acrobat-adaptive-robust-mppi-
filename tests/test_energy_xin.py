@@ -83,3 +83,26 @@ def test_gains_must_meet_the_conditions() -> None:
     dyn = AcrobatDynamics.from_plant(load_plant(PLANT))
     with pytest.raises(ValueError):
         XinEnergySwingUp(dyn, XinConfig(k_d=1e-4))
+
+
+def test_reproduces_the_papers_swingup_simulation() -> None:
+    """[X12] Fig. 4: their robot (Table I), their gains (eq. 34), their LQR and switch: the arm is
+    swung up and balanced; the switch happens at ~10.9 s in the paper (11.7 s here) with torques
+    within about ±10 N·m."""
+    paper = AcrobatDynamics(m1=0.7223, m2=1.2963, l1=0.30, lc1=0.1184, lc2=0.2357, izz1=0.0082, izz2=0.0358,
+                            g=9.80, tau_max=1e3, drive="remote", belt_ratio=1.0, rotor_inertia=0.0)
+    ctl = XinEnergySwingUp(paper, XinConfig(k_d=2.0, k_p=25.0, k_v=25.0, e_r=0.0, u_max=1e3))
+    x = np.zeros(4)
+    dt = 0.001
+    switch, peak = None, 0.0
+    for k in range(int(16.0 / dt)):
+        u = ctl.command(x)
+        if ctl.balancing and switch is None:
+            switch = k * dt
+        if switch is None:
+            peak = max(peak, abs(u))
+        x = paper.step_rk4(x, u, dt)
+    th = absolute_from_upright(x)
+    assert switch is not None and 9.0 < switch < 14.0
+    assert peak < 12.0
+    assert abs(th[0]) < np.radians(1.0) and abs(th[1]) < np.radians(1.0)

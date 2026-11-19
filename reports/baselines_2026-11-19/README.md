@@ -97,6 +97,13 @@ to simulate), N fewer but the same criteria and the same MuJoCo confirmation.
 
 \* passing over the top at 20 s rather than held (time at top 0.08 s median).
 
+## Is X reliable?
+
+Verified in `x_verification/README.md`: the code reproduces the paper's simulation and its
+experimental finding (switch at 13.7 s vs 13.8 s with Er = 0.5 J). On the paper's robot, adding our
+friction or delay can be fixed with the paper's remedy (larger Er); adding our torque limit or our
+link-2 geometry cannot. X fails here because of the robot, not the implementation.
+
 ## Open items
 
 - GPU kernel parity for the new torque-speed table not yet run on the Jetson (offline).
