@@ -120,3 +120,46 @@ def test_scale_input_parsing() -> None:
 def test_cli_dry_run_sends_nothing(capsys) -> None:
     assert ident_main(["torque-cal", "--config", "configs/example.yaml", "--direction", "1", "--radius-m", "0.2"]) == 0
     assert "dry-run" in capsys.readouterr().out
+
+
+def test_hangup_signal_stops_like_ctrl_c() -> None:
+    import signal
+
+    from acrobat.cli.ident_run import _interrupt_on_hangup, install_stop_signals
+
+    old = {s: signal.getsignal(s) for s in (signal.SIGHUP, signal.SIGTERM)}
+    try:
+        install_stop_signals()
+        assert signal.getsignal(signal.SIGHUP) is _interrupt_on_hangup
+        with pytest.raises(KeyboardInterrupt):
+            _interrupt_on_hangup(signal.SIGHUP, None)
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h)
+
+
+def test_closed_terminal_stops_the_session() -> None:
+    def closed(prompt: str) -> str:
+        raise EOFError
+
+    with pytest.raises(KeyboardInterrupt):
+        _read_scale(300, 0.3, input_fn=closed)
+
+
+def test_run_schedule_stops_motor_on_interrupt(dyn, tmp_path: Path) -> None:
+    """A KeyboardInterrupt during a hold (what a hangup now raises) ends with the stop command."""
+    rig = StringRig(dyn, k=0.0021, i_max=1000, spring=40.0, radius=0.2)
+    sleep = rig.sleep
+    calls = {"n": 0}
+
+    def interrupting_sleep(dt: float) -> None:
+        calls["n"] += 1
+        if calls["n"] == 300:
+            raise KeyboardInterrupt
+        sleep(dt)
+
+    rig.sleep = interrupting_sleep
+    sess = run_session(rig, rig, out_dir=tmp_path / "s", levels=[300], direction=1, radius_m=0.2, read_fn=lambda *a: 0.1,
+                       limits=Limits(tilt_deg=float("inf"), speed_rad_s=3.0, link2_motion_deg=15.0), hold_s=3.0, rest_s=1.0,
+                       announce=lambda m: None, rate_hz=200.0, sleep_fn=rig.sleep, monotonic_fn=rig.monotonic, now_ns_fn=rig.now_ns)
+    assert sess["stopped"] == "operator interrupt" and rig.stopped >= 1

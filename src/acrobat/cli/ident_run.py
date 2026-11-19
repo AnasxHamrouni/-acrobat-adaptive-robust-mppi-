@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sys
 from pathlib import Path
 from typing import Callable, Sequence
@@ -149,10 +150,24 @@ def _segments(args: argparse.Namespace):
     return step_schedule(args.iq, count=args.count, on_s=args.on_s, off_s=args.off_s)
 
 
+def _interrupt_on_hangup(signum, frame) -> None:  # noqa: ARG001
+    """A dropped SSH session (SIGHUP) or a kill (SIGTERM) must stop the motor like Ctrl-C does."""
+    raise KeyboardInterrupt(f"signal {signum}")
+
+
+def install_stop_signals() -> None:
+    for name in ("SIGHUP", "SIGTERM"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _interrupt_on_hangup)
+
+
 def _read_scale(iq: int, expect_kg: float, *, input_fn: Callable[[str], str]) -> float | None:
-    """Ask for the scale reading in kg. Enter skips the level; 'q' raises to stop the session."""
+    """Ask for the scale reading in kg. Enter skips the level; 'q' (or a closed terminal) stops the session."""
     while True:
-        text = input_fn(f"  scale reading for {iq:+d} counts in kg (expected ~{expect_kg:.2f}; Enter = skip, q = stop): ").strip()
+        try:
+            text = input_fn(f"  scale reading for {iq:+d} counts in kg (expected ~{expect_kg:.2f}; Enter = skip, q = stop): ").strip()
+        except EOFError:
+            raise KeyboardInterrupt from None
         if text == "":
             return None
         if text.lower() == "q":
@@ -220,6 +235,8 @@ def _torque_cal(args: argparse.Namespace, confirm_fn: Callable[[], str] | None, 
 def main(argv: Sequence[str] | None = None, *, confirm_fn: Callable[[], str] | None = None,
          input_fn: Callable[[str], str] = input) -> int:
     args = build_parser().parse_args(argv)
+    if getattr(args, "confirm_live", False):
+        install_stop_signals()
     try:
         if args.mode == "torque-cal":
             return _torque_cal(args, confirm_fn, input_fn)
