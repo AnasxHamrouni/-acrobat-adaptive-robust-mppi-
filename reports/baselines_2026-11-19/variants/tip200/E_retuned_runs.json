@@ -1,0 +1,197 @@
+{
+ "config": {
+  "backend": "mujoco",
+  "catch": {},
+  "catch_enabled": true,
+  "controllers": [
+   "N",
+   "E",
+   "X"
+  ],
+  "data_root": "data/sim",
+  "delay": true,
+  "duration_s": 20.0,
+  "encoder_noise": false,
+  "energy": {
+   "align_fade_deg": 45.0,
+   "energy_margin": 0.55,
+   "k_d": 0.15,
+   "margin_fade_deg": 90.0
+  },
+  "initial_angle_deg": 5.0,
+  "mppi_config": "configs/sim/mppi_nominal.yaml",
+  "plant": "params/acrobat_plant.yaml",
+  "seeds": 10,
+  "success": {
+   "link2_deg": 30.0,
+   "shoulder_deg": 10.0
+  },
+  "xin": {}
+ },
+ "variant": {
+  "tip_g": 200.0,
+  "elbow_friction": 1.0
+ },
+ "runs": [
+  {
+   "controller": "E",
+   "seed": 0,
+   "q0_deg": [
+    1.37,
+    -2.3
+   ],
+   "reached": true,
+   "t_reach_s": 4.246,
+   "longest_at_top_s": 0.088,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.1260000000000001,
+   "catch_active_s": 2.04,
+   "motor_speed_max_rad_s": 30.246961695155864,
+   "u_rms_nm": 0.7574638168274413
+  },
+  {
+   "controller": "E",
+   "seed": 1,
+   "q0_deg": [
+    0.12,
+    4.5
+   ],
+   "reached": true,
+   "t_reach_s": 5.214,
+   "longest_at_top_s": 0.088,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.042,
+   "catch_active_s": 1.964,
+   "motor_speed_max_rad_s": 30.131035237794784,
+   "u_rms_nm": 0.7547908630524018
+  },
+  {
+   "controller": "E",
+   "seed": 2,
+   "q0_deg": [
+    -2.38,
+    -2.02
+   ],
+   "reached": true,
+   "t_reach_s": 4.61,
+   "longest_at_top_s": 0.092,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.042,
+   "catch_active_s": 1.972,
+   "motor_speed_max_rad_s": 29.85150660020693,
+   "u_rms_nm": 0.7416310271131458
+  },
+  {
+   "controller": "E",
+   "seed": 3,
+   "q0_deg": [
+    -4.14,
+    -2.63
+   ],
+   "reached": true,
+   "t_reach_s": 3.452,
+   "longest_at_top_s": 1.124,
+   "at_top_at_end": true,
+   "time_at_top_s": 10.57,
+   "catch_active_s": 16.512,
+   "motor_speed_max_rad_s": 25.737209317886908,
+   "u_rms_nm": 0.47727448773079845
+  },
+  {
+   "controller": "E",
+   "seed": 4,
+   "q0_deg": [
+    4.43,
+    0.11
+   ],
+   "reached": true,
+   "t_reach_s": 3.436,
+   "longest_at_top_s": 0.15,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.194,
+   "catch_active_s": 2.2680000000000002,
+   "motor_speed_max_rad_s": 29.853415334644918,
+   "u_rms_nm": 0.7666919159525586
+  },
+  {
+   "controller": "E",
+   "seed": 5,
+   "q0_deg": [
+    3.05,
+    3.08
+   ],
+   "reached": true,
+   "t_reach_s": 4.688,
+   "longest_at_top_s": 0.09,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.048,
+   "catch_active_s": 1.972,
+   "motor_speed_max_rad_s": 29.85327916105718,
+   "u_rms_nm": 0.7441197865485137
+  },
+  {
+   "controller": "E",
+   "seed": 6,
+   "q0_deg": [
+    0.38,
+    -1.57
+   ],
+   "reached": true,
+   "t_reach_s": 6.048,
+   "longest_at_top_s": 0.088,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.9580000000000001,
+   "catch_active_s": 1.804,
+   "motor_speed_max_rad_s": 29.99706964789564,
+   "u_rms_nm": 0.7237181796697445
+  },
+  {
+   "controller": "E",
+   "seed": 7,
+   "q0_deg": [
+    1.25,
+    3.97
+   ],
+   "reached": true,
+   "t_reach_s": 4.28,
+   "longest_at_top_s": 0.088,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.1280000000000001,
+   "catch_active_s": 2.04,
+   "motor_speed_max_rad_s": 30.05767236557049,
+   "u_rms_nm": 0.7633569119097483
+  },
+  {
+   "controller": "E",
+   "seed": 8,
+   "q0_deg": [
+    -1.73,
+    4.87
+   ],
+   "reached": true,
+   "t_reach_s": 4.224,
+   "longest_at_top_s": 0.088,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.1280000000000001,
+   "catch_active_s": 2.092,
+   "motor_speed_max_rad_s": 30.085117220617242,
+   "u_rms_nm": 0.7638329482092626
+  },
+  {
+   "controller": "E",
+   "seed": 9,
+   "q0_deg": [
+    3.7,
+    -2.13
+   ],
+   "reached": true,
+   "t_reach_s": 4.74,
+   "longest_at_top_s": 0.09,
+   "at_top_at_end": false,
+   "time_at_top_s": 1.042,
+   "catch_active_s": 1.972,
+   "motor_speed_max_rad_s": 29.85216783599489,
+   "u_rms_nm": 0.7431244387768275
+  }
+ ]
+}

@@ -35,19 +35,22 @@ Array = np.ndarray
 
 @dataclass(frozen=True)
 class EnergyConfig:
-    # Defaults tuned 18 Nov 2026 (planar, delay + voltage limit): reaches the top in ~8.5 s on
-    # today's robot; with a 300 g tip and 70% elbow friction it reaches in ~8.3 s and the
-    # catch (acrobat.balance) holds it.
-    amplitude: float = 2.0     # A, rad: largest link-2 reference angle
-    v0: float = 0.3            # rad/s: shoulder speed where atan reaches half its range
+    # Defaults retuned 19 Nov 2026 on the model with the measured drive (k = 0.0028, torque-speed
+    # table): planar sweeps (288 + 216 settings x 3-4 seeds), then a MuJoCo sweep around the best
+    # (54 settings x 6 seeds), judged on reaching the top on today's robot first and holding it with
+    # a 300 g tip second (shared LQR catch unchanged). MuJoCo, 10 seeds: today 10/10 reached
+    # (7.2 s); 300 g held to the end 10/10; 200 g only 1/10 (tuned for 300 g).
+    # Previous (18 Nov, old model): margin 0.7 J, no margin fade, align fade 90 deg, k_d 0.05, u_max 1.
+    amplitude: float = 2.0     # rad, largest link-2 reference angle
+    v0: float = 0.3            # rad/s, shoulder speed where atan reaches half its range
     k_p: float = 3.0           # N·m/rad
-    k_d: float = 0.05          # N·m·s/rad
-    energy_gain: float = 10.0  # g
-    energy_margin: float = 0.7 # m, J above E_up (below ~0.7 J it stalls short; more arrives too fast)
-    margin_fade_deg: float = 0.0  # fade m to 0 within this shoulder angle of upright (0 = off)
-    align_fade_deg: float = 90.0  # fade the link-2 swing to 0 within this angle of upright (0 = off)
+    k_d: float = 0.15          # N·m·s/rad
+    energy_gain: float = 10.0  # g: >1 keeps full pumping until close to the upright energy
+    energy_margin: float = 0.55  # m, J above E_up (link 2's own motion counts as energy)
+    margin_fade_deg: float = 90.0  # fade m to 0 within this shoulder angle of upright (0 = off)
+    align_fade_deg: float = 45.0   # fade the link-2 swing to 0 within this angle of upright (0 = off)
     phase: float = 1.0         # +1 pumps; −1 damps the swing on this robot
-    u_max: float = 1.0         # N·m, command clip (the drive's voltage limit applies after this)
+    u_max: float = 2.87        # N·m, command clip = the drive's 1024-count cap (the torque-speed limit applies after this)
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> EnergyConfig:

@@ -10,6 +10,8 @@ This report supersedes the 18 Nov numbers.
 
 ![results](baselines_by_robot.png)
 
+Video: `mujoco_N_E_today_vs_300g.gif` (N and retuned E, today's robot and +300 g, seed 0).
+
 | Robot | Controller | Reached | Time to reach, median [range] (s) | Time at top before falling, median [max] (s) | At top at 20 s |
 |---|---|---|---|---|---|
 | Today | N | 10/10 | 6.7 [6.0–8.6] | 0.20 [0.29] | (passing over) |
@@ -21,6 +23,10 @@ This report supersedes the 18 Nov numbers.
 | +200 g tip | E | 10/10 | 5.2 [4.3–6.7] | 0.14 [0.48] | 2/10 |
 | **+300 g tip** | **N** | **10/10** | **2.8 [2.3–4.1]** | **15.2 [16.4]** | **10/10** |
 | +300 g tip | E | 10/10 | 6.2 [4.7–7.7] | 0.08 [14.8] | 2/10 |
+| **Today** | **E retuned** | **10/10** | **7.2 [6.9–8.6]** | 0.16 [0.16] | – |
+| +100 g tip | E retuned | 10/10 | 4.8 [4.6–5.7] | 0.08 [0.20] | 3/10 (passing) |
+| +200 g tip | E retuned | 10/10 | 4.4 [3.4–6.0] | 0.09 [1.12] | 1/10 |
+| **+300 g tip** | **E retuned** | **10/10** | **4.4 [3.7–6.1]** | **14.9 [16.1]** | **10/10** |
 | every version | X | 0/10 | – | – | – |
 
 Tip mass = point mass on link 2 at 18 cm from the elbow. X has no points in the plot (it never
@@ -35,15 +41,28 @@ reaches the top).
   friction, which is ~20 % larger in absolute terms now.
 - **A 300 g tip mass is needed for a reliable hold** (N 10/10 to the end). 200 g now holds in
   5/10 (was 10/10 with the old model), so 200 g is marginal.
-- **E** (my adapted energy controller) reaches the top on every version but rarely holds: its
-  arrival settings were tuned on the old model and the 300 g robot. **X** (the published method)
-  still never reaches the top.
+- **E** (my adapted energy controller), with its old settings, reached the top but rarely held.
+  **Retuned on this model** (below) it reaches the top on today's robot in 7.2 s and holds the
+  +300 g robot to the end in 10/10, like N. **X** (the published method) still never reaches the top.
+
+## Retuning E (19 Nov)
+
+Only E's own settings were tuned; the shared LQR catch and N are unchanged. Planar sweeps
+(288 + 216 settings × 3–4 seeds), then a MuJoCo sweep around the best (54 settings × 6 seeds,
+`e_sweep_mujoco_results.json`), judged on reaching the top on today's robot first and holding the
++300 g robot second. New defaults (`acrobat.energy_control.EnergyConfig`): energy margin 0.55 J
+faded out over the last 90° of the shoulder's approach, link-2 swing faded over the last 45°,
+k_d 0.15, command clip 2.87 N·m (the drive's cap; was 1 N·m). Trade-off: tuned for 300 g, the
+200 g robot now holds only 1/10 (6/10 with the intermediate setting). The planar model held
+4/4 where MuJoCo held 5/10 for the intermediate setting: the two treat friction near zero speed
+differently (MuJoCo's is sticking dry friction), so the final choice was made in MuJoCo.
+Tuning effort: E got a dedicated sweep on this model; N was not retuned (same settings as 18 Nov).
 
 ## Open items
 
 - GPU kernel parity for the new torque-speed table not yet run on the Jetson (offline).
-- E's arrival (energy margin, link-2 fade) should be retuned on the updated model before the
-  final comparison; X stays as published.
+- N has not been retuned on the updated model (E has); for a fair final comparison give N a
+  comparable tuning budget. X stays as published.
 - The model accelerates ~20 % faster than the rig in the first ~20 ms of a current step (the
   drive's current loop lags; not modelled).
 
