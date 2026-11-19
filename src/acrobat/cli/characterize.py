@@ -2,6 +2,7 @@
 
   acrobat-characterize drive RUN_DIR [--release RUN_DIR] --out DIR
   acrobat-characterize phone FILE.csv --idle-s 10 --out DIR
+  acrobat-characterize torque-cal SESSION_DIR [SESSION_DIR ...] --out DIR
 """
 
 from __future__ import annotations
@@ -44,7 +45,43 @@ def build_parser() -> argparse.ArgumentParser:
     ph.add_argument("csv", type=Path)
     ph.add_argument("--idle-s", type=float, default=10.0, help="seconds at the start with the arm still")
     ph.add_argument("--out", type=Path, required=True)
+    tc = sub.add_parser("torque-cal", help="static torque calibration sessions (spring scale)")
+    tc.add_argument("sessions", type=Path, nargs="+", help="session directories (one per direction / repeat)")
+    tc.add_argument("--p5", type=float, default=DEFAULT_P5, help="link-2 gravity term g*m2*lc2 (N*m)")
+    tc.add_argument("--k-ref", type=float, default=DEFAULT_K, help="identified torque per count, for comparison")
+    tc.add_argument("--out", type=Path, required=True)
     return p
+
+
+def _plot_torque_cal(result: dict, out: Path) -> list[str]:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    pts = result["points"]
+    i = np.array([p["i_meas"] for p in pts]); tq = np.array([p["torque_nm"] for p in pts])
+    cmd = np.array([p["iq_cmd"] for p in pts])
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+    ax = axes[0]
+    ax.scatter(i, tq, s=22, color="#2a6fdb", label="scale reading", zorder=3)
+    xs = np.linspace(min(0.0, i.min()) * 1.05, max(0.0, i.max()) * 1.05, 50)
+    f = result["fit_all_through_origin"]
+    ax.plot(xs, f["k_nm_per_count"] * xs, color="#2a6fdb", lw=1.2, label=f"fit k = {f['k_nm_per_count']:.5f} N·m/count")
+    k_ref = result["params"]["k_ref_nm_per_count"]
+    ax.plot(xs, k_ref * xs, "--", color="#888", lw=1.0, label=f"identified k = {k_ref:.5f}")
+    ax.set_xlabel("measured current (counts)"); ax.set_ylabel("torque at link 2 (N·m)"); ax.grid(alpha=0.3); ax.legend(fontsize=8)
+    ax.set_title("Static torque against measured current", fontsize=10)
+    ax = axes[1]
+    ax.scatter(np.abs(cmd), np.abs(i), s=22, color="#d9622b", zorder=3)
+    lim = max(np.abs(cmd).max(), np.abs(i).max()) * 1.05
+    ax.plot([0, lim], [0, lim], "--", color="#888", lw=1.0, label="measured = commanded")
+    ax.set_xlabel("|commanded current| (counts)"); ax.set_ylabel("|measured current| (counts)"); ax.grid(alpha=0.3)
+    ax.legend(fontsize=8); ax.set_title("Current the drive delivers at standstill", fontsize=10)
+    fig.tight_layout()
+    path = out / "torque_calibration.png"
+    fig.savefig(path, dpi=130)
+    return [str(path)]
 
 
 def _plot_drive(result: dict, releases: list[dict], out: Path) -> list[str]:
@@ -130,6 +167,26 @@ def main(argv: Sequence[str] | None = None) -> int:
             if f:
                 print(f"  fit_coast_unpowered: viscous {f['viscous_nms_rad']:.4f}, Coulomb {f['coulomb_nm']:.3f} N*m")
             print(f"  unpowered coast ({Path(rel['run']).name}): from {rel['top_speed_rad_s']:.1f} rad/s, {len(rel['coast_unpowered'])} speed bins")
+        print(f"wrote {args.out}")
+        return 0
+    if args.mode == "torque-cal":
+        from acrobat.identify.torque_cal import analyze_sessions
+
+        result = analyze_sessions(args.sessions, p5=args.p5, k_ref=args.k_ref)
+        result["plots"] = _plot_torque_cal(result, args.out)
+        (args.out / "torque_calibration.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        f = result["fit_all_through_origin"]
+        print(f"{len(result['points'])} readings; k = {f['k_nm_per_count']:.5f} N*m/count "
+              f"({100 * (result['k_vs_identified'] - 1):+.1f}% vs identified {args.k_ref}), rms {f['rms_nm']:.3f} N*m, R2 {f['r2']:.4f}")
+        for name in ("fit_positive", "fit_negative"):
+            g = result[name]
+            if g:
+                print(f"  {name}: k {g['k_nm_per_count']:.5f}, offset {g['offset_nm']:+.3f} N*m, rms {g['rms_nm']:.3f} (n {g['n']})")
+        sc = result["standstill_current"]
+        print(f"  standstill: max measured {sc['max_measured_counts']:.0f} counts, max torque {sc['max_torque_nm']:.2f} N*m, "
+              f"first saturated command {sc['first_saturated_command']}")
+        for cmd_, tr in result["tracking_by_command"]:
+            print(f"    command {cmd_:+5d}: measured/commanded {tr:.3f}")
         print(f"wrote {args.out}")
         return 0
     result = phone_vibration(args.csv, idle_s=args.idle_s)

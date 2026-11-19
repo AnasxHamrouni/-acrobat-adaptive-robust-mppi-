@@ -239,6 +239,9 @@ class Limits:
     rest_ptp_deg: float = 0.5
     vbus_max_v: float = 27.0
     vbus_every_ticks: int = 10
+    # Abort if link 2's absolute angle moves this far from where the run started (deg).
+    # For static tests where link 2 is tied down: a slipped or broken string trips it.
+    link2_motion_deg: float = float("inf")
 
 
 @dataclass
@@ -341,6 +344,7 @@ def run_schedule(
     end_t = segments[-1].t1
     starts = [seg.t0 for seg in segments]
     aborted: str | None = None
+    q12_start: float | None = None
     rows: list[dict[str, object]] = []
     prev: tuple[float, float, int] | None = None
     vmax_seen = 0.0
@@ -368,6 +372,11 @@ def run_schedule(
                 break
             if abs(math.degrees(q1 + q2)) > limits.tilt_deg:
                 aborted = f"link-2 tilt {math.degrees(q1 + q2):.1f} deg beyond {limits.tilt_deg} deg"
+                break
+            if q12_start is None:
+                q12_start = q1 + q2
+            if abs(math.degrees(q1 + q2 - q12_start)) > limits.link2_motion_deg:
+                aborted = f"link 2 moved {math.degrees(q1 + q2 - q12_start):.1f} deg (limit {limits.link2_motion_deg} deg)"
                 break
             if prev is not None and latest.t_real_ns > prev[2]:
                 dt = (latest.t_real_ns - prev[2]) / 1e9

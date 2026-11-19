@@ -82,6 +82,18 @@ def build_parser() -> argparse.ArgumentParser:
                         help="positive counts, largest first; each direction runs the whole list")
     stairs.add_argument("--step-s", type=float, default=3.0)
     stairs.add_argument("--rest-s", type=float, default=5.0)
+    tcal = sub.add_parser("torque-cal", help="static torque calibration: link 2 tied to a spring scale, read it at each level")
+    _common(tcal)
+    tcal.add_argument("--direction", type=int, choices=(1, -1), required=True,
+                      help="+1 or -1: the side the string is on (the motor pulls against it)")
+    tcal.add_argument("--radius-m", type=float, required=True, help="string attachment distance from the elbow axis (m)")
+    tcal.add_argument("--levels", type=int, nargs="+", default=[50, 100, 150, 200, 300, 400, 500, 600, 800, 1000],
+                      help="positive counts, run in this order")
+    tcal.add_argument("--hold-s", type=float, default=4.0)
+    tcal.add_argument("--rest-s", type=float, default=2.0)
+    tcal.add_argument("--repeat", type=int, default=1, help="run the whole level list this many times")
+    tcal.add_argument("--motion-limit-deg", type=float, default=15.0,
+                      help="abort if link 2 turns this far (string slipped or broke)")
     prof = sub.add_parser("profile", help="multi-sine current profile: identification runs")
     _common(prof)
     prof.add_argument("--amplitude", type=int, required=True, help="peak |iq| in counts")
@@ -137,9 +149,80 @@ def _segments(args: argparse.Namespace):
     return step_schedule(args.iq, count=args.count, on_s=args.on_s, off_s=args.off_s)
 
 
-def main(argv: Sequence[str] | None = None, *, confirm_fn: Callable[[], str] | None = None) -> int:
+def _read_scale(iq: int, expect_kg: float, *, input_fn: Callable[[str], str]) -> float | None:
+    """Ask for the scale reading in kg. Enter skips the level; 'q' raises to stop the session."""
+    while True:
+        text = input_fn(f"  scale reading for {iq:+d} counts in kg (expected ~{expect_kg:.2f}; Enter = skip, q = stop): ").strip()
+        if text == "":
+            return None
+        if text.lower() == "q":
+            raise KeyboardInterrupt
+        try:
+            value = float(text.replace(",", "."))
+        except ValueError:
+            print("  not a number, try again")
+            continue
+        if value < 0.0:
+            print("  negative reading; give the magnitude")
+            continue
+        return value
+
+
+def _torque_cal(args: argparse.Namespace, confirm_fn: Callable[[], str] | None, input_fn: Callable[[str], str]) -> int:
+    from acrobat.identify.torque_cal import run_session
+
+    if args.hold_s < 2.5:
+        raise SafetyError("--hold-s must be at least 2.5 s (the analysis averages the last 2 s)")
+    peak = max(args.levels)
+    print(f"torque-cal: direction {args.direction:+d}, radius {args.radius_m} m, levels {args.levels} counts x {args.repeat}, "
+          f"hold {args.hold_s:g} s, peak |iq| {peak}")
+    print(f"limits: shoulder {args.shoulder_limit_deg} deg, link-2 motion {args.motion_limit_deg} deg, "
+          f"speed {args.speed_limit} rad/s, encoder stale {args.stale_ms} ms, bus {args.vbus_max} V")
+    if not args.confirm_live:
+        print("dry-run: no CAN opened, no command sent. Add --confirm-live --confirm-ident to run.")
+        return 0
+    if not args.confirm_ident:
+        raise SafetyError("live run needs --confirm-ident as well as --confirm-live")
+    answer = (confirm_fn or (lambda: input(f"Link 1 clamped, link 2 tied to the scale, e-stop in hand. Type {OPERATOR_LIVE_CONFIRM}: ").strip()))()
+    if answer != OPERATOR_LIVE_CONFIRM:
+        raise SafetyError("not confirmed; nothing sent")
+
+    from acrobat.config import load_config
+    from acrobat.motor import MotorCAN
+
+    limits = Limits(
+        shoulder_deg=args.shoulder_limit_deg, tilt_deg=float("inf"), speed_rad_s=args.speed_limit,
+        stale_ms=args.stale_ms, vbus_max_v=args.vbus_max, link2_motion_deg=args.motion_limit_deg,
+    )
+    sign = (-1 if args.flip_shoulder else 1, -1 if args.flip_elbow else 1)
+    zero_counts = load_zero(args.zero) if args.zero.exists() else None
+    out_dir = default_run_dir(args.out, "torquecal")
+    receiver = UdpEncoderReceiver(args.bind)
+    try:
+        with MotorCAN(load_config(args.config), armed=True, allow_torque_closed_loop=True, allow_torque_zero_iq=True) as motor:
+            try:
+                session = run_session(
+                    motor, receiver, out_dir=out_dir, levels=args.levels, direction=args.direction, radius_m=args.radius_m,
+                    read_fn=lambda iq, exp: _read_scale(iq, exp, input_fn=input_fn), limits=limits,
+                    hold_s=args.hold_s, rest_s=args.rest_s, repeat=args.repeat,
+                    rate_hz=args.rate_hz, sign=sign, zero=zero_counts,
+                )
+            except KeyboardInterrupt:
+                print("stopped by the operator; readings so far are saved")
+                session = json.loads((out_dir / "session.json").read_text())
+    finally:
+        receiver.close()
+    done = sum(1 for e in session["entries"] if e.get("scale_kg") is not None)
+    print(f"session dir: {out_dir}  readings: {done}  stopped: {session.get('stopped')}")
+    return 0 if not session.get("stopped") else 2
+
+
+def main(argv: Sequence[str] | None = None, *, confirm_fn: Callable[[], str] | None = None,
+         input_fn: Callable[[str], str] = input) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.mode == "torque-cal":
+            return _torque_cal(args, confirm_fn, input_fn)
         if args.mode == "zero":
             receiver = UdpEncoderReceiver(args.bind)
             try:
