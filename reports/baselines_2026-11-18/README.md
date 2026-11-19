@@ -1,5 +1,8 @@
 # Swing-up baselines N, E and X, and holding the top, 18–19 Nov 2026
 
+> **Superseded** by `reports/baselines_2026-11-19` (model updated with the measured torque per
+> count and torque-speed limit). Kept for the record and for the X derivation and robot comparison.
+
 Task (set 18 Nov): **reach the top**; holding is the secondary result. MuJoCo, identified plant
 (friction, 4 ms delay, supply-voltage torque limit), 20 s per run, 10 seeds per controller and
 robot version, each run starting hanging with both joints uniform in ±5°. "At the top" =
