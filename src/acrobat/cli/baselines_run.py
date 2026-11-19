@@ -1,4 +1,6 @@
-"""Swing-up baselines in simulation: N (nominal MPPI) and E (energy), each with the LQR catch.
+"""Swing-up baselines in simulation: N (MPPI), E (energy, adapted) and X (Xin et al. 2012).
+
+N and E use the shared LQR catch (``acrobat.balance``); X uses its paper's own LQR and switch rule.
 
 Every run starts hanging with a small random offset (seeded) and lasts ``duration_s``.
 Primary result: whether and when the arm reaches the top (shoulder within ``success.shoulder_deg``
@@ -24,12 +26,13 @@ import yaml
 from acrobat.balance import CatchConfig, UprightCatch, upright_error
 from acrobat.dynamics import AcrobatDynamics
 from acrobat.energy_control import EnergyConfig, EnergySwingUp
+from acrobat.energy_xin import XinConfig, XinEnergySwingUp
 from acrobat.mppi import MPPI, MPPIConfig
 from acrobat.mppi_cost import make_cost
 from acrobat.plant import REPO_ROOT, AcrobatPlant, load_plant
 from acrobat.sim_env import AcrobatEnv, PlanarAcrobatEnv
 
-CONTROLLERS = ("N", "E")
+CONTROLLERS = ("N", "E", "X")
 CATCH_EVERY = 2  # sim steps per catch / energy update (250 Hz at 2 ms)
 
 
@@ -73,7 +76,7 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
     res = env.reset(q0, np.zeros(2))
     catch = UprightCatch(dyn, CatchConfig.from_mapping(cfg.get("catch", {}))) if cfg.get("catch_enabled", True) else None
 
-    mppi = energy = None
+    mppi = energy = xin = None
     substeps = CATCH_EVERY
     if ctl_name == "N":
         mcfg_raw = yaml.safe_load(_repo_path(cfg["mppi_config"]).read_text())
@@ -81,6 +84,9 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
         cost = make_cost("swingup", dyn, mcfg_raw["costs"], stage_scale=1.0 / mcfg.substeps)
         mppi = MPPI(dyn, mcfg, cost, seed=seed)
         substeps = mcfg.substeps
+    elif ctl_name == "X":
+        xin = XinEnergySwingUp(dyn, XinConfig.from_mapping(cfg.get("xin", {})))
+        catch = None  # X balances with its own LQR and switching rule
     else:
         energy = EnergySwingUp(dyn, EnergyConfig.from_mapping(cfg.get("energy", {})))
 
@@ -95,7 +101,11 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
             held = catch.update(x)
             if was and not held and mppi is not None:
                 mppi.reset()
-        if held:
+        if xin is not None:
+            if k % CATCH_EVERY == 0:
+                u = xin.command(x)
+            held = xin.balancing
+        elif held:
             if k % CATCH_EVERY == 0:
                 u = catch.command(x)
         elif mppi is not None:
