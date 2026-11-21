@@ -11,11 +11,11 @@
 \newenvironment{decision}{\par\medskip\noindent\begin{minipage}{\linewidth}\hrule\smallskip\textbf{Decision.}~}{\smallskip\hrule\end{minipage}\par\medskip}
 \title{Identification log: belt-driven Acrobot}
 \author{Anas Hamrouni\\ \small Living document, updated as identification proceeds. Methods are in the \emph{identification guide}.}
-\date{Version 3, 18 November 2026}
+\date{Version 4, 21 November 2026}
 \begin{document}
 \maketitle
 
-\noindent\textbf{Status.} The model is identified on two days, validated on large motion and checked with a hanging scale; the plant file uses the two-day fit (Section~10). Still open: belt-tensioner check and adding velocity-strengthening friction to the simulator. The derivative-filter cutoff is settled at 6\,Hz on evidence (Section~10.6).
+\noindent\textbf{Status.} The model is identified on two days, validated on large motion and checked with a hanging scale. On 19 Nov the torque per current count and the drive's torque--speed limit were measured directly, and the identification was refitted with the measured torque scale (Section~11); the plant file uses that refit. The derivative-filter cutoff is settled at 6\,Hz (Section~10.6). Still open: belt-tensioner check, GPU-kernel check of the new torque limit, and re-identifying link~2 if a tip mass is added.
 
 \section*{Key points in short}
 \begin{itemize}
@@ -23,6 +23,7 @@
   \item \textbf{The drive brakes link~2 while it moves.} Friction is weaker at low speed and saturates at full value above $\sim$1\,rad/s. This is \emph{velocity-strengthening} friction, the inverse of the Stribeck effect. Modelling it cut link-2 prediction error by 35\,\% (21.8$^\circ\to$14.2$^\circ$ at 0.8\,s).
   \item \textbf{Two separate drive effects.} Moving: speed-dependent braking (modelled). Stopped: the drive can hold the link in place (seen at $-28^\circ$). This only spoils static calibration, not prediction.
   \item \textbf{Day 2 (18 Nov).} Driven runs repeat within about 3\,\%. A release window cut off by the end of a log held the catch and moved $k$ by 36\,\%; the filter now drops such windows. The 14 Nov model predicts the new runs (up to $\pm101^\circ$) as well as the old held-out run.
+  \item \textbf{Day 3 (19 Nov).} A spring-scale test measured $k=0.0028$\,N\,m/count, 25\,\% above the identified 0.00223: on this robot the identification cannot fix the absolute torque scale. The drive delivers its full 1024-count cap at standstill (2.87\,N\,m), so the 18 Nov limit of 0.97\,N\,m was wrong. The plant now uses a refit anchored at the measured $k$ and a measured torque--speed table.
   \item \textbf{Remaining error.} Link~2: $\sim$14$^\circ$ typical and $\sim$50$^\circ$ worst case after 0.8\,s. This is the measured uncertainty robust and adaptive MPPI must cover.
 \end{itemize}
 
@@ -261,14 +262,14 @@ Torque scale (on $k$) & 0.92--1.08 & day-to-day spread of the common scale \\
 Masses & $\pm3\,\%$ & weighed \\
 CoM & $\pm4$\,mm & $l_{c2}$ between fits; $p_4$ hanging check \\
 $I_{zz1}$ / $I_{zz2}$ & $\pm5\,\%$ / $\pm10\,\%$ & between fits \\
-Shoulder viscous & 0.008--0.018 N\,m\,s/rad & fits; Coulomb 0--0.04 N\,m (not identifiable) \\
-Elbow viscous / Coulomb & 0.003--0.009 / 0.03--0.085 & constant and velocity-strengthening fits, staircase \\
-Motor viscous / Coulomb & 0.0002--0.0015 / 0.029--0.058 & same \\
+Shoulder viscous & 0.004--0.016 N\,m\,s/rad & fits, 19 Nov refit (Coulomb 0--0.04) \\
+Elbow viscous / Coulomb & 0.003--0.009 / 0.04--0.11 & fits, 19 Nov refit \\
+Motor viscous / Coulomb & 0.0002--0.0015 / 0.035--0.08 & same \\
 Delay & 2--8\,ms & step tests \\
 \bottomrule
 \end{tabular}
 \end{center}
-Belt efficiency is fixed at 1: belt losses are inside the identified $k$.
+Belt efficiency is fixed at 1: belt losses are inside the identified $k$. (Friction ranges re-centred on 19 Nov; the torque-scale range is kept at $\pm8\,\%$ although $k$ is now measured within $\pm1\,\%$, because the drive delivers 85--90\,\% of a fast current step.)
 
 \subsection{Choosing the derivative-filter cutoff}
 \begin{itemize}
@@ -281,13 +282,50 @@ Belt efficiency is fixed at 1: belt losses are inside the identified $k$.
 Keep the 6\,Hz cutoff: it passes the rigid-body band and stops the unmodelled band. Expect $k$ and the link-2 terms to be about 4\,\% low; the $\pm8\,\%$ torque-scale range covers this. An independent check of the common scale needs a known added mass on link~2 (it shifts $p_5$ by exactly $g\,m\,r$).
 \end{decision}
 
+\section{Day 3: drive tests and the torque scale (19 Nov)}
+\subsection{Why these tests}
+Two numbers in the model rested on weak evidence: the torque per count $k$ (only from the dynamic fit, with a soft common scale) and the drive's torque limit below 12\,rad/s (a straight line extrapolated from data near top speed, giving 0.97\,N\,m at standstill). Both matter for the controllers: $k$ converts every torque into a current command, and the limit decides how hard the controllers can push. Procedures: identification guide, Section~9; \code{docs/drive-characterization-tests.md}.
+
+\subsection{D1: static torque calibration with a spring scale}
+Link~1 clamped hanging, link~2 hanging, tied at its tip ($r=0.20$\,m, checked) by a horizontal string to a hanging scale (checked with 5\,kg). The motor pulls against the string at 50 to 1000 counts; the operator reads the scale in the last 2\,s of each 4\,s hold (\code{acrobat-ident-run torque-cal}). Analysis: $k\,i_{\text{meas}} = s\,F\,r\cos\varphi + p_5\sin\varphi$ ($\varphi$ link~2's small deflection, $s$ the command sign).
+
+\medskip
+\begin{center}\small
+\begin{tabular}{lrrr}
+\toprule
+Session & $k$ (N\,m/count) & Offset (N\,m) & rms (N\,m) \\ \midrule
+positive direction & 0.00283 & $-0.02$ & 0.019 \\
+negative direction (repeat) & 0.00280 & $+0.03$ & 0.068 \\
+both, through zero & \textbf{0.00277} ($R^2$ 0.9986) & -- & 0.053 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item The drive tracks the command exactly at standstill: measured/commanded current 1.000 up to 1000 counts in both directions (up to 2.8\,N\,m measured on the scale).
+  \item Below $\sim$300 counts the apparent $k$ rises with the level: static friction of about 0.13\,N\,m holds part of the torque.
+  \item The first negative-side sessions read 47\,\% high. The spin-ups below show the drive is symmetric, and the repeat with the same attachment point as the positive side agreed within 1\,\%; the first ones had a different string geometry and are excluded.
+\end{itemize}
+
+\subsection{D2: high-current spin-ups}
+Link~1 clamped, link~2 free; 1\,s steps of $\pm450$, 600, 800, 1000 counts, twice (\code{acrobat-ident-run hold}). Up to $\sim$18\,rad/s the drive delivers 85--90\,\% of the command (its current loop lags the fast acceleration); between 18 and 24\,rad/s the deliverable current falls steeply to $\sim$120 counts (supply voltage); top speed 29.8--30.0\,rad/s. Start-up acceleration per count is equal in both directions within 0.5\,\% at 450 counts. The 200\,Hz current readings undersample the fast part, so the plant table above 10\,rad/s was fitted to the measured speed--time curves (robot model, Section~4).
+
+\subsection{Why the identification missed the torque scale}
+The motor turns link~2 from the base. Its torque enters the link-2 equation together with $p_2$, $p_3$, $p_5$ and the link-2 and motor friction, and reaches link~1 only through the small coupling $p_3$. Scaling $k$ and those terms together barely changes the predicted motion, so the fit is almost indifferent to the scale: refits with $k$ fixed from 0.0024 to 0.0041 explain the data equally well (shoulder residual 0.145--0.150\,N\,m; link-2 residual relative to the torque scale 0.041--0.046). This is the ``weakly identified common scale'' of Section~10.4, larger than the $\pm8\,\%$ assumed there.
+
+\subsection{Refit anchored at the measured $k$}
+The two-day data was refitted (velocity-strengthening model, $v_s=1.6$\,rad/s) with $k=0.0028$ and shoulder Coulomb fixed at 0 (the free fit gave a negative value). The coupling term gives $l_{c2}=3.29$\,cm, the gravity term 2.77\,cm; $l_{c2}$ from $p_3$ predicts the held-out runs best (link~2 at 0.8\,s: 8.8 and 13.8$^\circ$ vs 9.5 and 14.7$^\circ$ for the free fit). Values: robot model, Section~3.
+\begin{decision}
+Use $k=0.0028$\,N\,m/count from the scale and the refit anchored at it in the plant; replace the extrapolated voltage line with the measured torque--speed table (in the NumPy model, MuJoCo and the GPU kernel); set the command cap to 1024 counts $\times\,k=2.87$\,N\,m. The 18 Nov values ($k=0.00223$, the 0.97\,N\,m line) are superseded. Data and scripts: \code{reports/drive\_characterization\_2026-11-19}.
+\end{decision}
+
 \section{Open items}
 \begin{enumerate}
-  \item Inspect the belt tensioner idler (bearing, tension, flange rubbing) before more motor tests.
-  \item Optional: known added mass on link~2 to pin the common scale of $k$ and the link-2 terms.
-  \item Done 18 Nov: velocity-strengthening friction and the supply-voltage (torque-speed) limit are in the simulators and the GPU kernel (hardware characterization report). Optional: a standstill current test above 436 counts to check the limit below 12\,rad/s.
-  \item Retune nominal MPPI swing-up on the identified plant (it was tuned on CAD).
+  \item Inspect the belt tensioner idler (bearing, tension, flange rubbing); it may explain the direction difference.
+  \item Run the GPU-kernel parity test for the new torque--speed table on the Jetson.
+  \item If a tip mass is added to link~2 (suggested by the balance simulations), re-identify link~2 (a profile run and releases; the scale test is not needed again).
+  \item The drive's current-loop lag (85--90\,\% of a fast step) is not modelled.
   \item Log model prediction error during closed-loop swing-up, to validate near $\pm180^\circ$.
+  \item Done: velocity-strengthening friction and a measured torque limit in the simulators and kernel (18--19 Nov); MPPI retuned on the identified plant (19 Nov, controllers and benchmarks document); the added-mass check of the common scale is replaced by the direct scale calibration.
 \end{enumerate}
 
 \end{document}

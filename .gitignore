@@ -90,3 +90,4 @@ docs/literature-pdfs/_*.json
 !reports/baselines_2026-11-19/
 !reports/baselines_2026-11-19/**
 !reports/baselines_2026-11-19/**/*.png
+!docs/controllers-and-benchmarks/figs/*.png

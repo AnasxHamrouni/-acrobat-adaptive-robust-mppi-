@@ -11,11 +11,11 @@
 \newenvironment{keyidea}{\par\medskip\noindent\begin{minipage}{\linewidth}\hrule\smallskip\textbf{Key idea.}~}{\smallskip\hrule\end{minipage}\par\medskip}
 \title{Identifying the parameters of a two-link arm:\\ a step-by-step guide for beginners}
 \author{Anas Hamrouni\\ \small Belt-driven Acrobot, Innopolis University bachelor thesis}
-\date{13 November 2026}
+\date{13 November 2026, updated 21 November 2026}
 \begin{document}
 \maketitle
 
-\noindent\textbf{Goal.} A model-based controller (here MPPI) predicts the robot's motion with equations that contain physical numbers: masses, inertias, friction, motor strength. CAD values for these numbers are often wrong by 10--50\,\%. \emph{Parameter identification} measures them on the real robot. This guide explains the whole routine in order: the model, the maths, the experiment, the data processing, the fit and the checks. Section~9 is a checklist of what to do.
+\noindent\textbf{Goal.} A model-based controller (here MPPI) predicts the robot's motion with equations that contain physical numbers: masses, inertias, friction, motor strength. CAD values for these numbers are often wrong by 10--50\,\%. \emph{Parameter identification} measures them on the real robot. This guide explains the whole routine in order: the model, the maths, the experiment, the data processing, the fit and the checks. Section~9 adds two direct drive tests that pin down what the fit cannot. Section~10 is a checklist of what to do.
 
 \section{The robot and its coordinates}
 Two links hang from a fixed shoulder. The shoulder joint is \emph{passive} (no motor). A motor on the base turns link~2 through a 1:1 belt.
@@ -187,6 +187,33 @@ In simulation, a simple local-polynomial derivative biased the shoulder inertia 
   \item \textbf{Repeat on another day}. The spread between days is the real uncertainty; it sets the parameter ranges for robust MPPI.
 \end{enumerate}
 
+\section{Measuring the torque scale and the drive limit directly}
+The fit only finds ratios; one parameter must be fixed as the ruler (Section~3.2). On a belt-driven arm this is not enough for the motor torque: the motor turns link~2 from the base, so its torque reaches link~1 only through the small coupling term. Scaling $k$ together with the link-2 terms then changes the predicted motion very little, and the fit cannot tell a torque scale of 0.0024 from 0.0041\,N\,m/count. Two short tests on the rig fix this (commands and safety: \code{docs/drive-characterization-tests.md}).
+
+\begin{keyidea}
+Whatever the fit cannot see, measure directly: the torque per count with a spring scale, and the torque the drive can deliver at each speed with current steps.
+\end{keyidea}
+
+\subsection*{Test D1: torque per count with a spring scale}
+\begin{enumerate}
+  \item Clamp link~1 hanging. Tie link~2 at its tip, at a measured distance $r$ from the elbow axis, with a thin non-stretching string running horizontally to a hanging scale fixed to the frame. Check the scale with a known weight and zero it lying horizontally.
+  \item \code{acrobat-ident-run torque-cal --direction $\pm1$ --radius-m $r$}: the motor holds 50, 100, \dots, 1000 counts for 4\,s each; read the scale in the last 2\,s and type it in. Repeat on the other side of link~2 with the other direction, with the same attachment point.
+  \item In steady state the motor torque balances the string and link~2's weight:
+  \[
+  k\,i_{\text{meas}} = s\,F\,r\cos\varphi + p_5\sin\varphi ,
+  \]
+  with $F$ the scale force, $\varphi$ link~2's small deflection and $s$ the command sign. Fit $k$ per direction (\code{acrobat-characterize torque-cal}). The two directions should agree within a few percent; a large difference means the string geometry differed.
+\end{enumerate}
+
+\subsection*{Test D2: torque--speed limit with current steps}
+\begin{enumerate}
+  \item Link~1 clamped, link~2 free. \code{acrobat-ident-run hold --levels 450 600 800 1000 --hold-s 1 --rest-s 4}, twice.
+  \item Plot the measured current against link~2's speed for each command. Where it stays below the command, the drive is at its limit. Use the measured current at low speed; where the speed rises too fast for the current readings, fit the limit so simulated spin-ups match the measured speed curves.
+\end{enumerate}
+
+\subsection*{Using the results}
+Refit the identification with $k$ fixed at the measured value (and $p_4$ as before); the fit is then anchored by two independent rulers. Put the measured torque--speed table into the simulator, and set the torque cap to the software current cap times $k$.
+
 \section{Checklist and code map}
 \noindent\begin{tabularx}{\linewidth}{@{}lL@{}}
 \toprule
@@ -198,6 +225,8 @@ Process & Filtered derivatives, trimmed edges: \code{prepare\_log(cutoff\_hz=6)}
 Fit & \code{acrobat-ident-run fit RUNS --p4 3.586}; check $\kappa$, std, warnings \\
 Validate & Open-loop prediction over the controller horizon (0.8\,s) on the held-out run; residual vs.\ motor angle (cogging) \\
 Convert & \code{physical\_from\_base}, then update \code{params/acrobat\_plant.yaml} \\
+Drive & Torque per count with a spring scale (\code{acrobat-ident-run torque-cal}) and current steps for the torque--speed limit (\code{hold}); analysis \code{acrobat-characterize torque-cal}, \code{drive} \\
+Anchor & Refit with $k$ fixed at the measured value; update the plant's $k$, torque cap and torque--speed table \\
 Repeat & Second day; report the spread \\
 \bottomrule
 \end{tabularx}
@@ -211,6 +240,8 @@ Repeat & Second day; report the spread \\
   \item Filtering $q$ but not $u$, or with a filter that shifts time: misaligned signals bias the fit.
   \item Ignoring delay: the torque that moves the arm now was commanded earlier.
   \item Validating on the same data used for fitting: always use a separate run.
+  \item Trusting the fitted torque scale on a belt-driven arm: measure $k$ directly (Section~9).
+  \item Extrapolating a torque--speed line measured near top speed down to standstill: measure the low-speed end.
 \end{itemize}
 
 \end{document}
