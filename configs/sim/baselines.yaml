@@ -18,3 +18,9 @@ success:
 energy: {}                   # EnergyConfig overrides (defaults in acrobat.energy_control)
 catch: {}                    # CatchConfig overrides (defaults in acrobat.balance)
 xin: {}                      # XinConfig overrides (defaults = [X12] rules, in acrobat.energy_xin)
+robust:                      # R: paired ensemble MPPI (acrobat.mppi.RobustMPPI), same compute as N
+  n_samples: 96              # control sequences per step; each is rolled out under every model below
+  # Robot torque scales the planner considers (true torque = scale x command). Wide on purpose
+  # (26 Nov 2026 mismatch study): log-spaced 0.3-1.25, nominal 1.0 included. The identified
+  # uncertainty alone is +-8 % (0.92-1.08).
+  torque_scales: [0.3, 0.37, 0.45, 0.55, 0.68, 0.83, 1.0, 1.25]

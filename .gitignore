@@ -91,3 +91,6 @@ docs/literature-pdfs/_*.json
 !reports/baselines_2026-11-19/**
 !reports/baselines_2026-11-19/**/*.png
 !docs/controllers-and-benchmarks/figs/*.png
+!reports/mismatch_2026-11-26/
+!reports/mismatch_2026-11-26/**
+!docs/n-and-e-methods/figs/*.png

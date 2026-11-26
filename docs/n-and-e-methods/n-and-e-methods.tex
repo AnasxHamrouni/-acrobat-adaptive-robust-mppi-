@@ -1,0 +1,262 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\emergencystretch=3em
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\definecolor{accent}{HTML}{2a78d6}
+\definecolor{warm}{HTML}{eb6834}
+\newenvironment{keyidea}{\par\medskip\noindent\begin{minipage}{\linewidth}\color{accent}\hrule\smallskip\color{black}\textbf{Key idea.}~}{\smallskip\color{accent}\hrule\end{minipage}\par\medskip}
+\tikzset{blk/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, font=\small, inner sep=4pt},
+  sig/.style={-{Latex[length=2mm]}, thick}}
+\title{Swing-up controllers N and E:\\ how they work}
+\author{Anas Hamrouni}
+\date{26 November 2026}
+\begin{document}
+\maketitle
+
+\noindent This note explains the two swing-up controllers compared in the simulation study: \textbf{N}, nominal model predictive path integral control (MPPI), and \textbf{E}, an energy-based controller designed for this robot. It gives every equation and setting used in the code, explains why each part is there, and ends with how the two behave when the model is deliberately wrong.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+& \textbf{N: nominal MPPI} & \textbf{E: energy controller} \\ \midrule
+Principle & Plans: tries 768 random torque sequences on the model, 0.8\,s ahead, and applies the best & Reacts: swings link~2 in step with the shoulder, as hard as the missing energy demands \\
+Uses the model for & Everything: masses, friction, torque per count, delay, drive limit & Only the energy: masses, lengths, gravity \\
+Rate, cost per step & 50\,Hz; 768 rollouts of 400 steps & 250\,Hz; a few arithmetic operations \\
+Tuned settings & 9 (sampling + cost weights) & 10 (law shape and gains) \\
+Near the top & Hands over to the same LQR balance controller & Same \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The robot, and how link~2 can move link~1}
+\subsection{Coordinates and model}
+$q_1$ is the shoulder angle (0 hanging, $\pi$ upright), $q_2$ the elbow angle of link~2 relative to link~1. The motor sits on the base and turns link~2 through a 1:1 belt, so it drives link~2's angle relative to the \emph{ground}, $q_1+q_2$. The equations of motion are
+\begin{equation}
+M(q)\ddot q + C(q,\dot q)\dot q + G(q) + F(\dot q) = B\,\tau,\qquad B=\begin{bmatrix}1\\1\end{bmatrix},
+\end{equation}
+with $\tau$ the drive torque (N\,m), $F$ the identified friction (shoulder and elbow viscous; elbow and motor-shaft Coulomb with a speed-dependent part), and $M$ including the rotor inertia. All values are in \code{params/acrobat\_plant.yaml}.
+
+\subsection{Energy}
+The total energy is $E = \tfrac12\dot q^\top M(q)\dot q + V(q)$, with
+$V(q) = -g\big[m_1 l_{c1}\cos q_1 + m_2(l_1\cos q_1 + l_{c2}\cos(q_1+q_2))\big]$.
+It is $E_{\text{hang}}=-3.75$\,J hanging at rest and $E_{\text{up}}=+3.75$\,J upright at rest, so the swing-up must add $\Delta E = 7.5$\,J. From the equations of motion,
+\begin{equation}
+\dot E = \tau\,(\dot q_1+\dot q_2) - \dot q^\top F(\dot q):
+\end{equation}
+the drive adds energy whenever its torque has the sign of the motor-shaft speed $\dot q_1+\dot q_2$, and friction removes it.
+
+\subsection{The link-1 equation without the motor}
+Subtracting the second row of (1) from the first removes $\tau$ (both rows contain it once). With $h = m_2 l_1 l_{c2}$:
+\begin{equation}
+\underbrace{(M_{11}-M_{12})}_{0.115\ \text{kg\,m}^2}\,\ddot q_1
+= -\,h\big[\cos q_2\,\ddot q_2 - \sin q_2\,(\dot q_1+\dot q_2)^2\big]
+\;-\; \underbrace{p_4}_{3.59\ \text{N\,m}}\sin q_1 \;-\; f_1(\dot q_1) \;+\; f_2(\dot q_2).
+\end{equation}
+Link~2's own gravity, the rotor and the motor-shaft friction cancel out. Link~1 is pushed only by
+\begin{itemize}
+  \item the \textbf{reaction of link~2's motion} relative to link~1, scaled by $h = 0.0055$\,kg\,m$^2$ (small: link~2's centre of mass is only $l_{c2}=3.3$\,cm from the elbow);
+  \item the \textbf{elbow friction} $f_2$ (up to 0.09\,N\,m), which drags link~1 along when link~2 turns relative to it.
+\end{itemize}
+Against these, gravity on link~1 is up to $p_4 = 3.59$\,N\,m. \textbf{This is why the swing-up is hard on this robot}, and it is the key to understanding E.
+
+\section{Shared parts}
+\begin{center}
+\begin{tikzpicture}[node distance=6mm and 8mm]
+\node[blk] (robot) {robot\\\footnotesize MuJoCo, 2\,ms};
+\node[blk, right=of robot] (state) {measured\\state $x$};
+\node[blk, right=12mm of state, yshift=6mm, fill=accent!8] (sw) {swing-up: \textbf{N} or \textbf{E}};
+\node[blk, right=12mm of state, yshift=-6mm, fill=warm!10] (lqr) {LQR balance (near the top)};
+\node[blk, right=12mm of $(sw.east)!0.5!(lqr.east)$] (sel) {switch};
+\node[blk, below=7mm of lqr] (drive) {drive: 4\,ms delay,\\ torque cap, speed limit};
+\draw[sig] (robot) -- (state);
+\draw[sig] (state.east) -- ++(4mm,0) |- (sw.west);
+\draw[sig] (state.east) -- ++(4mm,0) |- (lqr.west);
+\draw[sig] (sw.east) -| ($(sel.west)+(-4mm,0)$) -- (sel.west);
+\draw[sig] (lqr.east) -| ($(sel.west)+(-4mm,0)$) -- (sel.west);
+\draw[sig] (sel.south) |- (drive.east);
+\draw[sig] (drive.west) -| (robot.south);
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+  \item \textbf{Drive model.} Each command reaches the robot after 4\,ms. The command is capped at $\pm2.87$\,N\,m (1024 counts $\times$ 0.0028\,N\,m/count), and the torque the drive can deliver \emph{along} the motion falls with speed (measured torque--speed table; zero at about 30\,rad/s). Braking is limited only by the cap.
+  \item \textbf{Balance at the top (both).} An LQR controller on the linearized upright model, $Q=\mathrm{diag}(10,10,1,1)$, $R=3$, 250\,Hz, plus feed-forward of the motor-shaft friction. It takes over when the shoulder is within $8^\circ$ of upright, link~2 within $25^\circ$ of straight, $|\dot q_1|<2$\,rad/s and $|\dot q_2|<6$\,rad/s, and hands back if the shoulder leaves $\pm15^\circ$. N and E use the identical controller, so only the swing-up differs.
+  \item \textbf{Success.} ``Reached the top'': shoulder within $10^\circ$ of upright and link~2 within $30^\circ$ of straight at the same time.
+\end{itemize}
+
+\section{E: the energy controller}
+\begin{keyidea}
+Like a child on a swing moving their legs: link~2 is thrown back and forth \emph{in step with the shoulder's swing}. Each throw pushes link~1 through the reaction term and the elbow friction of eq.~(3), and the swing grows. The missing energy decides how hard to throw; near the top the throwing stops and link~2 is straightened, so the balance controller can catch the arm.
+\end{keyidea}
+
+\subsection{Why not pump the total energy directly?}
+The textbook energy law, $\tau = k\,(E_{\text{up}}-E)\,(\dot q_1+\dot q_2)$, makes $\dot E>0$ by eq.~(2). On this robot it fails: link~2 is nearly balanced on the elbow ($l_{c2}=3.3$\,cm), so the added energy goes into \emph{spinning link~2}, which barely moves link~1 (eq.~3), while friction removes it. In simulation the shoulder only reached about $120^\circ$ after 20\,s. E therefore controls \emph{how} link~2 moves, not only how much energy goes in.
+
+\subsection{The law, step by step}
+\begin{center}
+\begin{tikzpicture}[node distance=5mm and 6mm]
+\node[blk] (e) {energy\\$E(x)$};
+\node[blk, right=of e] (s) {strength\\$s$ (4)};
+\node[blk, right=of s] (r) {link-2 target\\$q_{2,\text{ref}}$ (5)};
+\node[blk, right=of r] (pd) {PD on link~2\\$u$ (6)};
+\node[blk, right=of pd] (clip) {clip\\$\pm2.87$};
+\node[blk, below=6mm of s, font=\footnotesize] (fm) {margin fade};
+\node[blk, below=6mm of r, font=\footnotesize] (fa) {shoulder speed $\dot q_1$,\\ align fade};
+\draw[sig] (e) -- (s); \draw[sig] (s) -- (r); \draw[sig] (r) -- (pd); \draw[sig] (pd) -- (clip);
+\draw[sig] (fm) -- (s); \draw[sig] (fa) -- (r);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Step 1: how much pumping.} The energy still missing, relative to the whole swing-up, sets a strength $s\in[-1,1]$:
+\begin{equation}
+s = \mathrm{clip}\!\left(g\,\frac{E_{\text{up}} + m(q_1) - E}{\Delta E},\;-1,\;1\right),\qquad
+m(q_1) = m_0\,\min\!\Big(1,\frac{|e_1|}{\theta_m}\Big),
+\end{equation}
+where $e_1$ is the shoulder's distance from upright. With the gain $g=10$, $s$ stays at 1 (full pumping) until the missing energy is below $\Delta E/10 = 0.75$\,J, then falls to 0, and turns negative (damping) if there is too much energy.
+The margin $m_0=0.55$\,J is needed because link~2's own swinging counts in $E$: without it the controller believes it is done while the shoulder is still about $20^\circ$ short. The margin fades out over the last $\theta_m=90^\circ$, so the arm does not arrive with excess energy.
+
+\textbf{Step 2: where link~2 should be.} The target for link~2's angle relative to link~1:
+\begin{equation}
+q_{2,\text{ref}} = A\;s\;\tfrac{2}{\pi}\arctan\!\Big(\frac{\dot q_1}{v_0}\Big)\;\min\!\Big(1,\frac{|e_1|}{\theta_a}\Big).
+\end{equation}
+\begin{itemize}
+  \item $\tfrac{2}{\pi}\arctan(\dot q_1/v_0)$ is a smooth sign of the shoulder speed: $\pm1$ once $|\dot q_1|\gg v_0=0.3$\,rad/s. Link~2 is held at $+A$ while the shoulder swings one way and thrown to $-A$ when it reverses: a smoothed square wave in step with the swing.
+  \item $A = 2$\,rad is the largest throw ($\pm115^\circ$; about $\pm100^\circ$ is reached in practice).
+  \item The last factor (align fade) shrinks the throw to zero over the last $\theta_a=45^\circ$, so link~2 is straight when the shoulder arrives.
+  \item The sign (``phase'' $+1$) was chosen by simulation: the opposite sign damps the swing instead of pumping it.
+\end{itemize}
+
+\textbf{Step 3: follow the target.} A proportional--derivative (PD) loop on link~2, run at 250\,Hz:
+\begin{equation}
+u = \mathrm{clip}\big(k_p\,(q_{2,\text{ref}} - q_2) - k_d\,\dot q_2,\;\pm u_{\max}\big),\qquad k_p=3\ \tfrac{\text{N\,m}}{\text{rad}},\ k_d=0.15\ \tfrac{\text{N\,m\,s}}{\text{rad}}.
+\end{equation}
+Each reversal of the shoulder makes the target jump by up to $4$\,rad, so link~2 is accelerated hard; that acceleration is what pushes link~1 through $h\cos q_2\,\ddot q_2$ in eq.~(3), together with the elbow friction while link~2 turns.
+
+\subsection{One run}
+\begin{center}
+\includegraphics[width=0.95\linewidth]{figs/e_run.png}\\[2pt]
+{\small E on today's robot (MuJoCo, seed 0). From the top: shoulder angle; energy and its target; pumping strength $s$; link~2 target and actual angle; drive torque.}
+\end{center}
+\begin{itemize}
+  \item \textbf{0--6\,s, pumping.} $s=1$. Link~2 is thrown between about $\pm100^\circ$ at every shoulder reversal; each throw shows as a torque spike of up to 2.3\,N\,m. Energy climbs in steps and the shoulder swing grows by $10$--$40^\circ$ per half swing.
+  \item \textbf{About 6.3\,s, energy reached.} $s$ drops towards 0, the throws stop and the align fade straightens link~2. The shoulder reaches the top at 7.2\,s (median over 10 runs) with link~2 within a few degrees of straight.
+  \item \textbf{After.} In this run the shoulder passes the top at about 2\,rad/s, too fast for the balance controller, so the arm swings over and back while $s$ keeps the energy near the target. In other runs the catch takes over (4 of 10 runs on today's robot; today's robot cannot be held for long by any controller, see the benchmarks document).
+\end{itemize}
+
+\subsection{Settings and how they were chosen}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+Setting & Value & Role \\ \midrule
+$A$ & 2\,rad & largest link-2 throw \\
+$v_0$ & 0.3\,rad/s & how sharply the throw switches with the shoulder's direction \\
+$k_p$, $k_d$ & 3, 0.15 & stiffness and damping of link~2 following its target \\
+$g$ & 10 & pump at full strength until the last 10\,\% of the energy \\
+$m_0$ & 0.55\,J & energy margin for link~2's own motion \\
+$\theta_m$, $\theta_a$ & $90^\circ$, $45^\circ$ & fade the margin and the throw near the top \\
+$u_{\max}$ & 2.87\,N\,m & the drive's command cap \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Tuned on the identified model: planar-model sweeps of 288 and 216 settings, then 54 settings in MuJoCo, judged first on reaching the top on today's robot and then on holding it with a 300\,g tip mass.
+
+\subsection{What E needs from the model, and what it does not}
+E uses the model only to compute the energy (masses, lengths, centres of mass, gravity) and $E_{\text{up}}$. It does \emph{not} use the torque per count, friction, delay or the drive limit. Its weak points: it has no stability proof (unlike Xin et al.'s law, the literature benchmark), the phase and fades are tuned, and its fast PD loop is sensitive to delay.
+
+\section{N: nominal MPPI}
+\begin{keyidea}
+Every 20\,ms, imagine 768 slightly different torque plans for the next 0.8\,s, simulate each on the identified model, score each future with a cost, and move the plan towards the best ones. Apply the first command, shift the plan by one step, and repeat from the new measured state.
+\end{keyidea}
+
+\subsection{One control step}
+The plan is a sequence $U=(u_0,\dots,u_{H-1})$ of $H=40$ commands, each held for $\Delta t=20$\,ms.
+\begin{enumerate}
+  \item \textbf{Sample.} $K=768$ perturbed plans $V_k = \mathrm{clip}(U + \varepsilon_k, \pm2.87)$, $\varepsilon_k\sim\mathcal N(0,\sigma^2 I)$, $\sigma=1.6$\,N\,m.
+  \item \textbf{Predict.} Roll each $V_k$ out on the identified model from the measured state, at 2\,ms steps (400 steps), including the commands already in the 4\,ms delay queue, the command cap and the torque--speed limit.
+  \item \textbf{Score.} Cost $S_k$ of each predicted future (Section~4.2).
+  \item \textbf{Weight.} $w_k = \exp\!\big(-(S_k-\min_j S_j)/\lambda\big)\,/\,\sum_j(\cdot)$, $\lambda=0.1$.
+  \item \textbf{Update.} $U \leftarrow \sum_k w_k V_k$. Apply $u_0$, shift $U$ left by one step (repeat the last command), go to the next step.
+\end{enumerate}
+Near the top ($|e_1|<0.55$\,rad) the noise drops to $\sigma=0.25$ and $U$ is multiplied by 0.6 each step, so the plan becomes gentle before the balance controller takes over. Rollouts that blow up numerically (speed above 80\,rad/s) get infinite cost.
+
+\subsection{The cost}
+For each predicted state, with $e_1,e_2$ the distances from upright and $\nu=\tfrac12(1-\cos q_1)$ (0 hanging, 1 upright):
+\begin{equation}
+\ell = w_{q1}e_1^2 + w_{q2}\,\nu\,e_2^2 + w_E\,[E_{\text{up}}-E]_+ + w_o\,[E-E_{\text{up}}]_+ + (w_{qd} + w_{qd,h}\,\nu)\,\|\dot q\|^2 + w_u u^2,
+\end{equation}
+summed over the 400 steps and divided by 10 (per command), plus a terminal cost $w_T\big(e_1^2+e_2^2+0.4\|\dot q\|^2\big)$ on the last state. $[\cdot]_+$ keeps only positive values; speeds and energy gaps are clipped to avoid single huge terms.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+Weight & Value & What it asks for \\ \midrule
+$w_{q1}$ & 6 & shoulder upright (main goal) \\
+$w_{q2}$ & 3 & link~2 straight, only near the top ($\nu$), so it may swing freely to pump \\
+$w_E$, $w_o$ & 0.8, 0.12 & enough energy; mildly avoid too much \\
+$w_{qd}$, $w_{qd,h}$ & 0.004, 0.45 & speed is free while swinging, costly near the top: arrive slowly \\
+$w_u$ & 0.0004 & avoid useless torque \\
+$w_T$ & 4 & end the 0.8\,s window in a good state \\
+\bottomrule
+\end{tabularx}
+\end{center}
+The terms are standard (quadratic state and input costs, an energy-shaping term, a terminal cost); the gating by $\nu$, the asymmetric energy terms and the weights were designed and tuned for this robot. $K$ and $H$ are fixed by the 20\,ms budget on the Jetson; $\lambda$, $\sigma$ and $w_E$ were tuned (27 settings in the planar model, the best three in MuJoCo).
+
+\subsection{What one step looks like}
+\begin{center}
+\includegraphics[width=\linewidth]{figs/n_step.png}\\[2pt]
+{\small One MPPI step at $t=4$\,s of a run. Left: the 768 predicted shoulder trajectories. Right: how much worse than the best each sample is, against $\lambda$.}
+\end{center}
+\textbf{An observation from this figure.} With the tuned $\lambda=0.1$, the second-best sample is already about 2.4 cost units worse than the best, so its weight is $e^{-24}$. During the swing-up of this run the effective number of samples, $1/\sum_k w_k^2$, is 1.0 at every step: \textbf{the tuned N applies the best of its 768 samples}, around a plan it keeps from the previous step. The tuning chose this because it reached the top fastest. A larger $\lambda$ would average over many samples (smoother commands); this is worth revisiting on hardware, where noisy commands matter more.
+
+\subsection{What N needs from the model}
+Everything: every prediction uses the masses, inertias, friction, torque per count, delay and drive limit. Its plans rely on precise manoeuvres late in the swing, for example straightening link~2 just before the top. When the model is right this gives a slower, gentler arrival than E (about 0.7\,rad/s against 2\,rad/s), which the balance controller catches in every run.
+
+\section{Behaviour when the model is wrong}
+Only the simulated robot is changed; both controllers keep the nominal model. MuJoCo, 10 runs per cell, 20\,s; cells show runs that reached the top.
+\begin{center}\small
+\begin{tabular}{lccccccc}
+\toprule
+\multicolumn{8}{@{}l}{\textbf{Motor torque} (robot delivers $s\times$ the command)} \\
+$s$ & 1.0 & 0.5 & 0.4 & 0.35 & 0.3 & 0.25 & 0.2 \\
+N & 10 & 10 & 9 & \color{warm}1 & \color{warm}2 & \color{warm}0 & \color{warm}0 \\
+E & 10 & 10 & 10 & 10 & 10 & 10 & 10 \\ \midrule
+\multicolumn{8}{@{}l}{\textbf{Delay} (model: 4\,ms)} \\
+delay & 4\,ms & 20\,ms & 30\,ms & 40\,ms & 60\,ms & 80\,ms & 100\,ms \\
+N & 10 & 10 & 10 & 10 & 10 & 10 & 7 \\
+E & 10 & 10 & \color{warm}0 & \color{warm}0 & \color{warm}2 & \color{warm}1 & \color{warm}1 \\ \midrule
+\multicolumn{8}{@{}l}{\textbf{Friction} (all joints $\times$ factor)} \\
+factor & 0 & 0.5 & 1 & 2 & 3 & 4 & 6 \\
+N & 10 & 10 & 10 & 8 & \color{warm}3 & \color{warm}0 & \color{warm}0 \\
+E & 10 & 10 & 10 & 10 & 10 & 10 & \color{warm}0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{N fails when the robot can do less than the model promises} (weaker motor, more friction): the shoulder still gets near the top, but link~2 arrives bent by 20--120$^\circ$ because the planned late straightening needs torque that is not there.
+  \item \textbf{E fails when timing is off} (delay of 30\,ms or more): its fast link-2 loop gets out of step with the shoulder and the pumping stalls $11$--$20^\circ$ short of the top.
+  \item Inside the measured uncertainty (torque $\pm8\,\%$, friction about $0.5$--$1.3\times$, delay 2--8\,ms) both always reach the top.
+\end{itemize}
+
+\section{Code map}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Part & File \\ \midrule
+E & \code{src/acrobat/energy\_control.py} \\
+N & \code{src/acrobat/mppi.py}, cost in \code{mppi\_cost.py}, settings \code{configs/sim/mppi\_swingup\_tuned.yaml} \\
+Balance controller & \code{src/acrobat/balance.py} \\
+Model, drive, energy & \code{src/acrobat/dynamics.py}, \code{params/acrobat\_plant.yaml} \\
+Runs and model-error tests & \code{src/acrobat/cli/baselines\_run.py}, \code{mismatch\_sweep.py} \\
+Figures & \code{docs/n-and-e-methods/figs/make\_figs.py} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\end{document}

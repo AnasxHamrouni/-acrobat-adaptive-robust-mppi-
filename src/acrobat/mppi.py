@@ -137,27 +137,7 @@ class MPPI:
             if costs.shape != (n,):
                 raise ValueError(f"device costs shape {costs.shape} != ({n},)")
         else:
-            x0 = np.broadcast_to(np.asarray(x, dtype=float), (n, 4)).copy()
-            with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-                traj = self.dynamics.rollout(
-                    x0,
-                    u_sim,
-                    cfg.sim_dt,
-                    method="semi_implicit",
-                    command=True,
-                )
-            speed = np.linalg.norm(traj[..., 2:], axis=-1)
-            exploding = ~np.isfinite(speed) | (speed > 80.0)
-            if np.any(exploding):
-                traj = traj.copy()
-                traj[np.any(exploding, axis=1)] = np.nan
-            finite_traj = np.all(np.isfinite(traj), axis=(1, 2))
-            costs = np.full(n, np.inf)
-            if np.any(finite_traj):
-                costs[finite_traj] = np.asarray(
-                    self.cost(traj[finite_traj], u_sim[finite_traj]),
-                    dtype=float,
-                )
+            costs = self.sequence_costs(x, u_sim)
         weights = softmax_weights(costs, cfg.lam)
         self.last_costs = costs
         self.last_weights = weights
@@ -165,3 +145,46 @@ class MPPI:
         u0 = float(self.U[0])
         self.U = np.concatenate((self.U[1:], self.U[-1:]))
         return u0
+
+    def sequence_costs(self, x: Array, u_sim: Array) -> Array:
+        """Cost of each sim-rate control sequence on the nominal model (inf if a rollout blows up)."""
+        return rollout_costs(self.dynamics, self.cost, x, u_sim, self.config.sim_dt)
+
+
+def rollout_costs(dynamics: AcrobatDynamics, cost: CostFn, x: Array, u_sim: Array, sim_dt: float) -> Array:
+    n = u_sim.shape[0]
+    x0 = np.broadcast_to(np.asarray(x, dtype=float), (n, 4)).copy()
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        traj = dynamics.rollout(x0, u_sim, sim_dt, method="semi_implicit", command=True)
+    speed = np.linalg.norm(traj[..., 2:], axis=-1)
+    exploding = ~np.isfinite(speed) | (speed > 80.0)
+    if np.any(exploding):
+        traj = traj.copy()
+        traj[np.any(exploding, axis=1)] = np.nan
+    finite_traj = np.all(np.isfinite(traj), axis=(1, 2))
+    costs = np.full(n, np.inf)
+    if np.any(finite_traj):
+        costs[finite_traj] = np.asarray(cost(traj[finite_traj], u_sim[finite_traj]), dtype=float)
+    return costs
+
+
+class RobustMPPI(MPPI):
+    """R: every sampled sequence is rolled out under each model of a fixed ensemble and scored
+    by its mean cost (paired ensemble, as in EMPPI / DuSt-MPC). Same noise for all models.
+
+    ``config.n_samples`` is the number of control sequences per step; the rollout count is
+    ``n_samples * len(ensemble)`` (96 x 8 = 768 matches N's compute).
+    """
+
+    def __init__(self, ensemble: list[AcrobatDynamics], config: MPPIConfig, cost: CostFn,
+                 rng: np.random.Generator | None = None, *, seed: int | None = None) -> None:
+        if not ensemble:
+            raise ValueError("ensemble must not be empty")
+        super().__init__(ensemble[0], config, cost, rng, seed=seed)
+        self.ensemble = list(ensemble)
+        self.last_member_costs = np.zeros((len(self.ensemble), config.n_samples))
+
+    def sequence_costs(self, x: Array, u_sim: Array) -> Array:
+        per = np.stack([rollout_costs(d, self.cost, x, u_sim, self.config.sim_dt) for d in self.ensemble])
+        self.last_member_costs = per
+        return per.mean(axis=0)  # inf if any model blows up

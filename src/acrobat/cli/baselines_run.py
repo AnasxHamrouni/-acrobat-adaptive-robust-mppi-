@@ -27,12 +27,12 @@ from acrobat.balance import CatchConfig, UprightCatch, upright_error
 from acrobat.dynamics import AcrobatDynamics
 from acrobat.energy_control import EnergyConfig, EnergySwingUp
 from acrobat.energy_xin import XinConfig, XinEnergySwingUp
-from acrobat.mppi import MPPI, MPPIConfig
+from acrobat.mppi import MPPI, MPPIConfig, RobustMPPI
 from acrobat.mppi_cost import make_cost
 from acrobat.plant import REPO_ROOT, AcrobatPlant, load_plant
 from acrobat.sim_env import AcrobatEnv, PlanarAcrobatEnv
 
-CONTROLLERS = ("N", "E", "X")
+CONTROLLERS = ("N", "R", "E", "X")
 CATCH_EVERY = 2  # sim steps per catch / energy update (250 Hz at 2 ms)
 
 
@@ -61,18 +61,59 @@ def plant_variant(plant: AcrobatPlant, *, tip_g: float = 0.0, tip_r_m: float = 0
     return plant
 
 
+def apply_mismatch(plant: AcrobatPlant, *, torque_scale: float = 1.0, delay_s: float | None = None,
+                   friction_scale: float = 1.0, tip_g: float = 0.0) -> AcrobatPlant:
+    """The simulated robot's deviations from the model the controllers use.
+
+    ``torque_scale``: the robot's drive delivers ``torque_scale`` times the commanded torque (a
+    wrong torque constant). Its torque cap scales with it (the same 1024-count cap times the true
+    constant); the controllers still clip their commands at the nominal cap.
+    ``delay_s``: the robot's command delay; MPPI keeps planning with the nominal delay.
+    ``friction_scale``: every friction term of the robot (shoulder, elbow and motor shaft:
+    viscous, Coulomb and the velocity-strengthening term) times this factor; same shape.
+    ``tip_g``: an unknown point mass on link 2 at 18 cm from the elbow (``plant_variant``).
+    """
+    if torque_scale <= 0.0:
+        raise ValueError("torque_scale must be positive")
+    if tip_g < 0.0:
+        raise ValueError("tip_g must be >= 0")
+    if tip_g > 0.0:
+        plant = plant_variant(plant, tip_g=tip_g)
+    if friction_scale < 0.0:
+        raise ValueError("friction_scale must be >= 0")
+    if friction_scale != 1.0:
+        e, f = plant.effects, friction_scale
+        plant = replace(plant, effects=replace(
+            e, damping_shoulder_nms_rad=e.damping_shoulder_nms_rad * f, coulomb_shoulder_nm=e.coulomb_shoulder_nm * f,
+            damping_elbow_nms_rad=e.damping_elbow_nms_rad * f, coulomb_elbow_nm=e.coulomb_elbow_nm * f,
+            stribeck_elbow_nm=e.stribeck_elbow_nm * f, damping_motor_nms_rad=e.damping_motor_nms_rad * f,
+            coulomb_motor_nm=e.coulomb_motor_nm * f, stribeck_motor_nm=e.stribeck_motor_nm * f))
+    if delay_s is not None:
+        if delay_s < 0.0:
+            raise ValueError("delay_s must be >= 0")
+        plant = replace(plant, effects=replace(plant.effects, delay_s=float(delay_s)))
+    if torque_scale != 1.0:
+        e = plant.effects
+        plant = replace(plant, tau_max_nm=plant.tau_max_nm * torque_scale,
+                        effects=replace(e, torque_gain=e.torque_gain * torque_scale))
+    return plant
+
+
 def run_one(job: dict[str, Any]) -> dict[str, Any]:
     cfg, ctl_name, seed, out = job["cfg"], job["controller"], job["seed"], Path(job["out"])
     plant = plant_variant(load_plant(_repo_path(cfg["plant"])), **job.get("variant", {}))
+    # ``plant`` is the controllers' model; the simulated robot may deviate from it on purpose.
+    true_plant = apply_mismatch(plant, **job.get("mismatch", {}))
     dyn = AcrobatDynamics.from_plant(plant)
     dt = plant.effects.timestep_s
+    model_delay = plant.effects.delay_steps if bool(cfg.get("delay", True)) else 0
     rng = np.random.default_rng(seed)
     q0 = rng.uniform(-1.0, 1.0, size=2) * np.radians(float(cfg.get("initial_angle_deg", 5.0)))
     if cfg.get("backend", "mujoco") == "mujoco":
-        env = AcrobatEnv(plant, delay=bool(cfg.get("delay", True)), encoder_noise=bool(cfg.get("encoder_noise", False)),
+        env = AcrobatEnv(true_plant, delay=bool(cfg.get("delay", True)), encoder_noise=bool(cfg.get("encoder_noise", False)),
                          seed=seed, xml_path=out / f"model_{ctl_name}_{seed}.xml")
     else:
-        env = PlanarAcrobatEnv(plant, delay=bool(cfg.get("delay", True)), encoder_noise=bool(cfg.get("encoder_noise", False)), seed=seed)
+        env = PlanarAcrobatEnv(true_plant, delay=bool(cfg.get("delay", True)), encoder_noise=bool(cfg.get("encoder_noise", False)), seed=seed)
     res = env.reset(q0, np.zeros(2))
     catch = UprightCatch(dyn, CatchConfig.from_mapping(cfg.get("catch", {}))) if cfg.get("catch_enabled", True) else None
 
@@ -80,9 +121,20 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
     substeps = CATCH_EVERY
     if ctl_name == "N":
         mcfg_raw = yaml.safe_load(_repo_path(cfg["mppi_config"]).read_text())
+        mcfg_raw["mppi"] = {**mcfg_raw["mppi"], **cfg.get("mppi_overrides", {})}
         mcfg = MPPIConfig.from_mapping(mcfg_raw["mppi"], sim_dt=dt, tau_max=plant.tau_max_nm)
         cost = make_cost("swingup", dyn, mcfg_raw["costs"], stage_scale=1.0 / mcfg.substeps)
         mppi = MPPI(dyn, mcfg, cost, seed=seed)
+        substeps = mcfg.substeps
+    elif ctl_name == "R":
+        rob = cfg.get("robust", {})
+        scales = [float(v) for v in rob.get("torque_scales", [1.0])]
+        mcfg_raw = yaml.safe_load(_repo_path(cfg["mppi_config"]).read_text())
+        mcfg_raw["mppi"] = {**mcfg_raw["mppi"], **cfg.get("mppi_overrides", {}), "n_samples": int(rob.get("n_samples", 96))}
+        mcfg = MPPIConfig.from_mapping(mcfg_raw["mppi"], sim_dt=dt, tau_max=plant.tau_max_nm)
+        cost = make_cost("swingup", dyn, mcfg_raw["costs"], stage_scale=1.0 / mcfg.substeps)
+        ensemble = [AcrobatDynamics.from_plant(apply_mismatch(plant, torque_scale=v)) for v in scales]
+        mppi = RobustMPPI(ensemble, mcfg, cost, seed=seed)
         substeps = mcfg.substeps
     elif ctl_name == "X":
         xin = XinEnergySwingUp(dyn, XinConfig.from_mapping(cfg.get("xin", {})))
@@ -94,6 +146,8 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
     q = np.empty((steps, 2)); qd = np.empty((steps, 2)); u_log = np.empty(steps); mode = np.zeros(steps, dtype=np.int8)
     u = 0.0
     held = False
+    ess: list[float] = []      # MPPI effective sample count per update (swing-up only)
+    plan_u: list[float] = []   # MPPI commands, for smoothness
     for k in range(steps):
         x = np.concatenate((res.q_meas if cfg.get("encoder_noise") else res.q, res.qd))
         if k % CATCH_EVERY == 0 and catch is not None:
@@ -110,7 +164,12 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
                 u = catch.command(x)
         elif mppi is not None:
             if k % substeps == 0 or (k % CATCH_EVERY == 0 and mode[k - 1] == 1):
-                u = mppi.command(x, env.delay.committed())
+                # MPPI believes in the nominal delay: only its newest commands are in flight.
+                pending = env.delay.committed()
+                u = mppi.command(x, pending[len(pending) - model_delay:] if model_delay else pending[:0])
+                w = mppi.last_weights
+                ess.append(float(1.0 / np.sum(w * w)))
+                plan_u.append(u)
         elif k % CATCH_EVERY == 0:
             u = energy.command(x)
         res = env.step(u)
@@ -126,6 +185,7 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
         cur = cur + 1 if v else 0
         longest = max(longest, cur)
     c = dyn.motor_shaft_vector
+    i_reach = int(np.argmax(at_top)) if at_top.any() else None
     name = f"{ctl_name}_seed{seed:02d}"
     np.savez_compressed(out / f"{name}.npz", t=t, q=q, qd=qd, u=u_log, mode=mode)
     (out / f"model_{ctl_name}_{seed}.xml").unlink(missing_ok=True)
@@ -134,7 +194,12 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
         "reached": bool(at_top.any()), "t_reach_s": float(t[np.argmax(at_top)]) if at_top.any() else None,
         "longest_at_top_s": longest * dt, "at_top_at_end": bool(at_top[-1]),
         "time_at_top_s": float(at_top.sum() * dt), "catch_active_s": float(mode.sum() * dt),
+        "caught": bool(mode.any()),
+        "arrival_qd_rad_s": None if i_reach is None else np.abs(qd[i_reach]).round(3).tolist(),
         "motor_speed_max_rad_s": float(np.max(np.abs(qd @ c))), "u_rms_nm": float(np.sqrt(np.mean(u_log**2))),
+        "ess_median": float(np.median(ess)) if ess else None,
+        # rms change between successive MPPI commands (N·m per 20 ms): how jumpy the plan is
+        "du_rms_nm": float(np.sqrt(np.mean(np.diff(plan_u) ** 2))) if len(plan_u) > 1 else None,
     }
 
 

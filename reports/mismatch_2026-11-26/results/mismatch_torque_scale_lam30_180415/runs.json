@@ -1,0 +1,725 @@
+{
+ "config": {
+  "plant": "params/acrobat_plant.yaml",
+  "mppi_config": "configs/sim/mppi_swingup_tuned.yaml",
+  "data_root": "data/sim",
+  "backend": "mujoco",
+  "controllers": [
+   "N",
+   "E",
+   "X"
+  ],
+  "seeds": 10,
+  "duration_s": 20.0,
+  "initial_angle_deg": 5.0,
+  "delay": true,
+  "encoder_noise": false,
+  "catch_enabled": true,
+  "success": {
+   "shoulder_deg": 10.0,
+   "link2_deg": 30.0
+  },
+  "energy": {},
+  "catch": {},
+  "xin": {},
+  "robust": {
+   "n_samples": 96,
+   "torque_scales": [
+    0.3,
+    0.37,
+    0.45,
+    0.55,
+    0.68,
+    0.83,
+    1.0,
+    1.25
+   ]
+  },
+  "mppi_overrides": {
+   "lam": 30.0
+  }
+ },
+ "param": "torque_scale",
+ "levels": [
+  1.0,
+  0.4,
+  0.3
+ ],
+ "variant": {
+  "tip_g": 0.0
+ },
+ "runs": [
+  {
+   "controller": "N",
+   "seed": 0,
+   "q0_deg": [
+    1.37,
+    -2.3
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 26.57909978315182,
+   "u_rms_nm": 0.3189513198340976,
+   "ess_median": 22.880444435819744,
+   "du_rms_nm": 1.2083229223149892,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 1,
+   "q0_deg": [
+    0.12,
+    4.5
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 26.050234796754943,
+   "u_rms_nm": 0.3202308066588093,
+   "ess_median": 24.548296988938986,
+   "du_rms_nm": 1.252862119657444,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 2,
+   "q0_deg": [
+    -2.38,
+    -2.02
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 25.57786168247972,
+   "u_rms_nm": 0.32715131735692243,
+   "ess_median": 20.629736935643514,
+   "du_rms_nm": 1.2685813822641794,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 3,
+   "q0_deg": [
+    -4.14,
+    -2.63
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 28.694252873698805,
+   "u_rms_nm": 0.32088574998067526,
+   "ess_median": 24.370511418062094,
+   "du_rms_nm": 1.2869920254806981,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 4,
+   "q0_deg": [
+    4.43,
+    0.11
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 26.003256795960926,
+   "u_rms_nm": 0.33033810121412754,
+   "ess_median": 28.211021932659257,
+   "du_rms_nm": 1.3297327059609023,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 5,
+   "q0_deg": [
+    3.05,
+    3.08
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 27.862142584259594,
+   "u_rms_nm": 0.3225910758287404,
+   "ess_median": 18.132241391008467,
+   "du_rms_nm": 1.3128266297042284,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 6,
+   "q0_deg": [
+    0.38,
+    -1.57
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 28.51567063029247,
+   "u_rms_nm": 0.31290062002186614,
+   "ess_median": 44.06514602479568,
+   "du_rms_nm": 1.2129173044949009,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 7,
+   "q0_deg": [
+    1.25,
+    3.97
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 24.08075222749638,
+   "u_rms_nm": 0.3265275753064931,
+   "ess_median": 25.699454165693815,
+   "du_rms_nm": 1.2883559361948844,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 8,
+   "q0_deg": [
+    -1.73,
+    4.87
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 29.74320420374103,
+   "u_rms_nm": 0.3247416976320942,
+   "ess_median": 26.53550833948008,
+   "du_rms_nm": 1.2179901989472088,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 9,
+   "q0_deg": [
+    3.7,
+    -2.13
+   ],
+   "reached": true,
+   "t_reach_s": 18.876,
+   "longest_at_top_s": 0.116,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.116,
+   "catch_active_s": 0.168,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.72,
+    0.164
+   ],
+   "motor_speed_max_rad_s": 26.970006823952904,
+   "u_rms_nm": 0.3298258517629764,
+   "ess_median": 21.986167111914714,
+   "du_rms_nm": 1.3509221947042904,
+   "level": 0.3
+  },
+  {
+   "controller": "N",
+   "seed": 0,
+   "q0_deg": [
+    1.37,
+    -2.3
+   ],
+   "reached": true,
+   "t_reach_s": 12.004,
+   "longest_at_top_s": 0.126,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.126,
+   "catch_active_s": 0.156,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.691,
+    0.005
+   ],
+   "motor_speed_max_rad_s": 26.24918847588896,
+   "u_rms_nm": 0.4098927095590189,
+   "ess_median": 25.628270018751326,
+   "du_rms_nm": 1.2940076469950366,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 1,
+   "q0_deg": [
+    0.12,
+    4.5
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 23.99884633247418,
+   "u_rms_nm": 0.405010886729267,
+   "ess_median": 27.461683176896294,
+   "du_rms_nm": 1.281355079511509,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 2,
+   "q0_deg": [
+    -2.38,
+    -2.02
+   ],
+   "reached": true,
+   "t_reach_s": 15.56,
+   "longest_at_top_s": 0.114,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.114,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": [
+    0.295,
+    0.023
+   ],
+   "motor_speed_max_rad_s": 24.20420637819714,
+   "u_rms_nm": 0.4042625998146292,
+   "ess_median": 23.730033738364707,
+   "du_rms_nm": 1.2875952784303768,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 3,
+   "q0_deg": [
+    -4.14,
+    -2.63
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 25.845461762251276,
+   "u_rms_nm": 0.40994910833949477,
+   "ess_median": 27.22717087214026,
+   "du_rms_nm": 1.3776644049685085,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 4,
+   "q0_deg": [
+    4.43,
+    0.11
+   ],
+   "reached": true,
+   "t_reach_s": 17.768,
+   "longest_at_top_s": 0.10200000000000001,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.10200000000000001,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": [
+    0.264,
+    0.023
+   ],
+   "motor_speed_max_rad_s": 24.58403665953651,
+   "u_rms_nm": 0.40522959409068493,
+   "ess_median": 28.414722391794392,
+   "du_rms_nm": 1.3824173639021593,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 5,
+   "q0_deg": [
+    3.05,
+    3.08
+   ],
+   "reached": true,
+   "t_reach_s": 11.086,
+   "longest_at_top_s": 0.148,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.148,
+   "catch_active_s": 0.24,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    1.014,
+    0.035
+   ],
+   "motor_speed_max_rad_s": 25.47608707784936,
+   "u_rms_nm": 0.40706142098284687,
+   "ess_median": 32.04087214906664,
+   "du_rms_nm": 1.3565982137453392,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 6,
+   "q0_deg": [
+    0.38,
+    -1.57
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 24.539188438479595,
+   "u_rms_nm": 0.38864212868514786,
+   "ess_median": 42.88768784540821,
+   "du_rms_nm": 1.2070568971740503,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 7,
+   "q0_deg": [
+    1.25,
+    3.97
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 24.724650529572394,
+   "u_rms_nm": 0.4093019193554858,
+   "ess_median": 32.6513182932796,
+   "du_rms_nm": 1.3508510521857346,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 8,
+   "q0_deg": [
+    -1.73,
+    4.87
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 26.8699306416296,
+   "u_rms_nm": 0.4210528115767906,
+   "ess_median": 29.818413318735153,
+   "du_rms_nm": 1.425623622749377,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 9,
+   "q0_deg": [
+    3.7,
+    -2.13
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 26.098390371908913,
+   "u_rms_nm": 0.40356726545423793,
+   "ess_median": 32.12707461886108,
+   "du_rms_nm": 1.283080600023036,
+   "level": 0.4
+  },
+  {
+   "controller": "N",
+   "seed": 0,
+   "q0_deg": [
+    1.37,
+    -2.3
+   ],
+   "reached": true,
+   "t_reach_s": 10.702,
+   "longest_at_top_s": 0.136,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.47200000000000003,
+   "catch_active_s": 0.552,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.834,
+    0.098
+   ],
+   "motor_speed_max_rad_s": 32.41328826392439,
+   "u_rms_nm": 0.9149762700947612,
+   "ess_median": 57.90547226093395,
+   "du_rms_nm": 1.49119982948998,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 1,
+   "q0_deg": [
+    0.12,
+    4.5
+   ],
+   "reached": true,
+   "t_reach_s": 10.172,
+   "longest_at_top_s": 0.22,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.34600000000000003,
+   "catch_active_s": 0.10400000000000001,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.22,
+    0.869
+   ],
+   "motor_speed_max_rad_s": 31.855537548673222,
+   "u_rms_nm": 0.8724017904807441,
+   "ess_median": 62.12752780266195,
+   "du_rms_nm": 1.3851836957988197,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 2,
+   "q0_deg": [
+    -2.38,
+    -2.02
+   ],
+   "reached": true,
+   "t_reach_s": 9.724,
+   "longest_at_top_s": 0.432,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.778,
+   "catch_active_s": 0.47600000000000003,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    1.106,
+    1.091
+   ],
+   "motor_speed_max_rad_s": 31.95803597230711,
+   "u_rms_nm": 0.8927244853114967,
+   "ess_median": 69.32296960696962,
+   "du_rms_nm": 1.4075653786046127,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 3,
+   "q0_deg": [
+    -4.14,
+    -2.63
+   ],
+   "reached": true,
+   "t_reach_s": 7.508,
+   "longest_at_top_s": 0.2,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.482,
+   "catch_active_s": 0.10400000000000001,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.092,
+    1.052
+   ],
+   "motor_speed_max_rad_s": 32.09081562883386,
+   "u_rms_nm": 0.8599226935225468,
+   "ess_median": 70.80873842396377,
+   "du_rms_nm": 1.3525723144561312,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 4,
+   "q0_deg": [
+    4.43,
+    0.11
+   ],
+   "reached": false,
+   "t_reach_s": null,
+   "longest_at_top_s": 0.0,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.0,
+   "catch_active_s": 0.0,
+   "caught": false,
+   "arrival_qd_rad_s": null,
+   "motor_speed_max_rad_s": 32.02002692221235,
+   "u_rms_nm": 0.46632822095091403,
+   "ess_median": 39.374221574128654,
+   "du_rms_nm": 0.5830760231373262,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 5,
+   "q0_deg": [
+    3.05,
+    3.08
+   ],
+   "reached": true,
+   "t_reach_s": 8.888,
+   "longest_at_top_s": 0.154,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.6,
+   "catch_active_s": 0.616,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.057,
+    0.939
+   ],
+   "motor_speed_max_rad_s": 33.69416604371402,
+   "u_rms_nm": 0.8798913095618909,
+   "ess_median": 65.62923049100651,
+   "du_rms_nm": 1.3772508469071234,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 6,
+   "q0_deg": [
+    0.38,
+    -1.57
+   ],
+   "reached": true,
+   "t_reach_s": 9.626,
+   "longest_at_top_s": 0.114,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.322,
+   "catch_active_s": 0.38,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.871,
+    0.015
+   ],
+   "motor_speed_max_rad_s": 32.12580044724191,
+   "u_rms_nm": 0.9131699906365321,
+   "ess_median": 63.86278424060718,
+   "du_rms_nm": 1.493585965572667,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 7,
+   "q0_deg": [
+    1.25,
+    3.97
+   ],
+   "reached": true,
+   "t_reach_s": 8.528,
+   "longest_at_top_s": 0.134,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.506,
+   "catch_active_s": 0.496,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.632,
+    0.003
+   ],
+   "motor_speed_max_rad_s": 32.53051551316102,
+   "u_rms_nm": 0.9007658140998652,
+   "ess_median": 70.66359196090224,
+   "du_rms_nm": 1.4084040912792017,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 8,
+   "q0_deg": [
+    -1.73,
+    4.87
+   ],
+   "reached": true,
+   "t_reach_s": 7.246,
+   "longest_at_top_s": 0.23,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.554,
+   "catch_active_s": 0.372,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.532,
+    0.323
+   ],
+   "motor_speed_max_rad_s": 32.813275894995016,
+   "u_rms_nm": 0.8886675776929178,
+   "ess_median": 67.32883165006248,
+   "du_rms_nm": 1.384467813301471,
+   "level": 1.0
+  },
+  {
+   "controller": "N",
+   "seed": 9,
+   "q0_deg": [
+    3.7,
+    -2.13
+   ],
+   "reached": true,
+   "t_reach_s": 7.298,
+   "longest_at_top_s": 0.22,
+   "at_top_at_end": false,
+   "time_at_top_s": 0.68,
+   "catch_active_s": 0.544,
+   "caught": true,
+   "arrival_qd_rad_s": [
+    0.485,
+    0.908
+   ],
+   "motor_speed_max_rad_s": 32.905912217228035,
+   "u_rms_nm": 0.8858835107715571,
+   "ess_median": 64.58537084691709,
+   "du_rms_nm": 1.3671769702942955,
+   "level": 1.0
+  }
+ ]
+}
