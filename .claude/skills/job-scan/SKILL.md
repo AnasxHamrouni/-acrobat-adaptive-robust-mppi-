@@ -44,6 +44,8 @@ Track B jobs must still pass Rule 1. Prefer "Entry level" or "Intermediate", fix
 
 Vary Track B searches between scans (rotate through the list) so the same categories are not searched every time.
 
+**Track C, startups and remote-first employers:** when asked for startups, worldwide-remote or crypto-paying work, or a deeper search, also run the `startup-hunt` skill. It reaches company job boards, Y Combinator hiring companies, Hacker News, Remotive, Jobicy and web3.career, and builds an outreach list of startups to pitch a scoped remote contract to.
+
 ## Rule 3: present the shortlist
 
 - At most 5 jobs per track. Leaving a track empty is a valid answer.

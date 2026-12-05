@@ -1,0 +1,130 @@
+# Curated startups to probe (one per line: Name | slug1,slug2,... | group).
+# The hunter tries every slug on Ashby, Greenhouse, Lever and Workable public APIs.
+# Groups: humanoid, robotics, sim (simulation / physics / CAD-AI), data (physical-AI data and evals),
+# tools (robotics dev tools, often remote-first), crypto (web3 robotics, often pay in USDC), mena, eu.
+# Add or remove lines freely; unknown slugs are simply skipped.
+
+Hugging Face | huggingface | tools
+Foxglove | foxglove | tools
+Rerun | rerun,rerunio | tools
+Viam | viam | tools
+Formant | formant | tools
+Luxonis | luxonis | tools
+Ultralytics | ultralytics | tools
+Roboflow | roboflow | tools
+PickNik | picknik,picknikrobotics | tools
+Zoo (KittyCAD) | zoo,kittycad | sim
+Lightwheel | lightwheel,lightwheelai | sim
+Hillbot | hillbot | sim
+Genesis AI | genesis,genesisai,genesis-ai | sim
+Scaled Foundations | scaledfoundations,scaled-foundations | sim
+Duality Robotics | dualityrobotics,duality | sim
+Parallel Domain | paralleldomain | sim
+Foretellix | foretellix | sim
+Cognata | cognata | sim
+Inductiva | inductiva | sim
+SimScale | simscale | sim
+Neural Concept | neuralconcept,neural-concept | sim
+PhysicsX | physicsx | sim
+Monolith AI | monolithai,monolith | sim
+Navier AI | navier,navierai | sim
+Luminary Cloud | luminarycloud,luminary | sim
+Quilter | quilter | sim
+nTop | ntop,ntopology | sim
+Backflip AI | backflip,backflipai | sim
+Vizcom | vizcom | sim
+Leo AI | leoai,getleo | sim
+Physna | physna | sim
+CADDi | caddi | sim
+Spectral Labs | spectral,spectrallabs | sim
+Adam CAD | adam,adamcad | sim
+Hestus | hestus | sim
+MorphoAI | morpho,morphoai | sim
+Dalus | dalus | sim
+Mach9 | mach9 | sim
+Asimov | asimov,tryasimov | data
+Hub Labs | hub,hublabs | data
+Encord | encord | data
+Kognic | kognic | data
+Segments.ai | segments,segmentsai | data
+micro1 | micro1 | data
+Mercor | mercor | data
+Figure AI | figureai,figure | humanoid
+1X | 1x,1xtechnologies | humanoid
+Agility Robotics | agilityrobotics,agility | humanoid
+Apptronik | apptronik | humanoid
+Sanctuary AI | sanctuary,sanctuaryai | humanoid
+K-Scale Labs | kscale,kscalelabs | humanoid
+Physical Intelligence | physicalintelligence,physical-intelligence | humanoid
+Skild AI | skild,skildai | humanoid
+The Bot Company | thebotcompany | humanoid
+Dyna Robotics | dyna,dynarobotics | humanoid
+Field AI | fieldai | robotics
+Persona AI | personaai,persona | humanoid
+Mentee Robotics | menteebot,mentee | humanoid
+Hello Robot | hellorobot,hello-robot | humanoid
+Pollen Robotics | pollenrobotics,pollen-robotics | eu
+Enchanted Tools | enchantedtools,enchanted-tools | eu
+Wandercraft | wandercraft | eu
+Exotec | exotec | eu
+Inbolt | inbolt | eu
+Sereact | sereact | eu
+NEURA Robotics | neurarobotics,neura-robotics | eu
+RobCo | robco | eu
+Agile Robots | agilerobots | eu
+Franka Robotics | franka,frankarobotics | eu
+ANYbotics | anybotics | eu
+Flexion | flexion,flexionrobotics | eu
+Mimic Robotics | mimic,mimicrobotics | eu
+Wandelbots | wandelbots | eu
+Dexory | dexory | eu
+Automata | automata | eu
+Extend Robotics | extendrobotics | eu
+Humanoid (SKL) | humanoid,thehumanoid | eu
+Engineered Arts | engineeredarts | eu
+Shadow Robot | shadowrobot | eu
+Wayve | wayve | eu
+Oxa | oxa | eu
+Bitcraze | bitcraze | eu
+Kinisi | kinisi | robotics
+Standard Bots | standardbots | robotics
+Formic | formic | robotics
+Machina Labs | machinalabs | robotics
+Bright Machines | brightmachines | robotics
+Dexterity | dexterity | robotics
+Path Robotics | pathrobotics | robotics
+Collaborative Robotics | collaborativerobotics,cobot | robotics
+Bedrock Robotics | bedrockrobotics,bedrock | robotics
+Carbon Robotics | carbonrobotics | robotics
+Burro | burro | robotics
+Polymath Robotics | polymathrobotics,polymath | robotics
+Diligent Robotics | diligentrobotics | robotics
+Simbe | simbe,simberobotics | robotics
+Nimble | nimble,nimblerobotics | robotics
+Ambi Robotics | ambirobotics | robotics
+Chef Robotics | chefrobotics | robotics
+Reflex Robotics | reflexrobotics,reflex | robotics
+Weave Robotics | weaverobotics | robotics
+Matic | matic,maticrobots | robotics
+Gecko Robotics | geckorobotics | robotics
+Orangewood Labs | orangewood | robotics
+Trexo Robotics | trexorobotics | robotics
+Zipline | zipline,flyzipline | robotics
+Skydio | skydio | robotics
+FrodoBots | frodobots | crypto
+BitRobot | bitrobot | crypto
+OpenMind | openmind,openmindagi | crypto
+peaq | peaq,peaqnetwork | crypto
+XMAQUINA | xmaquina | crypto
+PrismaX | prismax | crypto
+Konnex | konnex | crypto
+Reborn | reborn,rebornai | crypto
+CodecFlow | codecflow | crypto
+Auki Labs | auki,aukilabs | crypto
+GEODNET | geodnet | crypto
+InstaDeep | instadeep | mena
+Enova Robotics | enovarobotics,enova-robotics | mena
+Micropolis Robotics | micropolis | mena
+
+# remote-first employers that hire across EMEA/Africa (not startups, but worldwide-friendly)
+Canonical | canonical | remote-first
