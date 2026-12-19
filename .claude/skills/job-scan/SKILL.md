@@ -52,4 +52,4 @@ Vary Track B searches between scans (rotate through the list) so the same catego
 - At most 5 jobs per track. Leaving a track empty is a valid answer.
 - For each job: title with link, budget, posted date, proposals and interviews, client spend/rating/verification, Connects cost if known, the quoted fit line(s), and a suggested bid.
 - Below the list, give one line per rejected job that looked relevant but failed a check, with the reason ("asks for an experienced watch designer").
-- Never apply, send messages or change settings without Anas's explicit approval in the same conversation. Keep Upwork connector calls few and sequential (no automated or scheduled Upwork scans).
+- Never apply, send messages or change settings without Anas's explicit approval in the same conversation. Keep Upwork connector calls few and sequential. The one exception is the hourly read-only "Upwork job radar" scheduled scan that Anas set up on 19 Dec 2026: it only reads jobs and his dashboard, writes picks to his private radar board (https://claude.ai/artifact/D1wzqfxL1SifXXtE1fsmjR), and never applies, messages, boosts or changes anything. No other scheduled or automated Upwork scans.
