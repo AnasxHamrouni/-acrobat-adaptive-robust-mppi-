@@ -12,7 +12,8 @@ description: Rules for finding and recommending jobs and freelance gigs (Upwork,
 - CAD (SOLIDWORKS, Siemens NX): Hannibal combat robot (assembly, BOM, 3D-printed structure), 6-wheel rocker-bogie base, humanoid leg CAD (Eidos Robotics), two encoder housings with bearing seat for the thesis robot, mounting tool for a Hall sensor in an agro-drone spray tank.
 - Software: Python, C++, ROS 2, YOLO pose and ST-GCN on Jetson with TensorRT (Unitree A1 gesture control), STEP parsing with OpenCascade and Bullet collision checks (internship), Next.js/TypeScript GUI.
 - Upwork: new account with no reviews yet. Freelancer Plus.
-- No direct experience in: watches, jewellery, automotive Class-A surfacing, injection mould tooling, FEA/CFD in ANSYS or Abaqus as a service, PCB layout, production CNC/CAM programming, CTO-level roles.
+- Hardware at home: an FDM 3D printer that prints rigid filament and TPU, so jobs that need printed prototypes are in scope (shipping printed parts abroad is still a cost to check).
+- No direct experience in: watches, jewellery, automotive Class-A surfacing, injection mould tooling, FEA/CFD in ANSYS or Abaqus as a service, PCB layout or PCB tools (KiCad, Altium, EasyEDA, Eagle), FreeCAD as a main tool, production CNC/CAM programming, CTO-level roles. No Codeforces profile, so skip roles that require one.
 
 ## Rule 1: read the whole posting before recommending
 
