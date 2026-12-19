@@ -128,3 +128,46 @@ Micropolis Robotics | micropolis | mena
 
 # remote-first employers that hire across EMEA/Africa (not startups, but worldwide-friendly)
 Canonical | canonical | remote-first
+
+# Added 7 Dec 2026: CAD/geometry, CAE and manufacturing software
+Shapr3D | shapr3d | sim
+Synera | synera | sim
+Dyndrite | dyndrite | sim
+Rescale | rescale | sim
+CoLab Software | colabsoftware,colab | sim
+Bild | bild,getbild | sim
+Vention | vention | sim
+Fictiv | fictiv | sim
+Instrumental | instrumental | sim
+Hyperganic | hyperganic | sim
+Cognite | cognite | sim
+Nominal | nominal,nominalio | tools
+# Added 7 Dec 2026: robotics startups not probed before
+Mbodi AI | mbodi,mbodiai | robotics
+Robust AI | robustai,robust-ai | robotics
+Tutor Intelligence | tutorintelligence | robotics
+Mytra | mytra | robotics
+Cartken | cartken | robotics
+Clone Robotics | clone,clonerobotics | humanoid
+Flexiv | flexiv | robotics
+Rapyuta Robotics | rapyuta,rapyutarobotics | robotics
+Augmentus | augmentus | robotics
+Watney Robotics | watney,watneyrobotics | robotics
+Vayu Robotics | vayu,vayurobotics | robotics
+Bear Robotics | bearrobotics | robotics
+Ekumen | ekumen,ekumenlabs | tools
+Robotec.ai | robotecai,robotec | eu
+Husarion | husarion | eu
+Unchained Robotics | unchainedrobotics | eu
+Nomagic | nomagic | eu
+Fizyr | fizyr | eu
+Micropsi Industries | micropsi,micropsiindustries | eu
+PAL Robotics | palrobotics,pal-robotics | eu
+Kili Technology | kili,kilitechnology | data
+# Added 7 Dec 2026: remote-first or Africa-friendly employers and expert networks
+Andela | andela | remote-first
+Turing | turing | data
+Invisible Technologies | invisible,invisibletech,invisibletechnologies | data
+Toloka | toloka,tolokaai | data
+Snorkel AI | snorkelai,snorkel | data
+Automattic | automattic | remote-first
